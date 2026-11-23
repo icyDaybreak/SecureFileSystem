@@ -60,101 +60,67 @@
 
 ## 4. 开局卡
 
-### 已完成：P0 环境准备 ✅（11-23，4/4）
+### 已完成
 
-| 项 | 结果 |
-|---|---|
-| JDK | Temurin 21.0.13.1 → `.tools\jdk-21` |
-| Maven | 3.9.16 → `.tools\apache-maven-3.9.16` |
-| 构建 | `tools/mvn -q -DskipTests package` BUILD SUCCESS |
-| 数据库 | MySQL96 RUNNING；`secure_file_db` + `sfs_app` 已建，`select 1` 通过 |
-| git | 已 init，提交 `fb71844` / `636c420` |
+| 阶段 | 结论 | 证据 |
+|---|---|---|
+| P0 环境 | ✅ 4/4 | `.tools/` 工具链；`tools/mvn package` 通过；`sfs_app` 可连；git 就绪 |
+| P1 需求 | ✅ 34/34 可验收 | `docs/00-intent.md`：34 R / 8 NFR / 13 S / 追溯矩阵 |
+| P2.5 UML | ✅ 6 张 | `docs/uml/`（用例/部署/类/包-架构/登录时序/下载时序）；活动图、状态图未做 |
+| P2 规格 | ✅ 复核通过 | `10-spec.md`、`db/V1__`、`20-eval` 47 条、skill 6 段 6 红线、26 个红测试 |
 
-遗留（P3/P4 处理）：`SFS_MASTER_KEY` 未生成；MySQL96 启动类型仍 Manual。
-
-### 已完成：P1 意图与需求 ✅（11-23）
-
-| 项 | 结果 |
-|---|---|
-| 产出 | `docs/00-intent.md`：G1–G3 成功标准、R-01…R-34（P0 30 / P1 4）、NFR-01…08、S-01…S-13、34+13 行追溯矩阵 |
-| 复核 | 计数 34/13/8 属实、禁用词 0 命中；**修正 3 处**：MySQL 9.6、NFR-06 措辞、新增 §7.5「404/403 口径」 |
-| 提交 | `780d7f0` |
+遗留（P3/P4 处理）：`db/V1__` 未执行；`SFS_MASTER_KEY` 未生成；`forkCount=0` 待 P7 前迁出 pom。
 
 ---
 
-### 下一张：P2 规格与评测集
+### 下一张：P3 骨架与架构评审
 
 ```markdown
-【步骤卡】P2 规格与评测集
-目标：在写第一行业务代码前，产出"施工图 + 验收清单 + 作业指导书"，并让测试先红。
+【步骤卡】P3 骨架与架构评审
+目标：搭出能启动的空壳，把分层定死，`/health` 返回 200；业务仍是空的（测试继续保持红）。
 
-必读（按顺序）：
-1. docs/00-progress.md §0 与 P2 行
-2. docs/00-intent.md：§2 需求表、§3 NFR、§4 威胁表、§5 追溯矩阵、§7 边界（**第 5 条 404/403 口径**）
-3. 02-整体工作流程.md 的 P2 节（含 skill 文件 6 段模板）
-4. 01-报告大纲.md §5.2 / §5.3 / §5.4（报告要引用哪些片段）
-5. 03-开发环境列表.md §2.2（技术栈不得擅自更换）
-6. HANDOFF.md §5（环境与坑）｜db/README.md（脚本铁律 R1–R5）
+必读：
+1. docs/00-progress.md §0 与 P3 行
+2. docs/10-spec.md §1（技术栈/分层）、§3（接口与错误码）、§6（日志白名单）
+3. 02-整体工作流程.md 的 P3 节
+4. HANDOFF.md §5（坑）——不能 fork 子进程、curl 不可用（用 python urllib 验）
 
 允许改动：
-- 新建 docs/10-spec.md、docs/20-eval-cases.md、.ai/skills/java-secure-file-system.md
-- 新建 src/main/java/com/sfs/SfsApplication.java（≤10 行，仅为让 @SpringBootTest 能启动）
-- 新建 src/test/**、src/test/resources/**
-- pom.xml：只允许加下面 3 个依赖
-- 新建 db/V1__create_core_tables.sql（按 db/README.md 的 R1–R5）
+- pom.xml：加 4 个依赖 + spring-boot-maven-plugin
+- src/main/java/com/sfs/**（主类、config、HealthController、统一异常处理、空包 package-info）
+- src/main/resources/application.yml、application-dev.yml、logback-spring.xml
 - docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md
+禁止改动：docs/00-intent.md、docs/10-spec.md、docs/20-eval-cases.md、docs/uml/**、db/**、tools/**、01/02/03 三份 md、根目录 docx/xlsx
 
-禁止改动：docs/00-intent.md、db/、.tools/、tools/、01/02/03 三份 md、根目录任何 docx/xlsx
+依赖（本批批准）：
+- spring-boot-starter-security / spring-boot-starter-thymeleaf（版本交 parent 3.5.16）
+- org.mybatis.spring.boot:mybatis-spring-boot-starter —— **版本必须现查 Maven Central 再写，禁止凭记忆**；实际版本记进 ai-log
+- com.mysql:mysql-connector-j（scope=runtime，版本交 parent）
+- maven-surefire-plugin 不动（forkCount=0 保留到 P7）
 
-依赖清单（03 §2.3 已定版，视为已批准；超出清单必须先问）：
-- spring-boot-starter-web
-- spring-boot-starter-test（scope=test）
-- org.springframework.security:spring-security-test（scope=test）
-- 版本一律交给 spring-boot-starter-parent 3.5.16 管理，禁止手写版本号
-- security / thymeleaf / mybatis / mysql-connector-j 留到 P3 —— P2 只写规格与 SQL，不写业务代码
-
-执行（严格按顺序，前一步没做完不要跳）：
-1. docs/10-spec.md
-   a) 4 张表 DDL：users、files、file_permissions、audit_logs
-      users 口令列只存 BCrypt；files 存 storage_key + sha256 + size + 原始名；audit_logs 含操作者/动作/资源/时间/结果/来源
-   b) 接口表：方法 / 路径 / 入参 / 出参 / 所需权限 / 错误码
-      错误码必须落实 00-intent §7.5：非所有者的"无权"与"不存在"同为 403，响应体一致
-   c) 加密规则：AES-256-GCM；96 位 nonce + 128 位 tag，每次加密新 nonce；存储格式写死（如 nonce||ciphertext||tag）；密钥来源=SFS_MASTER_KEY 环境变量；SHA-256 校验时机=下载前
-   d) 日志字段与脱敏：白名单字段、必须打码的值、禁止出现的值
-   e) 附录：R-01…R-34 → 承载它的接口/表字段 映射表（34 行，一条不漏）
-   f) NFR-01 的并发模型写成可执行参数（20 会话 = 多少线程、上传/下载/浏览各几路），P5 基准脚本直接照这套数字跑
-   g) 由同一份 DDL 产出 `db/V1__create_core_tables.sql`（头部：用途 / 执行命令 / 回滚 SQL）
-2. .ai/skills/java-secure-file-system.md
-   6 段：目标与范围 / 技术栈（不得更换）/ 安全红线 / 目录规范 / 验收命令 / 反例
-   安全红线 6 条照 02 文档 P2，每条配一个"这样写会被拒绝"的代码片段
-3. docs/20-eval-cases.md
-   TC-R01…TC-R34 + TC-S01…TC-S13（47 条）：编号 / 类型（自动化|手工）/ 前置 / 步骤 / 预期 / 对应需求
-   手工类必须写清"输入什么、看什么、怎么判定通过"
-4. 测试骨架（要求：能编译、能跑、**结果必须是失败**）
-   - src/main/java/com/sfs/SfsApplication.java
-   - src/test/java/com/sfs/acceptance/ 下 5 类：AuthAcceptanceTest、FileAcceptanceTest、AclAcceptanceTest、CryptoAcceptanceTest、AuditAcceptanceTest
-   - 每类 3–6 个 @Test，用 MockMvc 打 10-spec 定义的接口；现在必然 404/401，这就是预期
-   - 只断言 HTTP 行为与磁盘行为，不得断言内部类名/方法名/字段名
-5. 自检 + 提交
+执行：
+1. 加依赖 → `tools/mvn -q -DskipTests compile` 先过，再往下
+2. 建包：config / web / service / mapper / entity / security / crypto / storage / audit
+3. application.yml：端口 8080；数据源全部走 ${SPRING_DATASOURCE_*} 环境变量；dev profile 指向本地库
+4. 统一异常处理：错误页与 JSON 不含堆栈、不含版本号、不含敏感值（错误码照 10-spec §3.2）
+5. HealthController：GET /health → 200 `{"status":"UP"}`
+6. 架构评审：一句话结论 + 需要改的点（写进台账 §2）
 
 验收（全绿才算完）：
-- `tools/mvn -q test` → **编译成功**，测试实际运行，失败数 = 骨架 @Test 总数（编译错不算通过）
-- 10-spec 附录映射表 34 行且无空行
-- 20-eval-cases 47 条编号与 00-intent §5 完全对齐
-- skill 6 段齐全，红线 6 条各带反例
-- 规格里的数字与 00-intent 一致：10 MB / 20 条每页 / 5 次 / 5 分钟 / 30 分钟 / 1000 次
-- db/V1__ 与 10-spec 的 DDL 逐字段一致；`docs/uml/03-class.puml` 已按 DDL 对齐（不一致就改图并记一条变更）
-- 密钥口令字面量 0 处：`grep -rnE "AES-?256-?KEY|password\s*=\s*[\"']" docs/ src/` 人工确认
+- `tools/mvn -q -DskipTests package` → BUILD SUCCESS，target/ 有带 Main-Class 的可执行 jar
+- 启动后 `python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8080/health').read())"` → `{"status":"UP"}`
+- `tools/mvn -q test` → 仍**失败**（26 红属预期；变成编译错则打回）
+- GET /no-such-page → 404，正文无堆栈
+- `tools/mvn -q dependency:tree` → mybatis 只有一个版本，无冲突
+- 密钥/口令字面量 0 处
 
 停下找人：
-- 执行 DDL：默认由你在 MySQL 客户端跑；要我在会话里跑需你明确授权
-- 任何超出上述清单的依赖
-- 任何形式的密钥生成或写入
+- 执行 `db/V1__create_core_tables.sql`（若你还没跑）
+- 生成 `SFS_MASTER_KEY`
+- 任何超出清单的依赖；任何靠猜的版本号
 
 收尾：
-- 更新 docs/00-progress.md §0、§1 的 P2 行、§2
-- 追加 docs/30-ai-log.md
-- 同步 CHANGELOG.md 的 Unreleased 段
-- git commit -m "docs: P2 规格、评测集与测试骨架"
+- 更新台账 §0/§1/§2、追加 ai-log、同步 CHANGELOG
+- git commit -m "feat: P3 可启动骨架与 /health"
 - 输出交接块
 ```

@@ -63,3 +63,9 @@
 | 11-23 22:02 | UML | 按 DDL 对齐 `03-class.puml`：补 `nonce/sizeBytes/grantedBy/timestamps/actorName/resourceType/sourceIp/userAgent/reasonCode`，删 `encrypted/failCount/granteeUserId` 等旧字段；加 AuditAction/ResourceType/AuditResult 枚举 | 完成 | 图 = DDL；重渲染 1079×781 中文正常 | 步骤卡验收 / 02 P2.5 |
 | 11-23 22:04 | P2 | 自检脚本：R 表 34、TC 47、skill 6 段/6 红线、数字、SQL 4 表逐字 diff、密钥字面量 0、@Test 26/5 类 | 59 OK / 0 ERR | 通过；唯一人工确认项为 DDL 执行与密钥生成待授权 | 步骤卡验收 |
 | 11-23 22:05 | P2 | 回填 `00-progress.md` §0/§1/§2/§3/§4/§5、本日志、`CHANGELOG.md`；准备提交 | 完成 | P2 置"待验收"，等总会话复核 | 实测 |
+| 11-23 22:12 | P2 | 总会话验收：`git show 2d6ba10` 18 files、路径白名单全过、工作区干净 | 通过 | 无越界改动，`00-intent.md` 未被改 | 验收卡 A |
+| 11-23 22:13 | P2 | `tools/mvn -q clean test` → EXIT=1；5 个 surefire 报告 26 run / 26 fail / 0 error / 0 skip | 通过 | "先红"成立，失败原因均为 404（接口未实现） | 验收卡 B |
+| 11-23 22:14 | P2 | 计数与内容抽查：10-spec R 附录 34；20-eval 47（34+13）；skill 6 段 6 红线；DDL 4 表 | 通过 | 自写脚本比对 spec 与 db 的 DDL：4/4 identical | 验收卡 C/D/E/F |
+| 11-23 22:15 | P2 | 安全口径抽查：403/404 规则、AES-256-GCM/96 位 nonce/128 位 tag、NFR-01 20=5+5+10、`login_throttle` 对不存在账号同样计数 | 通过 | 我此前要求的 §7.6 锁定不泄露已落到 spec §917 | 验收卡 G |
+| 11-23 22:16 | P2 | 密钥字面量检索：`AES-?256-?KEY`、`password=`、`SFS_MASTER_KEY=<值>` | 0 命中 | 通过 | 验收卡 I |
+| 11-23 22:17 | P2 | 签字：forkCount=0 / MockMaker / DDL 未执行 / 密钥未生成 | 全部接受，附条件 | DDL 与密钥必须在 P4-①/④ 前补；forkCount 须 P7 前迁出 pom | 审批规则 |
