@@ -1,0 +1,38 @@
+@startuml 包图
+' ============================================================
+' 图 4-3 分层架构与包依赖方向（兼第 4 章"架构图"、7.1 工程结构）
+' 用途：证明分层清晰、依赖单向，对应报告 4.2 与 7.1 节
+' 规则：箭头只许向下，不许回指（mapper 不依赖 service）
+' 实现提示：jdot 布局引擎对"6 个以上 package + 20 个类"的 cluster
+'           布局会退化为未实现的 dot_layout 而报错，故本图采用
+'           扁平组件表达分层（同样是标准 UML 组件依赖记号）。
+'           若要改成真正的 package 嵌套，请安装 Graphviz 后去掉
+'           !pragma graphviz_dot jdot 再渲染。
+' ============================================================
+!pragma graphviz_dot jdot
+skinparam dpi 150
+skinparam defaultFontName "Microsoft YaHei"
+skinparam componentStyle rectangle
+
+component "表现层\ncontroller\nAuthController / FileController / AdminController" as C
+component "安全层\nsecurity\nSecurityConfig / PermissionEvaluator" as SEC
+component "业务层\nservice\nAuthService / FileService / AccessControlService" as S
+component "基础设施\ncrypto / storage / audit\nAesGcmCipher / StorageService / AuditService" as INF
+component "持久层\nmapper\nUserMapper / FileMapper / PermissionMapper / AuditLogMapper" as M
+component "实体\nentity\nUser / File / FilePermission / AuditLog" as E
+
+C --> SEC : 先认证
+C --> S : 调用业务
+S --> SEC : 资源级鉴权
+S --> INF : 加密 / 存储 / 审计
+S --> M : 参数绑定查询
+M --> E
+INF --> E : 只读元数据
+
+note bottom of E
+  分层规则：
+  1. 箭头只允许自上而下，禁止反向依赖
+  2. controller 不得直接依赖 mapper
+  3. entity 为纯数据对象，不依赖任何业务包
+end note
+@enduml
