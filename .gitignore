@@ -1,0 +1,26 @@
+# Build output
+target/
+
+# Project-local toolchain / Maven repository (installed by tools/install-tools.ps1)
+.tools/
+.m2repo/
+
+# Runtime data: uploaded file ciphertext, temp files
+storage/
+
+# Logs
+*.log
+
+# Secrets / local environment
+.env
+.env.*
+
+# Office lock files (e.g. ~$xxx.docx)
+~$*
+
+# IDE / OS noise
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

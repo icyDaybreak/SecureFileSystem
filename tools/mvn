@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# 工程内 Maven 包装：固定 JAVA_HOME / 本地仓库，避免依赖系统环境
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export JAVA_HOME="$ROOT/.tools/jdk-21"
+export MAVEN_OPTS="-Dmaven.repo.local=$ROOT/.m2repo -Xmx1g -Dfile.encoding=UTF-8"
+exec "$ROOT/.tools/apache-maven-3.9.16/bin/mvn" "$@"
