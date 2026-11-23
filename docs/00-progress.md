@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P0 已完成**（下一步 P1 意图与需求） |
-| 当前步骤 | P0 验收 4/4 全绿；等待开 P1 子会话 |
-| 状态 | **已完成** |
+| 当前阶段 | **P1 意图与需求** |
+| 当前步骤 | P1-① 写 `docs/00-intent.md`（意图 / 需求表 / 威胁建模 / 追溯矩阵） |
+| 状态 | 未开始（开局卡已就绪） |
 | 阻塞 | 无 |
-| 今日目标 | P0 4 条验收全绿 ✅（11-23 达成） |
+| 今日目标 | P1 产出后，每条需求都能一句话答出"怎么证明做成了" |
 
 ---
 
@@ -25,7 +25,7 @@
 
 | 阶段 | 子会话标题 | 状态 | 产出物 | 验收标准 |
 |---|---|---|---|---|
-| P0 环境准备 | `P0 环境准备` | 已完成 | `.tools/` 工具链；`pom.xml`、`.gitignore`、`db/00-init.sql`；`sfs_app` 可连库；首次提交 `fb71844` | 4/4：`mvn -v` 正常；`mvn -q -DskipTests package` BUILD SUCCESS；`mysql -u sfs_app ... select 1` 返回 1；`git status` 干净 |
+| P0 环境准备 | `P0 环境准备` | 已完成（总会话复核 ✅） | `.tools/` 工具链；`pom.xml`、`.gitignore`、`db/00-init.sql`；`sfs_app` 可连库；首次提交 `fb71844` | 4/4：`mvn -v` 正常；`mvn -q -DskipTests package` BUILD SUCCESS；`mysql -u sfs_app ... select 1` 返回 1；`git status` 干净 |
 | P1 意图与需求 | `P1 意图与需求` | 未开始 | `docs/00-intent.md`、需求表 R-01…、威胁建模 S-01…S-10 | 任意需求都能回答"用什么办法证明它做成了" |
 | P2 规格与评测集 | `P2 规格与评测集` | 未开始 | `docs/10-spec.md`、测试骨架（红）、`docs/20-eval-cases.md`、`.ai/skills/java-secure-file-system.md` | 没参与过的人照规格能实现；测试是"失败"不是"编译错" |
 | P3 骨架与架构评审 | `P3 骨架` | 未开始 | 可启动工程、架构评审记录 | `mvn spring-boot:run` 成功，`/health` 返回 200 |
@@ -45,7 +45,7 @@
 
 | # | 会话标题 | 日期 | 范围（改了哪些文件） | 结论 | 证据 |
 |---|---|---|---|---|---|
-| 1 | `P0 环境准备` | 11-23 | 新增 `pom.xml`、`.gitignore`、`db/00-init.sql`；更新 `docs/00-progress.md`、`docs/30-ai-log.md`（未改 `.tools/` 与 01/02/03） | **4/4 全绿**：工程可构建，git 就绪，`sfs_app` 连接成功 | `mvn -v`；`mvn -q -DskipTests package` BUILD SUCCESS；`select 1` 返回 1（用户终端）；首次提交 `fb71844` |
+| 1 | `P0 环境准备` | 11-23 | 新增 `pom.xml`、`.gitignore`、`db/00-init.sql`；更新 `docs/00-progress.md`、`docs/30-ai-log.md`（未改 `.tools/` 与 01/02/03） | **4/4 全绿**：工程可构建，git 就绪，`sfs_app` 连接成功 | `mvn -v`；`mvn -q -DskipTests package` BUILD SUCCESS；`select 1` 返回 1（用户终端）；首次提交 `fb71844`；总会话复核：build 实跑通过、`git log` 2 条、MySQL96 RUNNING |
 
 ---
 
@@ -64,9 +64,9 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 开 P1 子会话（标题 `P1 意图与需求`），产出 `docs/00-intent.md`、需求表 R-01…、威胁建模 S-01…S-10
-2. `SFS_MASTER_KEY` 在 P3/P4 密钥落地时由你生成（32 字节 Base64，环境变量注入，禁止入库）
-3. P1 完成后由总会话汇总并出 P2 卡
+1. 开 P1 子会话（标题 `P1 意图与需求`），贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡
+2. 交回交接块后，本会话复核并出 P2 卡（`10-spec.md` + 测试骨架 + skill 文件）
+3. `SFS_MASTER_KEY` 在 P3/P4 密钥落地时由你生成（32 字节 Base64，环境变量注入，禁止入库）
 
 ---
 
@@ -80,3 +80,4 @@
 | 11-23 | P0 工程侧落地：`.gitignore`、最小 `pom.xml`（Boot 3.5.16 / compiler release 21 / 暂不加 spring-boot-maven-plugin）、`db/00-init.sql`（建库 `secure_file_db` + `sfs_app` 随机口令，未执行）；`mvn -q -DskipTests package` BUILD SUCCESS；首次提交 |
 | 11-23 | 验收 3/4 绿；`sfs_app` 空口令登录 1045，等用户执行 DDL 后补最后一条（MySQL96 已由用户启动，3306 监听中） |
 | 11-23 | **P0 验收 4/4 全绿**：用户执行 `db/00-init.sql` 后，`mysql -u sfs_app -p -e "select 1"` 返回 `1`；P0 状态置「已完成」，转 P1 |
+| 11-23 | 总会话复核 P0：`tools/mvn -q -DskipTests package` 实跑 BUILD SUCCESS、`git log` 2 条且工作区干净、MySQL96 RUNNING —— 交接块属实；出 P1 开局卡 |

@@ -54,65 +54,62 @@
 1. **一个子会话只做一张卡**。做不完写进"遗留"交回，不要顺手多做一步。
 2. **验收命令必须真跑**，输出原样贴。跑不过不许说"应该没问题"。
 3. **危险动作停下来找人**：认证授权核心逻辑、密钥、DDL/删数据、依赖升级、改测试迁就实现——不许 AI 自己决定（见 02 文档第 4 节）。
-4. **装软件 / 动系统由人在自己的终端做**。agent 会话的文件沙箱只允许写工程目录（11-23 实测：`~/.m2`、`C:\dev`、`%LOCALAPPDATA%` 全部 Permission denied，`winget` 在会话里也调不起来）。所以工具链装在工程内 `.tools/`，由用户跑一次脚本；agent 只做工程侧和验收。
+4. **装软件 / 动系统由人在自己的终端做**。agent 会话的文件沙箱只允许写工程目录（11-23 实测：`~/.m2`、`C:\dev`、`%LOCALAPPDATA%` 全部 Permission denied，`winget` 在会话里也调不起来）。工具链因此装在工程内 `.tools/`，由用户跑一次脚本；agent 只做工程侧和验收。
 
 ---
 
-## 4. 已就绪的开局卡
+## 4. 开局卡
 
-### P0 环境准备
+### 已完成：P0 环境准备 ✅（11-23，4/4）
 
-> **已定**：JDK 用 **Temurin 21 LTS**（11-23）。
-> **方案**：工具链装进工程内 `.tools/`（免管理员、免系统污染、可整体删除）；Maven 本地仓库指向工程内 `.m2repo/`（因为 `~/.m2` 在沙箱外写不进）。
+| 项 | 结果 |
+|---|---|
+| JDK | Temurin 21.0.13.1 → `.tools\jdk-21` |
+| Maven | 3.9.16 → `.tools\apache-maven-3.9.16` |
+| 构建 | `tools/mvn -q -DskipTests package` BUILD SUCCESS |
+| 数据库 | MySQL96 RUNNING；`secure_file_db` + `sfs_app` 已建，`select 1` 通过 |
+| git | 已 init，提交 `fb71844` / `636c420` |
 
-#### 第一步：✅ 已完成（11-23 21:00）
+遗留（P3/P4 处理）：`SFS_MASTER_KEY` 未生成；MySQL96 启动类型仍 Manual。
 
-```text
-JDK   : Temurin 21.0.13.1 LTS   -> .tools\jdk-21
-Maven : 3.9.16                  -> .tools\apache-maven-3.9.16
-验证  : tools/mvn -v -> Java version 21.0.13.1 (Eclipse Adoptium) / Apache Maven 3.9.16
-```
+---
 
-`JAVA_HOME` / `MAVEN_HOME` / `MAVEN_OPTS` 已用 `setx` 写成用户级（新开终端才生效）。
-还差一件需要管理员：`Start-Service MySQL96`（管理员 PowerShell 里跑）。
-
-#### 第二步：新开会话，标题 `P0 环境准备`，贴下面这张卡
+### 下一张：P1 意图与需求
 
 ```markdown
-【步骤卡】P0 环境准备（工程侧 + 验收）
-目标：工程能构建、能连库、git 仓库就绪。
+【步骤卡】P1 意图与需求
+目标：把"做个安全文件管理系统"拆成可验收的需求表 + 威胁模型，产出 docs/00-intent.md。
 
 必读（按顺序）：
-1. docs/00-progress.md §0 与 P0 行
-2. docs/00-kickoff.md §4（已定的环境方案）
-3. 03-开发环境列表.md §2 版本决策 / §4 环境变量 / §5 数据库
+1. docs/00-progress.md §0 与 P1 行
+2. 02-整体工作流程.md 的 P1 节（含意图模板）
+3. 01-报告大纲.md 第 2 章（表 2-1/2-2/2-3/2-4 的列定义）
+4. Java安全文件管理系统_项目概述_v0.1.docx 第 4 节（功能）与第 7 节（安全）
+   → 用 office skill 读 docx；不要把 docx 转成 md 提交
 
-允许改动：pom.xml、.gitignore、db/、tools/、docs/00-progress.md、docs/30-ai-log.md
-禁止改动：根目录已有 docx/xlsx、.tools/ 内的工具链文件、01/02/03 三份 md
+允许改动：docs/00-intent.md（新建）、docs/00-progress.md、docs/30-ai-log.md
+禁止改动：src/、pom.xml、db/、.tools/、01/02/03 三份 md、根目录任何 docx/xlsx
 
 执行：
-1. 核对 .tools/jdk-21、.tools/apache-maven-3.9.16 存在；跑 tools/mvn -v
-2. 写 .gitignore：target/、.tools/、.m2repo/、storage/、*.log、.env、~$*
-3. 写最小 pom.xml：spring-boot-starter-parent 3.5.16 + compiler release 21
-   注意：P0 不加 spring-boot-maven-plugin（没有主类会 repackage 失败），P3 再加
-4. 写 db/00-init.sql：建库 secure_file_db + 账号 sfs_app【DDL，只生成不执行】
-5. git init + 首次提交
-6. 跑验收
+1. §1 意图：一句话意图 + 3 条可验收成功标准 + 明确不做 + 边界与假设
+2. §2 功能需求表：R-01…R-2x（25–35 条），每条标优先级（P0 必做 / P1 加分），并注明来源（概述第几节）
+3. §3 非功能需求：并发数、响应时间、浏览器兼容、可用性、可维护性——必须量化
+4. §4 威胁建模 S-01…S-10：与 02 文档 P5 渗透清单同编号同顺序（可增补，不得重排），格式"攻击面 → 攻击者怎么做 → 挡什么 → 对策"
+5. §5 追溯矩阵（表 2-4 雏形）：需求ID / 一句话需求 / 可验收标准（量化）/ 验证方法（自动化测试|手工攻击|代码审查）/ 对应用例ID（可先留空）
+6. 自检：随机抽 5 条需求，逐条问"用什么办法证明它做成了"，答不出就重写
 
 验收（全绿才算完）：
-- tools/mvn -v                      → Java 21.0.x (Eclipse Adoptium) + Maven 3.9.16
-- tools/mvn -q -DskipTests package  → BUILD SUCCESS
-- mysql -u sfs_app -p -e "select 1" → 返回 1（账号没建就记进"遗留"，不许自己建）
-- git status                        → clean
+- 功能需求 ≥ 25 条，每条都有量化验收标准 + 验证方法
+- S-01…S-10 齐全，且与 02 文档 P5 清单编号一致
+- 抽查 5 条需求，都能一句话答出验证方法
+- 不可验收的词为零：`grep -n "等等\|良好\|尽量\|大致\|较好" docs/00-intent.md` 无输出
+- 文档里不出现表结构/类名/接口路径（那是 P2 的 10-spec.md）
 
-停下找人：
-- 执行 DDL（建库建账号）——由用户在管理员 PowerShell / MySQL 客户端里跑
-- 生成 SFS_MASTER_KEY
-- 启动 MySQL96 服务（需管理员）
+停下找人：无（这一步不碰代码、不碰库、不碰密钥）
 
 收尾：
-- 更新 docs/00-progress.md §0、§1 的 P0 行、§2
+- 更新 docs/00-progress.md §0、§1 的 P1 行、§2
 - 追加 docs/30-ai-log.md
-- git commit -m "chore: P0 最小骨架与环境"
+- git commit -m "docs: P1 意图与需求表"
 - 输出交接块
 ```

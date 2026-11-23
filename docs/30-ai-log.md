@@ -28,3 +28,5 @@
 | 11-23 20:58 | P0 | `git init` + 首次提交 | 完成 | 根目录 docx/xlsx 原样入库（未修改） | 实测 |
 | 11-23 20:58 | P0 | 用户执行 `db/00-init.sql`，跑 `mysql -u sfs_app -p -e "select 1"` | 返回 `1`（P0 4/4 全绿） | 账号就绪；口令由用户掌握，未进入仓库/对话 | 用户终端输出 |
 | 11-23 21:00 | P0 | 回填 `00-progress.md`（§0/§1/§2/§3/§4/§5）并提交 | 完成 | P0 关闭，下一步 P1 | 实测 |
+| 11-23 21:05 | P0→P1 | 总会话复核交接块：实跑 `tools/mvn -q -DskipTests package`、查 `git log`/`git status`/`git ls-files`、查 `sc query MySQL96` | BUILD SUCCESS；2 次提交、工作区干净；`.tools/`、`.m2repo/` 未入库；MySQL96 RUNNING | 交接块属实，P0 置「已完成（复核 ✅）」 | 复核规则：不看说法，看证据 |
+| 11-23 21:05 | P1 | 出 P1 开局卡（意图 / 需求表 / 威胁建模 / 追溯矩阵），写入 `00-kickoff.md` §4 | 完成 | 需求表列定义取自 01 大纲表 2-4 | 01 §2 / 02 P1 |
