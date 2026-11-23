@@ -69,3 +69,4 @@
 | 11-23 22:15 | P2 | 安全口径抽查：403/404 规则、AES-256-GCM/96 位 nonce/128 位 tag、NFR-01 20=5+5+10、`login_throttle` 对不存在账号同样计数 | 通过 | 我此前要求的 §7.6 锁定不泄露已落到 spec §917 | 验收卡 G |
 | 11-23 22:16 | P2 | 密钥字面量检索：`AES-?256-?KEY`、`password=`、`SFS_MASTER_KEY=<值>` | 0 命中 | 通过 | 验收卡 I |
 | 11-23 22:17 | P2 | 签字：forkCount=0 / MockMaker / DDL 未执行 / 密钥未生成 | 全部接受，附条件 | DDL 与密钥必须在 P4-①/④ 前补；forkCount 须 P7 前迁出 pom | 审批规则 |
+| 11-23 22:58 | P3前置 | 用户执行 `db/V1__create_core_tables.sql`（PowerShell 用 cmd /c 重定向；首次用 bash 语法报 RedirectionNotSupported） | 成功，SHOW TABLES 返回 4 张表 | 建表完成，P4-① 前置解除 | 用户终端输出 |

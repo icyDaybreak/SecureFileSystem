@@ -101,7 +101,8 @@
 执行：
 1. 加依赖 → `tools/mvn -q -DskipTests compile` 先过，再往下
 2. 建包：config / web / service / mapper / entity / security / crypto / storage / audit
-3. application.yml：端口 8080；数据源全部走 ${SPRING_DATASOURCE_*} 环境变量；dev profile 指向本地库
+3. application.yml：端口 8080；数据源走 ${SPRING_DATASOURCE_*}，口令写成 `${SPRING_DATASOURCE_PASSWORD:}`（P3 允许空值启动，P4 再收紧）
+   注意：口令不要出现在会话、文档、日志里；你自己终端里 export 后再启动
 4. 统一异常处理：错误页与 JSON 不含堆栈、不含版本号、不含敏感值（错误码照 10-spec §3.2）
 5. HealthController：GET /health → 200 `{"status":"UP"}`
 6. 架构评审：一句话结论 + 需要改的点（写进台账 §2）

@@ -12,9 +12,9 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | **P3 骨架与架构评审**（P2 已复核通过） |
-| 当前步骤 | ① 你执行 `db/V1__create_core_tables.sql` ② 开 P3 会话：主类/`/health`/配置/异常处理 + 4 个依赖 |
+| 当前步骤 | 开 P3 会话：主类 / `/health` / 配置 / 异常处理 + 4 个依赖 |
 | 状态 | P2 已完成；P3 未开始（卡已就绪） |
-| 阻塞 | V1 DDL 待你执行（P4-① 前必须完成；P3 启动不强制） |
+| 阻塞 | 无（V1 已执行，4 张表已建；`SFS_MASTER_KEY` 仍待 P4-④） |
 | 今日目标 | P3 空壳能启动，`/health` 返回 200，测试仍保持 26 红 |
 
 ---
@@ -64,16 +64,16 @@
 | 4 | 认证/授权核心逻辑的实现方案 | 写错等于没做安全 | 未到 |
 | 5 | 新增/升级依赖 | 供应链风险 | 未到 |
 | 6 | 改测试以迁就实现 | 等于自己发合格证 | 未到 |
-| 7 | 执行 `db/V1__create_core_tables.sql`（建 4 张业务表） | 结构变更，须人工执行或明确授权 | **待你执行**（P4-① 前必须完成） |
+| 7 | 执行 `db/V1__create_core_tables.sql`（建 4 张业务表） | 结构变更，须人工执行或明确授权 | **已执行**（11-23 22:58，`SHOW TABLES` 见 4 表） |
 | 8 | `forkCount=0` 写进 pom（沙箱不能 fork 子进程） | 影响交付工程在老师机器上的测试行为 | 已接受；**P7 前迁到 tools/mvn 或 profile** |
 
 ---
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 你执行 `mysql -u sfs_app -p < db/V1__create_core_tables.sql`，把 `SHOW TABLES` 结果贴回（P2 已复核通过）
-2. 开 P3 子会话（标题 `P3 骨架`），贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡
-3. P3 交回后复核：`/health` 200、jar 可执行、测试仍 26 红、依赖树无冲突；然后出 P4-① 认证卡
+1. 开 P3 子会话（标题 `P3 骨架`），贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡
+2. P3 交回后复核：`/health` 200、jar 可执行、测试仍 26 红、依赖树无冲突
+3. 复核通过后出 P4-① 认证卡
 
 ---
 
@@ -104,3 +104,4 @@
 | 11-23 | P2 待办转移：`db/V1__` 已产出、待用户执行；`SFS_MASTER_KEY` 仍待 P3/P4 由用户生成；P3 依赖（security/thymeleaf/mybatis/mysql-connector-j）需另行批准 |
 | 11-23 | **P2 复核通过**：实跑 `clean test` 26/26 红 0 error；18 files 且路径全在允许清单；DDL 4 表与 spec 逐字段 identical；TC 34+13；skill 6 段 6 红线；密钥字面量 0；P2 置「已完成」 |
 | 11-23 | 签字项记录：接受 `forkCount=0`（P7 前迁出 pom）、接受 Mockito subclass MockMaker、接受 DDL 未执行（P4-① 前补）、接受密钥未生成（P4-④ 前补）；出 P3 卡 |
+| 11-23 22:58 | V1 迁移执行成功：`secure_file_db` 下 4 张表（users/files/file_permissions/audit_logs）已建，P4-① 前置解除 |
