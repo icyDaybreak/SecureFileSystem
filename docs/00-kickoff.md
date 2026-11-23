@@ -94,13 +94,15 @@
 3. 02-整体工作流程.md 的 P2 节（含 skill 文件 6 段模板）
 4. 01-报告大纲.md §5.2 / §5.3 / §5.4（报告要引用哪些片段）
 5. 03-开发环境列表.md §2.2（技术栈不得擅自更换）
+6. HANDOFF.md §5（环境与坑）｜db/README.md（脚本铁律 R1–R5）
 
 允许改动：
 - 新建 docs/10-spec.md、docs/20-eval-cases.md、.ai/skills/java-secure-file-system.md
 - 新建 src/main/java/com/sfs/SfsApplication.java（≤10 行，仅为让 @SpringBootTest 能启动）
 - 新建 src/test/**、src/test/resources/**
 - pom.xml：只允许加下面 3 个依赖
-- docs/00-progress.md、docs/30-ai-log.md
+- 新建 db/V1__create_core_tables.sql（按 db/README.md 的 R1–R5）
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md
 
 禁止改动：docs/00-intent.md、db/、.tools/、tools/、01/02/03 三份 md、根目录任何 docx/xlsx
 
@@ -109,7 +111,7 @@
 - spring-boot-starter-test（scope=test）
 - org.springframework.security:spring-security-test（scope=test）
 - 版本一律交给 spring-boot-starter-parent 3.5.16 管理，禁止手写版本号
-- security / thymeleaf / mybatis / mysql-connector-j 留到 P3 —— **P2 不碰数据库**
+- security / thymeleaf / mybatis / mysql-connector-j 留到 P3 —— P2 只写规格与 SQL，不写业务代码
 
 执行（严格按顺序，前一步没做完不要跳）：
 1. docs/10-spec.md
@@ -121,6 +123,7 @@
    d) 日志字段与脱敏：白名单字段、必须打码的值、禁止出现的值
    e) 附录：R-01…R-34 → 承载它的接口/表字段 映射表（34 行，一条不漏）
    f) NFR-01 的并发模型写成可执行参数（20 会话 = 多少线程、上传/下载/浏览各几路），P5 基准脚本直接照这套数字跑
+   g) 由同一份 DDL 产出 `db/V1__create_core_tables.sql`（头部：用途 / 执行命令 / 回滚 SQL）
 2. .ai/skills/java-secure-file-system.md
    6 段：目标与范围 / 技术栈（不得更换）/ 安全红线 / 目录规范 / 验收命令 / 反例
    安全红线 6 条照 02 文档 P2，每条配一个"这样写会被拒绝"的代码片段
@@ -140,16 +143,18 @@
 - 20-eval-cases 47 条编号与 00-intent §5 完全对齐
 - skill 6 段齐全，红线 6 条各带反例
 - 规格里的数字与 00-intent 一致：10 MB / 20 条每页 / 5 次 / 5 分钟 / 30 分钟 / 1000 次
+- db/V1__ 与 10-spec 的 DDL 逐字段一致；`docs/uml/03-class.puml` 已按 DDL 对齐（不一致就改图并记一条变更）
 - 密钥口令字面量 0 处：`grep -rnE "AES-?256-?KEY|password\s*=\s*[\"']" docs/ src/` 人工确认
 
 停下找人：
-- 执行 DDL（P2 只写不跑）
+- 执行 DDL：默认由你在 MySQL 客户端跑；要我在会话里跑需你明确授权
 - 任何超出上述清单的依赖
 - 任何形式的密钥生成或写入
 
 收尾：
 - 更新 docs/00-progress.md §0、§1 的 P2 行、§2
 - 追加 docs/30-ai-log.md
+- 同步 CHANGELOG.md 的 Unreleased 段
 - git commit -m "docs: P2 规格、评测集与测试骨架"
 - 输出交接块
 ```

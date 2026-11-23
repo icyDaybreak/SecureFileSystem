@@ -8,7 +8,7 @@
 | 文件 | 类型 | 执行身份 | 状态 | 内容 |
 |---|---|---|---|---|
 | `00-init.sql` | 引导（bootstrap） | **root** | ✅ 已执行 | 建库 `secure_file_db`、建账号 `sfs_app`（随机口令）、授权 |
-| `V1__create_core_tables.sql` | 迁移（migration） | `sfs_app` | ⏳ P3 待建 | `users` / `files` / `file_permissions` / `audit_logs` |
+| `V1__create_core_tables.sql` | 迁移（migration） | `sfs_app` | ⏳ **P2 产出、待执行** | `users` / `files` / `file_permissions` / `audit_logs` |
 | `V2__…` | 迁移 | `sfs_app` | ⏳ 以后需要时新增 | 按升级顺序追加 |
 
 ## 二、执行顺序（演示机全新库）

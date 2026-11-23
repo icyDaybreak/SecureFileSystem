@@ -34,7 +34,7 @@
 
 ### 新增
 - **工程骨架**：`pom.xml`（Spring Boot 3.5.16，Java 21），Maven 目录结构
-- **数据库脚本**：`db/00-init.sql`（users / files / file_permissions / audit_logs 四张表）
+- **数据库脚本**：`db/00-init.sql`（建库 `secure_file_db` + 账号 `sfs_app`，随机口令；**不含业务表**，业务表见 `db/V1__create_core_tables.sql`，P2 产出）
 - **工程内工具链**：`.tools/jdk-21`（Temurin 21.0.13.1 LTS）、`.tools/apache-maven-3.9.16`，
   由 `tools/install-tools.ps1` 安装；`tools/mvn`、`tools/mvn.cmd` 固定 `JAVA_HOME` 与本地仓库 `.m2repo/`
 - **UML 设计图（5 张）**：`docs/uml/`
