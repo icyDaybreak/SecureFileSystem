@@ -72,44 +72,84 @@
 
 遗留（P3/P4 处理）：`SFS_MASTER_KEY` 未生成；MySQL96 启动类型仍 Manual。
 
+### 已完成：P1 意图与需求 ✅（11-23）
+
+| 项 | 结果 |
+|---|---|
+| 产出 | `docs/00-intent.md`：G1–G3 成功标准、R-01…R-34（P0 30 / P1 4）、NFR-01…08、S-01…S-13、34+13 行追溯矩阵 |
+| 复核 | 计数 34/13/8 属实、禁用词 0 命中；**修正 3 处**：MySQL 9.6、NFR-06 措辞、新增 §7.5「404/403 口径」 |
+| 提交 | `780d7f0` |
+
 ---
 
-### 下一张：P1 意图与需求
+### 下一张：P2 规格与评测集
 
 ```markdown
-【步骤卡】P1 意图与需求
-目标：把"做个安全文件管理系统"拆成可验收的需求表 + 威胁模型，产出 docs/00-intent.md。
+【步骤卡】P2 规格与评测集
+目标：在写第一行业务代码前，产出"施工图 + 验收清单 + 作业指导书"，并让测试先红。
 
 必读（按顺序）：
-1. docs/00-progress.md §0 与 P1 行
-2. 02-整体工作流程.md 的 P1 节（含意图模板）
-3. 01-报告大纲.md 第 2 章（表 2-1/2-2/2-3/2-4 的列定义）
-4. Java安全文件管理系统_项目概述_v0.1.docx 第 4 节（功能）与第 7 节（安全）
-   → 用 office skill 读 docx；不要把 docx 转成 md 提交
+1. docs/00-progress.md §0 与 P2 行
+2. docs/00-intent.md：§2 需求表、§3 NFR、§4 威胁表、§5 追溯矩阵、§7 边界（**第 5 条 404/403 口径**）
+3. 02-整体工作流程.md 的 P2 节（含 skill 文件 6 段模板）
+4. 01-报告大纲.md §5.2 / §5.3 / §5.4（报告要引用哪些片段）
+5. 03-开发环境列表.md §2.2（技术栈不得擅自更换）
 
-允许改动：docs/00-intent.md（新建）、docs/00-progress.md、docs/30-ai-log.md
-禁止改动：src/、pom.xml、db/、.tools/、01/02/03 三份 md、根目录任何 docx/xlsx
+允许改动：
+- 新建 docs/10-spec.md、docs/20-eval-cases.md、.ai/skills/java-secure-file-system.md
+- 新建 src/main/java/com/sfs/SfsApplication.java（≤10 行，仅为让 @SpringBootTest 能启动）
+- 新建 src/test/**、src/test/resources/**
+- pom.xml：只允许加下面 3 个依赖
+- docs/00-progress.md、docs/30-ai-log.md
 
-执行：
-1. §1 意图：一句话意图 + 3 条可验收成功标准 + 明确不做 + 边界与假设
-2. §2 功能需求表：R-01…R-2x（25–35 条），每条标优先级（P0 必做 / P1 加分），并注明来源（概述第几节）
-3. §3 非功能需求：并发数、响应时间、浏览器兼容、可用性、可维护性——必须量化
-4. §4 威胁建模 S-01…S-10：与 02 文档 P5 渗透清单同编号同顺序（可增补，不得重排），格式"攻击面 → 攻击者怎么做 → 挡什么 → 对策"
-5. §5 追溯矩阵（表 2-4 雏形）：需求ID / 一句话需求 / 可验收标准（量化）/ 验证方法（自动化测试|手工攻击|代码审查）/ 对应用例ID（可先留空）
-6. 自检：随机抽 5 条需求，逐条问"用什么办法证明它做成了"，答不出就重写
+禁止改动：docs/00-intent.md、db/、.tools/、tools/、01/02/03 三份 md、根目录任何 docx/xlsx
+
+依赖清单（03 §2.3 已定版，视为已批准；超出清单必须先问）：
+- spring-boot-starter-web
+- spring-boot-starter-test（scope=test）
+- org.springframework.security:spring-security-test（scope=test）
+- 版本一律交给 spring-boot-starter-parent 3.5.16 管理，禁止手写版本号
+- security / thymeleaf / mybatis / mysql-connector-j 留到 P3 —— **P2 不碰数据库**
+
+执行（严格按顺序，前一步没做完不要跳）：
+1. docs/10-spec.md
+   a) 4 张表 DDL：users、files、file_permissions、audit_logs
+      users 口令列只存 BCrypt；files 存 storage_key + sha256 + size + 原始名；audit_logs 含操作者/动作/资源/时间/结果/来源
+   b) 接口表：方法 / 路径 / 入参 / 出参 / 所需权限 / 错误码
+      错误码必须落实 00-intent §7.5：非所有者的"无权"与"不存在"同为 403，响应体一致
+   c) 加密规则：AES-256-GCM；96 位 nonce + 128 位 tag，每次加密新 nonce；存储格式写死（如 nonce||ciphertext||tag）；密钥来源=SFS_MASTER_KEY 环境变量；SHA-256 校验时机=下载前
+   d) 日志字段与脱敏：白名单字段、必须打码的值、禁止出现的值
+   e) 附录：R-01…R-34 → 承载它的接口/表字段 映射表（34 行，一条不漏）
+   f) NFR-01 的并发模型写成可执行参数（20 会话 = 多少线程、上传/下载/浏览各几路），P5 基准脚本直接照这套数字跑
+2. .ai/skills/java-secure-file-system.md
+   6 段：目标与范围 / 技术栈（不得更换）/ 安全红线 / 目录规范 / 验收命令 / 反例
+   安全红线 6 条照 02 文档 P2，每条配一个"这样写会被拒绝"的代码片段
+3. docs/20-eval-cases.md
+   TC-R01…TC-R34 + TC-S01…TC-S13（47 条）：编号 / 类型（自动化|手工）/ 前置 / 步骤 / 预期 / 对应需求
+   手工类必须写清"输入什么、看什么、怎么判定通过"
+4. 测试骨架（要求：能编译、能跑、**结果必须是失败**）
+   - src/main/java/com/sfs/SfsApplication.java
+   - src/test/java/com/sfs/acceptance/ 下 5 类：AuthAcceptanceTest、FileAcceptanceTest、AclAcceptanceTest、CryptoAcceptanceTest、AuditAcceptanceTest
+   - 每类 3–6 个 @Test，用 MockMvc 打 10-spec 定义的接口；现在必然 404/401，这就是预期
+   - 只断言 HTTP 行为与磁盘行为，不得断言内部类名/方法名/字段名
+5. 自检 + 提交
 
 验收（全绿才算完）：
-- 功能需求 ≥ 25 条，每条都有量化验收标准 + 验证方法
-- S-01…S-10 齐全，且与 02 文档 P5 清单编号一致
-- 抽查 5 条需求，都能一句话答出验证方法
-- 不可验收的词为零：`grep -n "等等\|良好\|尽量\|大致\|较好" docs/00-intent.md` 无输出
-- 文档里不出现表结构/类名/接口路径（那是 P2 的 10-spec.md）
+- `tools/mvn -q test` → **编译成功**，测试实际运行，失败数 = 骨架 @Test 总数（编译错不算通过）
+- 10-spec 附录映射表 34 行且无空行
+- 20-eval-cases 47 条编号与 00-intent §5 完全对齐
+- skill 6 段齐全，红线 6 条各带反例
+- 规格里的数字与 00-intent 一致：10 MB / 20 条每页 / 5 次 / 5 分钟 / 30 分钟 / 1000 次
+- 密钥口令字面量 0 处：`grep -rnE "AES-?256-?KEY|password\s*=\s*[\"']" docs/ src/` 人工确认
 
-停下找人：无（这一步不碰代码、不碰库、不碰密钥）
+停下找人：
+- 执行 DDL（P2 只写不跑）
+- 任何超出上述清单的依赖
+- 任何形式的密钥生成或写入
 
 收尾：
-- 更新 docs/00-progress.md §0、§1 的 P1 行、§2
+- 更新 docs/00-progress.md §0、§1 的 P2 行、§2
 - 追加 docs/30-ai-log.md
-- git commit -m "docs: P1 意图与需求表"
+- git commit -m "docs: P2 规格、评测集与测试骨架"
 - 输出交接块
 ```
