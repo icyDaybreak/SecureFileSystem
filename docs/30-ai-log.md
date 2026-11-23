@@ -51,3 +51,15 @@
 | 11-23 21:52 | 收敛 | 核对：6 张 UML 在库、`.git` 1.3 MB、`plantuml.jar` 未入库、tag v0.1.0、build 通过 | 全部属实 | HANDOFF 可信 | 实测 |
 | 11-23 21:52 | 收敛 | 发现冲突 3 处：01 仍写"三角色"（UML 与需求均为两角色）；CHANGELOG 称 00-init.sql 含 4 张表（实为只建库账号）；db/README 说 V1__ 归 P3，HANDOFF 说归 P2 | 已修正 | V1__ 定为 P2 产出、用户执行 | 交叉核对 |
 | 11-23 21:53 | 收敛 | 台账补 P2.5 行与会话索引第 4 行；P2 卡纳入 db/V1__ 与类图对齐；HANDOFF 加归档横幅 | 完成 | 单一状态源 = 00-progress.md | 复核结论 |
+| 11-23 21:54 | P2 | 按序读 00-progress §0/P2、00-intent §2–§7、02 P2、01 §5.2–5.4、03 §2.2、HANDOFF §5、db/README R1–R5 | 完成 | 数字与 403/404、§7.6 锁定口径为硬约束 | 步骤卡必读 1–6 |
+| 11-23 21:55 | P2 | 只加 3 个已批准依赖（web/test/security-test）；新建 `SfsApplication`（≤10 行）；`mvn -DskipTests compile` 通过 | 完成 | 不提前加 security/mybatis/mysql | 03 §2.3 / 步骤卡 |
+| 11-23 21:56 | P2 | 写 `db/V1__create_core_tables.sql`：users/files/file_permissions/audit_logs + 索引/FK/CHECK + 头部用途/执行命令/回滚；同一份 DDL 写入 `docs/10-spec.md` §2.2 | 完成 | DDL 以 SQL 为源，规格内嵌同一份 | db/README R1–R5 |
+| 11-23 21:57 | P2 | 写 `10-spec.md`：17 个 API + 6 个页面路由、统一错误体、文件级 403 与不存在同体、AES-256-GCM 格式、审计白名单/脱敏、R 映射 34 行、NFR-01 20 会话=5 上传+5 下载+10 浏览/600 s | 完成 | 403/404 口径按 intent §7.5；锁定计数含不存在用户名 | 00-intent §7.5/§7.6 |
+| 11-23 21:58 | P2 | 写 `.ai/skills/java-secure-file-system.md`：6 段（目标/技术栈/6 红线/目录/验收命令/反例），每条红线配"会被拒绝"代码 | 完成 | 技术栈不得更换；红线与 02 P2 同序 | 02 P2 skill 模板 |
+| 11-23 21:59 | P2 | 写 `docs/20-eval-cases.md`：TC-R01…R34 + TC-S01…S13 = 47 条；手工用例写"输入/查看/判定" | 完成 | 编号与 intent §5 一一对应 | 00-intent §5 |
+| 11-23 22:00 | P2 | 写 5 类 26 个 @Test；首次 `tools/mvn -q test` 报 `CreatePipe error=5`（Surefire fork 子进程被沙箱阻断） | 失败（环境，非代码） | 判定为构建执行方式问题，不改业务断言 | HANDOFF §5.1 |
+| 11-23 22:00 | P2 | 修复：`pom.xml` 加 `forkCount=0`（构建参数，不新增依赖）；`src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker=mock-maker-subclass` 避免 inline attach | 完成 | 仍然只依赖 web/test/security-test | 实测 |
+| 11-23 22:01 | P2 | `tools/mvn -q test` 实跑 | `Tests run: 26, Failures: 26, Errors: 0` | 全红符合预期：接口未实现，404/401 | 实测 |
+| 11-23 22:02 | UML | 按 DDL 对齐 `03-class.puml`：补 `nonce/sizeBytes/grantedBy/timestamps/actorName/resourceType/sourceIp/userAgent/reasonCode`，删 `encrypted/failCount/granteeUserId` 等旧字段；加 AuditAction/ResourceType/AuditResult 枚举 | 完成 | 图 = DDL；重渲染 1079×781 中文正常 | 步骤卡验收 / 02 P2.5 |
+| 11-23 22:04 | P2 | 自检脚本：R 表 34、TC 47、skill 6 段/6 红线、数字、SQL 4 表逐字 diff、密钥字面量 0、@Test 26/5 类 | 59 OK / 0 ERR | 通过；唯一人工确认项为 DDL 执行与密钥生成待授权 | 步骤卡验收 |
+| 11-23 22:05 | P2 | 回填 `00-progress.md` §0/§1/§2/§3/§4/§5、本日志、`CHANGELOG.md`；准备提交 | 完成 | P2 置"待验收"，等总会话复核 | 实测 |

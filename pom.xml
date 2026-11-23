@@ -21,7 +21,31 @@
     <java.version>21</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <!--
+      Sandbox constraint (see HANDOFF.md 5.1): a child JVM cannot be spawned
+      (CreatePipe error=5). Run Surefire in the Maven JVM so `mvn test` works.
+      This is build execution config, not an extra dependency.
+    -->
+    <forkCount>0</forkCount>
   </properties>
+
+  <dependencies>
+    <!-- P2 approved list only. Versions are managed by spring-boot-starter-parent 3.5.16. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
 
   <build>
     <plugins>
@@ -33,9 +57,9 @@
         </configuration>
       </plugin>
       <!--
-        P0: intentionally NO spring-boot-maven-plugin.
-        There is no @SpringBootApplication main class yet, so repackage would fail.
-        Add it in P3 when the runnable skeleton exists.
+        P2: still NO spring-boot-maven-plugin.
+        @SpringBootTest only needs the compiled classes; the runnable
+        repackaged jar is added in P3 together with /health.
       -->
     </plugins>
   </build>

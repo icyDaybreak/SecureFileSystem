@@ -1,8 +1,10 @@
 @startuml 类图
 ' ============================================================
 ' 图 4-2 实体类图
-' 用途：数据模型与职责划分，对应 db/schema.sql 的 4 张表
+' 用途：数据模型与职责划分
+' 对齐：db/V1__create_core_tables.sql（P2 已逐字段核对）
 ' 关键点：File 只保存 storage_key（不暴露真实路径）
+'         AuditLog 只有白名单列（无自由文本 detail）
 ' ============================================================
 !pragma graphviz_dot jdot
 skinparam dpi 150
@@ -12,11 +14,13 @@ skinparam classAttributeIconSize 0
 class User {
   - id : Long
   - username : String
-  - passwordHash : String   ' BCrypt，永不解密
+  - passwordHash : String
   - role : Role
   - status : AccountStatus
-  - failCount : int
+  - failedAttempts : int
   - lockedUntil : LocalDateTime
+  - createdAt : LocalDateTime
+  - updatedAt : LocalDateTime
   + verifyPassword(raw : String) : boolean
   + isLocked(now : LocalDateTime) : boolean
 }
@@ -25,31 +29,38 @@ class File {
   - id : Long
   - ownerId : Long
   - originalName : String
-  - storageKey : String     ' 逻辑键，非真实路径
-  - size : Long
+  - storageKey : String
+  - sizeBytes : Long
   - mimeType : String
   - sha256 : String
-  - encrypted : boolean
+  - nonce : byte[]
   - createdAt : LocalDateTime
 }
 
 class FilePermission {
   - id : Long
   - fileId : Long
-  - granteeUserId : Long
+  - granteeId : Long
+  - grantedBy : Long
   - permission : PermissionType
   - expiresAt : LocalDateTime
   - revokedAt : LocalDateTime
+  - createdAt : LocalDateTime
+  - updatedAt : LocalDateTime
   + isEffective(now : LocalDateTime) : boolean
 }
 
 class AuditLog {
   - id : Long
   - actorId : Long
-  - action : String
-  - resourceId : Long
-  - result : String
-  - ip : String
+  - actorName : String
+  - action : AuditAction
+  - resourceType : ResourceType
+  - resourceId : String
+  - result : AuditResult
+  - sourceIp : String
+  - userAgent : String
+  - reasonCode : String
   - createdAt : LocalDateTime
 }
 
@@ -68,13 +79,52 @@ enum AccountStatus {
   DISABLED
 }
 
+enum ResourceType {
+  USER
+  FILE
+  PERMISSION
+  AUDIT_LOG
+  SESSION
+}
+
+enum AuditResult {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+enum AuditAction {
+  LOGIN_SUCCESS
+  LOGIN_FAILURE
+  LOGIN_LOCKED
+  LOGOUT
+  PASSWORD_CHANGE
+  USER_STATUS_CHANGE
+  FILE_UPLOAD
+  FILE_DOWNLOAD
+  FILE_DELETE
+  PERMISSION_GRANT
+  PERMISSION_REVOKE
+  ACCESS_DENIED
+  INTEGRITY_FAILURE
+  AUDIT_QUERY
+}
+
 User "1" --> "0..*" File : owns >
 User "1" --> "0..*" FilePermission : grants >
 File "1" --> "0..*" FilePermission : shared on >
 User "1" --> "0..*" AuditLog : acts >
 
 note right of File
-  只暴露逻辑键
+  只暴露逻辑键 storage_key
   真实路径由 StorageService 解析
+  nonce = 96 位（12 字节），
+  落盘格式 nonce || ciphertext || tag
 end note
+
+note bottom of AuditLog
+  只追加、只白名单列；
+  不提供 UPDATE/DELETE 接口
+end note
+
 @enduml

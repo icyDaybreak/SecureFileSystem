@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P2 规格与评测集**（P2.5 UML 已完成） |
-| 当前步骤 | P2-① `10-spec.md` → ② `db/V1__` → ③ `20-eval-cases` → ④ skill → ⑤ 测试骨架 |
-| 状态 | 未开始（卡已按 HANDOFF 更新：纳入 db/V1__ 与类图对齐） |
-| 阻塞 | 无 |
-| 今日目标 | 收敛为单会话推进，完成 P2 五项产出 |
+| 当前阶段 | **P2 规格与评测集**（P2.5 UML 已完成；P2 产出已落，待总会话复核） |
+| 当前步骤 | P2 五项已完成 → 总会话复核 → 执行 `db/V1__`（待用户授权）→ P3 开局 |
+| 状态 | **待验收**（本会话自检 59 项 0 错；`tools/mvn -q test` 实跑 26/26 失败，符合"先红"预期） |
+| 阻塞 | 无（V1 DDL 执行与 `SFS_MASTER_KEY` 生成按"停下找人"待用户授权，不阻塞 P2 验收） |
+| 今日目标 | 交回 P2 复核；准备 P3 开局卡（security/thymeleaf/mybatis/mysql-connector-j 依赖另批） |
 
 ---
 
@@ -27,7 +27,7 @@
 |---|---|---|---|---|
 | P0 环境准备 | `P0 环境准备` | 已完成（总会话复核 ✅） | `.tools/` 工具链；`pom.xml`、`.gitignore`、`db/00-init.sql`；`sfs_app` 可连库；首次提交 `fb71844` | 4/4：`mvn -v` 正常；`mvn -q -DskipTests package` BUILD SUCCESS；`mysql -u sfs_app ... select 1` 返回 1；`git status` 干净 |
 | P1 意图与需求 | `P1 意图与需求` | 已完成（总会话复核 ✅，修正 3 处） | `docs/00-intent.md`：意图（G1–G3）、34 条功能需求 R-01…R-34、8 条 NFR、威胁 S-01…S-13、追溯矩阵（34+13 行）；复核补 §7.5「404/403 口径」 | 34/34 需求有量化验收标准 + 验证方法；S-01…S-10 与 02 P5 同序；禁用词 0 命中 |
-| P2 规格与评测集 | `P2 规格与评测集` | 未开始 | `docs/10-spec.md`、`db/V1__create_core_tables.sql`、`docs/20-eval-cases.md`、`.ai/skills/…`、测试骨架（红） | 没参与过的人照规格能实现；测试是"失败"不是"编译错"；SQL 与 DDL 一致 |
+| P2 规格与评测集 | `P2 规格与评测集` | **待验收（本会话自检 ✅）** | `docs/10-spec.md`（4 表 DDL / 接口表 / AES-GCM / 审计脱敏 / R-01…R-34 附录 / NFR-01 并发参数）；`db/V1__create_core_tables.sql`；`docs/20-eval-cases.md`（47 条）；`.ai/skills/java-secure-file-system.md`（6 段 6 红线）；测试骨架 5 类 26 @Test（全红）；`docs/uml/03-class.puml` 已按 DDL 对齐 | 规格可让未参与者照做；`tools/mvn -q test` 编译成功、测试实跑、**26/26 失败**（不是编译错）；10-spec 附录 34 行、20-eval 47 条、skill 6 段/6 红线、数字与 intent 一致、`db/V1__` 与 DDL 逐字段一致、密钥字面量 0 |
 | P2.5 UML 设计图 | （无子会话，用户补做） | 已完成 | 6 张：用例 / 部署 / 类 / 包(架构) / 登录时序 / 下载时序，`docs/uml/` + `out/*.png` | 6 张渲染通过、中文无乱码、与 R 表一致 |
 | P3 骨架与架构评审 | `P3 骨架` | 未开始 | 可启动工程、架构评审记录 | `mvn spring-boot:run` 成功，`/health` 返回 200 |
 | P4-① 用户与认证 | `P4-1 认证` | 未开始 | 注册/登录/退出、BCrypt、会话、CSRF | 6 步循环走完 + 本模块用例通过 |
@@ -50,6 +50,7 @@
 | 2 | `P1 意图与需求` | 11-23 | 新增 `docs/00-intent.md`（221 行）；更新 `docs/00-progress.md`、`docs/30-ai-log.md`（未改 src/pom/db/.tools 与 01/02/03） | R-01…R-34（P0 30 / P1 4）、NFR-01…08、S-01…S-13；追溯矩阵 34+13 行；禁用词 0 命中。总会话复核：计数属实，修正 3 处（MySQL 版本、NFR-06 措辞、新增 403/404 口径） | 校验脚本：R 表 34=34 且顺序一致、S 表 13=13、8 张表无裂行、验收标准 34/34 含数字、验证方法 34/34 合法；提交 `780d7f0` |
 | 3 | （无子会话）UML 补充 + 三文档复核 | 11-23 | 新增 `docs/uml/`（5 张 puml + PNG + README）、`tools/plantuml.jar`；修订 `01/02/03` 与 `docs/00-intent.md` | 5 张图重渲染通过；三文档复核修正 6 处（MySQL 状态、.m2→.m2repo、角色数、架构图缺口、P2.5 待办、锁定枚举漏洞） | 见 `git log` 与本次提交 |
 | 4 | （无子会话）版本管理 + 第 6 张图 | 11-23 | 新增 `CHANGELOG.md`、`docs/changes/CR-001`、`docs/templates/`、`db/README.md`、`06-package.puml`；`.gitignore` 排除 `plantuml.jar` 并重写历史瘦身 | 建立 v0.1.0 基线 | `git tag v0.1.0`；`.git` 6.1 MB → 1.3 MB |
+| 5 | `P2 规格与评测集` | 11-23 | 新增 `docs/10-spec.md`、`db/V1__create_core_tables.sql`、`docs/20-eval-cases.md`、`.ai/skills/java-secure-file-system.md`、`src/main/java/com/sfs/SfsApplication.java`、`src/test/**`（5 类 + 支撑类）；更新 `docs/uml/03-class.puml`/`out/类图.png`、`pom.xml`（仅 3 个批准依赖 + 沙箱构建参数 `forkCount=0`）、`docs/00-progress.md`、`docs/30-ai-log.md`、`CHANGELOG.md` | **26/26 红**（断言失败，0 error）；自检 59 项 0 错；4 表 DDL 逐字段一致；类图已对齐 | 提交 `docs: P2 规格、评测集与测试骨架`；见 `git log --oneline -1`；自检脚本输出 59 OK / 0 ERR |
 
 ---
 
@@ -63,15 +64,15 @@
 | 4 | 认证/授权核心逻辑的实现方案 | 写错等于没做安全 | 未到 |
 | 5 | 新增/升级依赖 | 供应链风险 | 未到 |
 | 6 | 改测试以迁就实现 | 等于自己发合格证 | 未到 |
-| 7 | 执行 `db/V1__create_core_tables.sql`（建 4 张业务表） | 结构变更，须人工执行或明确授权 | P2 产出后待办 |
+| 7 | 执行 `db/V1__create_core_tables.sql`（建 4 张业务表） | 结构变更，须人工执行或明确授权 | **P2 已产出，待用户执行/授权**（11-23） |
 
 ---
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 开 P2 子会话（标题 `P2 规格与评测集`），贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡（已含 `db/V1__` 与类图对齐）
-2. P2 交回后复核：403/404 与 §7.6 锁定口径是否落到接口表；测试是否"编译过、跑出失败"；SQL 与 DDL 是否同源
-3. `SFS_MASTER_KEY` 在 P3/P4 密钥落地时由你生成（32 字节 Base64，环境变量注入，禁止入库）
+1. 总会话复核 P2：10-spec 的 403/404 与 §7.6 锁定口径、47 条用例编号、测试"编译过 + 跑出失败"、SQL 与 DDL 同源、skill 6 段 6 红线
+2. 用户明确授权后在 MySQL 客户端执行 `db/V1__create_core_tables.sql`；执行前先备份/确认库为 `secure_file_db`
+3. P3 开局：加 security/thymeleaf/mybatis/mysql-connector-j 依赖（需批准），建包结构、`/health`、`application.yml`；`SFS_MASTER_KEY` 由用户生成（32 字节 Base64）
 
 ---
 
@@ -94,3 +95,9 @@
 | 11-23 | 会话收敛：结束并行会话，状态统一到本台账；`HANDOFF.md` 降级为归档快照（顶部已加横幅） |
 | 11-23 | 复核 HANDOFF：修正 CHANGELOG 0.1.0 把 4 张业务表写进 `00-init.sql` 的错误；`db/README` 的 V1__ 由 "P3 待建" 改为 "P2 产出、待执行" |
 | 11-23 | P2 卡更新：纳入 `db/V1__create_core_tables.sql`（与 10-spec 同源）、类图对齐 DDL、同步 CHANGELOG；P2 依赖仍只加 web+test |
+| 11-23 | **P2 产出落地**：`docs/10-spec.md`（4 表 DDL / 17 个 API + 6 个页面路由 / 错误码 / AES-GCM / 审计白名单 / R 映射 34 行 / NFR-01 20 会话=5+5+10）、`db/V1__create_core_tables.sql`（头部三要素）、`docs/20-eval-cases.md`（47 条）、`.ai/skills/java-secure-file-system.md`（6 段 6 红线各带反例） |
+| 11-23 | P2 测试骨架：`SfsApplication`（≤10 行）+ 5 类 26 @Test（MockMvc 打 10-spec 接口）；首次 `tools/mvn -q test` 因沙箱无法 fork 子进程（`CreatePipe error=5`）与 Mockito inline attach 失败，改为 Surefire `forkCount=0` + `mockito-extensions/org.mockito.plugins.MockMaker=mock-maker-subclass`（构建/测试资源适配，不新增依赖） |
+| 11-23 | P2 测试结果：编译成功，`Tests run: 26, Failures: 26, Errors: 0, Skipped: 0`；全部因接口未实现返回 404/401，属预期"先红" |
+| 11-23 | P2 自检：自检脚本输出 59 OK / 0 ERR；10-spec 附录 R 表 34 行连续无空行；20-eval 47 条唯一；skill 6 段/6 红线；冻结数字 10 MB/20/5/5 分钟/30 分钟/1000 次全命中；`db/V1__` 4 张 CREATE TABLE 与 10-spec 逐字一致；密钥/口令字面量 grep 0 命中 |
+| 11-23 | P2 类图对齐：`docs/uml/03-class.puml` 按 DDL 补 `nonce/sizeBytes/actorName/resourceType/sourceIp/userAgent/reasonCode/grantedBy/timestamps`，删 `encrypted/failCount` 等旧字段；重渲染 `out/类图.png` 通过（1079×781，中文正常） |
+| 11-23 | P2 待办转移：`db/V1__` 已产出、待用户执行；`SFS_MASTER_KEY` 仍待 P3/P4 由用户生成；P3 依赖（security/thymeleaf/mybatis/mysql-connector-j）需另行批准 |
