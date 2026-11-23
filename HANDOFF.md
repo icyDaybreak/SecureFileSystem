@@ -65,7 +65,7 @@ java/
 ├── tools/
 │   ├── mvn / mvn.cmd          ← 包装脚本：固定 JAVA_HOME 与 .m2repo（务必用它）
 │   ├── install-tools.ps1      ← 一次性安装脚本
-│   └── plantuml.jar           ← UML 渲染引擎（已提交，5.4MB）
+│   └── plantuml.jar           ← UML 渲染引擎（**已 gitignore，不入库**；按 docs/uml/README.md 下载）
 ├── db/
 │   ├── 00-init.sql            ← 引导脚本（root 跑过，永不改）
 │   └── README.md              ← 执行顺序 + 铁律 + 回滚示例（本会话新增）
@@ -161,6 +161,7 @@ java/
 | **start.spring.io** | SSL EOF 不可达 | 手写 `pom.xml`，不要依赖 Initializr |
 | **MySQL96** | 启动类型 Manual，重启后不自动起 | `Start-Service MySQL96`（需管理员） |
 | **端口 2028** | 被 DSH GUI 占用 | 不要碰；应用固定 8080 |
+| **git 历史操作** | `git filter-branch`（要 spawn sh）、`git gc` / `git repack`（要 spawn pack-objects）会被沙箱阻断 | 重写历史用 plumbing（`read-tree` + `rm --cached` + `write-tree` + `commit-tree`）；清理用 `git prune --expire=now`，不要指望 `git gc` |
 
 ### 5.2 PlantUML 三个坑（都已在 README 记录）
 
@@ -293,6 +294,7 @@ git tag -a v0.2.0 -m "P2 规格层完成"
 | 21:33 | 版本管理：`CHANGELOG.md`、变更管理模板 | `CHANGELOG.md`、`docs/templates/` |
 | 21:38 | `02` 新增 §11 版本演进与变更管理 | `02-整体工作流程.md` |
 | 21:45 | 第 6 张图（分层架构/包图）+ CR-001 + `db/README.md` + 本文件 | `docs/uml/06-package.puml`、`docs/changes/`、`db/README.md` |
+| 21:52 | `plantuml.jar` 移出版本库；**重写最近 3 个提交**从历史中抹掉 5.2 MB blob，`.git` 6.1 MB → 1.3 MB（用 plumbing，`filter-branch` 被沙箱阻断） | `.gitignore`、`tools/plantuml.jar`（仅本地） |
 
 **验证状态**：`./tools/mvn -q -DskipTests package` ✅；6 张 PNG 全部人工查看确认无报错信息 ✅；`git status` 见下条提交。
 

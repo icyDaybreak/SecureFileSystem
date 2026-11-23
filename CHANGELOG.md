@@ -11,6 +11,7 @@
 ## [Unreleased]
 
 ### 已完成（待随下一版发布）
+- **`tools/plantuml.jar` 移出版本库**（加入 `.gitignore`，约 5.4 MB），渲染命令与下载地址保留在 `docs/uml/README.md`
 - 新增 **第 6 张 UML 图**：分层架构/包依赖（图 4-3），兼第 4 章"架构图"
 - 新增 **版本管理三件套**：`CHANGELOG.md`、`git tag`、变更单模板
 - 新增 **CR-001 数据库脚本分层**：`00-init.sql` 定位为引导脚本，业务表从 `V1__` 起编号

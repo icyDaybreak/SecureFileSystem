@@ -5,6 +5,10 @@ target/
 .tools/
 .m2repo/
 
+# UML renderer binary (~5.4 MB) - not versioned.
+# Re-download: see docs/uml/README.md "重新获取 jar"
+tools/plantuml.jar
+
 # Runtime data: uploaded file ciphertext, temp files
 storage/
 

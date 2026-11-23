@@ -76,7 +76,7 @@ curl -L -o tools/plantuml.jar \
   https://repo.maven.apache.org/maven2/net/sourceforge/plantuml/plantuml/8059/plantuml-8059.jar
 ```
 
-> `tools/plantuml.jar` 约 5.4 MB，若不希望进仓库，把它加入 `.gitignore` 并在 README 保留上面的下载命令。
+> `tools/plantuml.jar` 约 5.4 MB，**已加入 `.gitignore`，不进版本库**（保持仓库轻量）。新机器/换环境时按上面的 `curl` 命令下载即可；下载后无需任何配置。
 
 ### 方式 B：VS Code 插件
 
