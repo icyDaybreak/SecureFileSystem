@@ -1,0 +1,53 @@
+@startuml 文件下载与越权校验时序图
+' ============================================================
+' 图 7-2 文件下载与越权校验时序图（报告 7.3 节，演示重点）
+' 用途：证明"权限判断在服务端"（对应安全需求 S-05 越权 / S-07 加密 / S-08 完整性）
+' 关键点：无权限与文件不存在返回同一种结果，不泄露存在性
+' ============================================================
+skinparam dpi 150
+skinparam defaultFontName "Microsoft YaHei"
+autonumber
+
+actor "用户 A" as A
+participant "DownloadController" as C
+participant "AccessControlService" as P
+participant "FileService" as F
+participant "StorageService" as ST
+database "MySQL" as DB
+participant "AuditService" as LOG
+
+A -> C : GET /files/{id}/download
+C -> C : 从会话取当前用户（不信任前端 userId）
+C -> P : checkDownload(userId, fileId)
+
+P -> DB : 查询文件元数据\n(id 且 owner 或有效授权)
+DB --> P : File 或 null
+
+alt 无权限 / 文件不存在 / 授权已过期或已撤销
+  P --> C : 拒绝
+  C -> LOG : DOWNLOAD_DENY（resource=fileId）
+  C --> A : 403 统一响应（不说明"文件是否存在"）
+else 有权限
+  P --> C : 允许（附带 storageKey）
+  C -> F : readDecrypted(storageKey)
+  F -> ST : 读取密文
+  ST --> F : 密文字节
+  F -> F : AES-GCM 解密 + 校验认证标签
+  F -> F : SHA-256 与库中摘要比对
+
+  alt 完整性校验失败
+    F --> C : 校验失败异常
+    C -> LOG : INTEGRITY_FAIL（高危事件）
+    C --> A : 500 通用错误（不返回文件）
+  else 校验通过
+    F --> C : 明文输入流
+    C -> LOG : DOWNLOAD_SUCCESS
+    C --> A : 200 + 文件流\n(Content-Disposition)
+  end
+end
+
+note over P, DB
+  权限判定必须在 service 层
+  前端隐藏按钮不算防护
+end note
+@enduml

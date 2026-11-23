@@ -1,0 +1,40 @@
+@startuml 部署图
+' ============================================================
+' 图 4-1 系统部署图
+' 用途：说清"浏览器—应用—数据库—文件存储"的物理分布
+' 关键点：文件存储在 Web 根之外，只存密文；数据库只存元数据
+' ============================================================
+!pragma graphviz_dot jdot
+skinparam dpi 150
+skinparam defaultFontName "Microsoft YaHei"
+
+node "客户端\n浏览器（Chrome / Edge）" as Browser
+
+node "应用服务器\nSpring Boot 3.5 + 内嵌 Tomcat" as App {
+  component "表现层\nController + Thymeleaf" as Web
+  component "安全层\nSpring Security\n(认证 / CSRF / 会话)" as Sec
+  component "业务层\nService（权限判定所在）" as Svc
+  component "持久层\nMyBatis Mapper" as Dao
+  component "存储层\nStorageService" as Sto
+  component "审计层\nAuditService" as Aud
+}
+
+database "MySQL 9.6\nsecure_file_db\n(users / files / file_permissions / audit_logs)" as DB
+
+folder "本地文件存储\nstorage/（密文，Web 根之外）" as FS
+
+Browser --> Web : HTTP(S) 8080
+Web --> Sec
+Sec --> Svc : 已认证 + 已授权
+Svc --> Dao : 参数绑定查询
+Dao --> DB : JDBC 3306
+Svc --> Sto : 写入 / 读取密文
+Sto --> FS : AES-GCM + SHA-256
+Svc --> Aud : 记录操作结果
+Aud --> DB : 写审计日志
+
+note right of FS
+  磁盘上只有密文：
+  即使拿到文件也读不懂
+end note
+@enduml

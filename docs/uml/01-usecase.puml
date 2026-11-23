@@ -1,0 +1,48 @@
+@startuml 用例图
+' ============================================================
+' 图 2-1 系统用例图
+' 用途：界定角色与功能边界，证明"需求分析"阶段做了干系人识别
+' 依据：需求表 R-01…R-34（docs/00-intent.md）
+' 注意：先改本图，再改代码；图与代码不一致时以图为准开变更单
+' ============================================================
+!pragma graphviz_dot jdot
+skinparam dpi 150
+skinparam defaultFontName "Microsoft YaHei"
+skinparam packageStyle rectangle
+
+actor "普通用户" as U
+actor "管理员" as A
+
+rectangle "安全文件管理系统" {
+  usecase "注册 / 登录 / 退出" as UC1
+  usecase "修改口令" as UC2
+  usecase "上传文件" as UC3
+  usecase "查看文件列表" as UC4
+  usecase "下载文件" as UC5
+  usecase "删除文件" as UC6
+  usecase "共享授权 / 撤销授权" as UC7
+  usecase "查看审计日志" as UC8
+  usecase "用户状态管理" as UC9
+  usecase "文件加密与完整性校验" as UC10
+  usecase "登录失败限速 / 锁定" as UC11
+}
+
+U --> UC1
+U --> UC2
+U --> UC3
+U --> UC4
+U --> UC5
+U --> UC6
+U --> UC7
+A --> UC8
+A --> UC9
+UC1 ..> UC11 : <<include>>
+UC3 ..> UC10 : <<include>>
+UC5 ..> UC10 : <<include>>
+UC6 ..> UC10 : <<include>>
+
+note bottom of UC10
+  机密性（AES-GCM）+ 完整性（SHA-256）
+  任何文件读写都必须经过本用例
+end note
+@enduml

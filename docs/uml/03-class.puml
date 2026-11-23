@@ -1,0 +1,80 @@
+@startuml 类图
+' ============================================================
+' 图 4-2 实体类图
+' 用途：数据模型与职责划分，对应 db/schema.sql 的 4 张表
+' 关键点：File 只保存 storage_key（不暴露真实路径）
+' ============================================================
+!pragma graphviz_dot jdot
+skinparam dpi 150
+skinparam defaultFontName "Microsoft YaHei"
+skinparam classAttributeIconSize 0
+
+class User {
+  - id : Long
+  - username : String
+  - passwordHash : String   ' BCrypt，永不解密
+  - role : Role
+  - status : AccountStatus
+  - failCount : int
+  - lockedUntil : LocalDateTime
+  + verifyPassword(raw : String) : boolean
+  + isLocked(now : LocalDateTime) : boolean
+}
+
+class File {
+  - id : Long
+  - ownerId : Long
+  - originalName : String
+  - storageKey : String     ' 逻辑键，非真实路径
+  - size : Long
+  - mimeType : String
+  - sha256 : String
+  - encrypted : boolean
+  - createdAt : LocalDateTime
+}
+
+class FilePermission {
+  - id : Long
+  - fileId : Long
+  - granteeUserId : Long
+  - permission : PermissionType
+  - expiresAt : LocalDateTime
+  - revokedAt : LocalDateTime
+  + isEffective(now : LocalDateTime) : boolean
+}
+
+class AuditLog {
+  - id : Long
+  - actorId : Long
+  - action : String
+  - resourceId : Long
+  - result : String
+  - ip : String
+  - createdAt : LocalDateTime
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum PermissionType {
+  VIEW
+  DOWNLOAD
+}
+
+enum AccountStatus {
+  ACTIVE
+  DISABLED
+}
+
+User "1" --> "0..*" File : owns >
+User "1" --> "0..*" FilePermission : grants >
+File "1" --> "0..*" FilePermission : shared on >
+User "1" --> "0..*" AuditLog : acts >
+
+note right of File
+  只暴露逻辑键
+  真实路径由 StorageService 解析
+end note
+@enduml
