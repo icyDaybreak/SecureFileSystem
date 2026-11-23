@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P0 环境准备** |
-| 当前步骤 | P0-② 工程侧已完成（`.gitignore` / `pom.xml` / `db/00-init.sql` / `git init` / 构建验收）；待用户执行 DDL 并验证 `sfs_app` 连接 |
-| 状态 | **待验收**（4 条验收 3/4 绿） |
-| 阻塞 | `sfs_app` 账号未验证：空口令登录返回 `ERROR 1045`；建库建账号须用户以 root 执行 `db/00-init.sql`（AI 不自行建号） |
-| 今日目标 | 把 P0 的 4 条完成标准跑成 4/4 |
+| 当前阶段 | **P0 已完成**（下一步 P1 意图与需求） |
+| 当前步骤 | P0 验收 4/4 全绿；等待开 P1 子会话 |
+| 状态 | **已完成** |
+| 阻塞 | 无 |
+| 今日目标 | P0 4 条验收全绿 ✅（11-23 达成） |
 
 ---
 
@@ -25,7 +25,7 @@
 
 | 阶段 | 子会话标题 | 状态 | 产出物 | 验收标准 |
 |---|---|---|---|---|
-| P0 环境准备 | `P0 环境准备` | 待验收 | `.tools/` 工具链；`pom.xml`、`.gitignore`、`db/00-init.sql`；首次提交 | `mvn -v` 正常；`mvn -q -DskipTests package` 成功；MySQL 能连（待账号）；`git status` 干净 |
+| P0 环境准备 | `P0 环境准备` | 已完成 | `.tools/` 工具链；`pom.xml`、`.gitignore`、`db/00-init.sql`；`sfs_app` 可连库；首次提交 `fb71844` | 4/4：`mvn -v` 正常；`mvn -q -DskipTests package` BUILD SUCCESS；`mysql -u sfs_app ... select 1` 返回 1；`git status` 干净 |
 | P1 意图与需求 | `P1 意图与需求` | 未开始 | `docs/00-intent.md`、需求表 R-01…、威胁建模 S-01…S-10 | 任意需求都能回答"用什么办法证明它做成了" |
 | P2 规格与评测集 | `P2 规格与评测集` | 未开始 | `docs/10-spec.md`、测试骨架（红）、`docs/20-eval-cases.md`、`.ai/skills/java-secure-file-system.md` | 没参与过的人照规格能实现；测试是"失败"不是"编译错" |
 | P3 骨架与架构评审 | `P3 骨架` | 未开始 | 可启动工程、架构评审记录 | `mvn spring-boot:run` 成功，`/health` 返回 200 |
@@ -45,7 +45,7 @@
 
 | # | 会话标题 | 日期 | 范围（改了哪些文件） | 结论 | 证据 |
 |---|---|---|---|---|---|
-| 1 | `P0 环境准备` | 11-23 | 新增 `pom.xml`、`.gitignore`、`db/00-init.sql`；更新 `docs/00-progress.md`、`docs/30-ai-log.md`（未改 `.tools/` 与 01/02/03） | 工程可构建，git 就绪；DB 账号待用户建 | `mvn -v`；`mvn -q -DskipTests package` BUILD SUCCESS；首次提交见 `git log`；`mysql` 1045 |
+| 1 | `P0 环境准备` | 11-23 | 新增 `pom.xml`、`.gitignore`、`db/00-init.sql`；更新 `docs/00-progress.md`、`docs/30-ai-log.md`（未改 `.tools/` 与 01/02/03） | **4/4 全绿**：工程可构建，git 就绪，`sfs_app` 连接成功 | `mvn -v`；`mvn -q -DskipTests package` BUILD SUCCESS；`select 1` 返回 1（用户终端）；首次提交 `fb71844` |
 
 ---
 
@@ -55,7 +55,7 @@
 |---|---|---|---|
 | 1 | JDK 选 Temurin 21 LTS 还是沿用 Oracle 24 | 影响 `pom.xml`、报告 3.2、是否能用 Lombok | **已定：Temurin 21 LTS**（11-23） |
 | 2 | 安装软件 / 改环境变量 / 启服务 | 动系统，不可轻易回滚 | **改为：用户跑脚本装到工程内 `.tools/`**（11-23） |
-| 3 | 建库建账号（DDL）、生成 `SFS_MASTER_KEY` | 数据与密钥，须人工主导 | **脚本已生成**：`db/00-init.sql`（DDL **未执行**，待用户） |
+| 3 | 建库建账号（DDL）、生成 `SFS_MASTER_KEY` | 数据与密钥，须人工主导 | **DDL 已完成**（11-23，`select 1` 通过）；`SFS_MASTER_KEY` 待生成 |
 | 4 | 认证/授权核心逻辑的实现方案 | 写错等于没做安全 | 未到 |
 | 5 | 新增/升级依赖 | 供应链风险 | 未到 |
 | 6 | 改测试以迁就实现 | 等于自己发合格证 | 未到 |
@@ -64,9 +64,9 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 用 root 执行 `mysql -u root -p < db/00-init.sql`（或管理员 MySQL 客户端逐段执行），保存 MySQL 随机生成的 `sfs_app` 口令（**不要提交**）
-2. 用该口令跑 `mysql -u sfs_app -p -e "select 1"`，把输出贴回；同时确认 `SFS_MASTER_KEY` 是否已生成
-3. P0 4/4 绿后出 P1 开局卡（意图与需求）
+1. 开 P1 子会话（标题 `P1 意图与需求`），产出 `docs/00-intent.md`、需求表 R-01…、威胁建模 S-01…S-10
+2. `SFS_MASTER_KEY` 在 P3/P4 密钥落地时由你生成（32 字节 Base64，环境变量注入，禁止入库）
+3. P1 完成后由总会话汇总并出 P2 卡
 
 ---
 
@@ -79,3 +79,4 @@
 | 11-23 | 实测沙箱只可写工程目录（`~/.m2`、`C:\dev`、`%LOCALAPPDATA%` 均 Permission denied）→ 工具链改用工程内 `.tools/`，Maven 仓库用 `.m2repo/`，并提供 `tools/mvn` 包装 |
 | 11-23 | P0 工程侧落地：`.gitignore`、最小 `pom.xml`（Boot 3.5.16 / compiler release 21 / 暂不加 spring-boot-maven-plugin）、`db/00-init.sql`（建库 `secure_file_db` + `sfs_app` 随机口令，未执行）；`mvn -q -DskipTests package` BUILD SUCCESS；首次提交 |
 | 11-23 | 验收 3/4 绿；`sfs_app` 空口令登录 1045，等用户执行 DDL 后补最后一条（MySQL96 已由用户启动，3306 监听中） |
+| 11-23 | **P0 验收 4/4 全绿**：用户执行 `db/00-init.sql` 后，`mysql -u sfs_app -p -e "select 1"` 返回 `1`；P0 状态置「已完成」，转 P1 |
