@@ -1,13 +1,13 @@
-# Application configuration (P3 skeleton).
+# Application configuration (P4-①).
 #
-# Secrets never live in this file. The database password and the future master
-# key are supplied through environment variables only:
+# Secrets never live in this file. The database credentials and the future
+# master key are supplied through environment variables only:
 #   SPRING_DATASOURCE_URL / SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
 #   SFS_MASTER_KEY (P4-④)
 #
-# P3 intentionally allows an empty database password so the skeleton can boot
-# without production credentials. P4-① removes the URL/username defaults and
-# makes all three datasource values mandatory (10-spec §8.2).
+# 10-spec §8.2: all three datasource values are mandatory. There is deliberately
+# no default URL, username or password; a missing value must fail startup
+# instead of silently connecting as an unintended account.
 
 server:
   port: 8080
@@ -36,16 +36,18 @@ spring:
   application:
     name: secure-file-system
   autoconfigure:
-    # P3 has no real UserDetailsService yet. Without this exclusion Spring Boot
-    # creates an in-memory user and prints a generated password to the log,
-    # which violates the "no credentials in logs" rule (10-spec §5.4).
-    # P4-① supplies the real UserDetailsService/AuthenticationManager.
+    # Authentication is implemented explicitly (manual BCrypt verification in
+    # AuthService). Without this exclusion Spring Boot would create an
+    # in-memory user and print a generated password to the log, violating the
+    # "no credentials in logs" rule (10-spec §5.4).
     exclude:
       - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   datasource:
-    url: "${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/secure_file_db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}"
-    username: "${SPRING_DATASOURCE_USERNAME:sfs_app}"
-    password: "${SPRING_DATASOURCE_PASSWORD:}"
+    # Mandatory (10-spec §8.2). Example value:
+    #   jdbc:mysql://localhost:3306/secure_file_db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: "${SPRING_DATASOURCE_URL}"
+    username: "${SPRING_DATASOURCE_USERNAME}"
+    password: "${SPRING_DATASOURCE_PASSWORD}"
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 20    # matches the 20-session NFR-01 model

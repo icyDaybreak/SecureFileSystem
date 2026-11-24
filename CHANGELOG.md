@@ -28,14 +28,25 @@
 - **P3 错误处理**：`AppErrorController` 替换 whitelabel；`/api/**` 返回 `{"code","message"}`，页面 404/500 无堆栈、无版本号、无路径；安全响应头按 10-spec §6.6 提前落地
 - **P3 可执行 jar**：`spring-boot-maven-plugin` 重新打包，`java -jar target/secure-file-system-0.1.0-SNAPSHOT.jar` 可启动（含 `Main-Class`）
 - **P3 架构评审**：一句话结论 + 6 个待改点写入 `docs/00-progress.md` §2.1
+- **P4-① 认证**：`/api/auth/{csrf,register,login,logout,password,me}`；注册 201 `{id,username,role}`；登录 200 `{username,role}` + 更换 Session id；BCrypt cost 10；5 次失败锁 5 分钟、第 6 次起 429；不存在用户名同节奏计数（LRU 10000/TTL 10 分钟）；退出 204；改密 204 且失效该用户全部会话；未登录 API 401 / 页面 302；最小登录审计（`LOGIN_SUCCESS`/`LOGIN_FAILURE`/`LOGIN_LOCKED`，不记口令）
+- **P4-① 测试**：`AuthAcceptanceTest` 6/6 绿；全量 `tools/mvn -q test` = 26 条中 **6 绿 / 20 红 / 0 error**；TC-S11 两类失败（存在/不存在用户名）401 与 429 **逐字节相同**；登录前后 Session id 不同；`/health` 200
 
 ### 变更
+- P4-① 新增 `entity/User`、`mapper/UserMapper` + `resources/mapper/UserMapper.xml`、`service/AuthService`、`controller/AuthController`、`security/`（会话/CSRF 入口/限速/会话注册）、`audit/`（`AuditWriter` + DB 实现）、`dto/`（请求/响应/统一错误）；`ApiErrors` 从 `controller` 迁至 `dto`
+- P4-① `SecurityConfig` 由 P3 临时链换成真实链：会话 + CSRF + 401/302 入口 + `Cache-Control: no-store`，保留 P3 安全响应头
+- P4-① 数据源 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 三项改为**必填无默认**（10-spec §8.2）
+- P4-① 临时 `GET /api/files` 返回空分页（仅认证用例第 1 条需要），P4-② 用真实文件服务替换
 - `pom.xml` 新增 4 个已批准依赖：`spring-boot-starter-security`、`spring-boot-starter-thymeleaf`（版本交 parent）、`mybatis-spring-boot-starter:3.0.5`（11-24 现查 Maven Central；latest 4.1.0 属 Boot 4 线，3.x 最新即 3.0.5）、`mysql-connector-j`（runtime）；新增 `spring-boot-maven-plugin`
 - 排除 `UserDetailsServiceAutoConfiguration`：P3 尚无真实认证实现，避免 Boot 生成默认用户并把口令打印到日志
 - P2 阶段的依赖与测试执行配置：仅 web / test / security-test；为适配沙箱无法 fork 子进程，Surefire 采用 `forkCount=0`，测试侧使用 Mockito subclass mock maker（均为构建/测试执行配置，不是业务依赖；`forkCount=0` 在 P7 前迁出）
 
+### 已知限制（P4-①）
+- 初始管理员供给（10-spec §8.3）未实现，`adminSession` 相关用例保持红，计划 P4-③ 补
+- `LOGIN_DENIED` 不在 10-spec §5.1 action 白名单与 `audit_logs.action` ENUM 中；锁定尝试写 `LOGIN_LOCKED` + `result=DENIED`，不新造枚举
+- 测试会向 `users`/`audit_logs` 写入随机用户名与登录事件（本地开发库），未自动清理
+
 ### 计划中（P4 起）
-- P4 五模块：认证 → 文件 → 权限 → 加密 → 审计
+- P4 五模块：认证（**待评审**）→ 文件 → 权限 → 加密 → 审计
 
 ---
 

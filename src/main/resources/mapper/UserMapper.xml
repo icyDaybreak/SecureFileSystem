@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  UserMapper (P4-①).
+
+  Rules:
+    * #{...} bind parameters only; no string interpolation (skill red line 1).
+    * Column list is explicit; password_hash is read only for credential checks.
+    * locked_until/failed_attempts are written by the service inside a per-user
+      lock so concurrent attempts cannot amplify the 5-failure threshold.
+-->
+<mapper namespace="com.sfs.mapper.UserMapper">
+
+    <resultMap id="UserResultMap" type="com.sfs.entity.User">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password_hash" property="passwordHash"/>
+        <result column="role" property="role"/>
+        <result column="status" property="status"/>
+        <result column="failed_attempts" property="failedAttempts"/>
+        <result column="locked_until" property="lockedUntil"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="UserColumns">
+        id, username, password_hash, role, status, failed_attempts,
+        locked_until, created_at, updated_at
+    </sql>
+
+    <select id="findByUsername" resultMap="UserResultMap">
+        SELECT <include refid="UserColumns"/>
+        FROM users
+        WHERE username = #{username}
+    </select>
+
+    <select id="findById" resultMap="UserResultMap">
+        SELECT <include refid="UserColumns"/>
+        FROM users
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO users (username, password_hash, role, status)
+        VALUES (#{username}, #{passwordHash}, #{role}, #{status})
+    </insert>
+
+    <update id="resetLoginFailures">
+        UPDATE users
+        SET failed_attempts = 0,
+            locked_until = NULL
+        WHERE id = #{id}
+    </update>
+
+    <update id="recordLoginFailure">
+        UPDATE users
+        SET failed_attempts = #{failedAttempts},
+            locked_until = #{lockedUntil}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updatePasswordHash">
+        UPDATE users
+        SET password_hash = #{passwordHash}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

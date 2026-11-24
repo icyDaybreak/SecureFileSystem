@@ -84,3 +84,15 @@
 | 11-24 14:41 | P3 | `dependency:tree` 查 mybatis（3.0.5 / mybatis 3.5.19 / mybatis-spring 3.0.5）、mysql-connector 9.7.0 | 单版本无冲突 | 通过 | 验收卡 4 |
 | 11-24 14:43 | P3 | 点评审？否：直接按 §2.1 第 1 条执行命名收口——`git mv` 5 个类到 controller/ 与 dto/，改包名与 import，重建 | 失败一次：`ApiErrors` 依赖同包 `ApiError`，移动后缺 import；补 import 后 BUILD SUCCESS | 记录：跨包移动要检查同包隐式引用 | 缺陷 #6 |
 | 11-24 14:45 | P3 | 重命名后重新启动并探针；`clean test` → 26/26 红 0 error；8080 已释放 | 全绿（按"红"标准） | 通过，P3 置「已完成」 | 验收卡 2/3 |
+| 11-24 14:49 | P4-① | 按卡读必读 1–5：台账 §0/§1/§2.1、10-spec §3/§5/§6/§8.2、20-eval TC-R01/02/04/05/06/08 + S02/S09/S11、skill 六红线、02 P4 六步循环 | 完成 | 硬约束：authz 在 service 层、controller 不碰 mapper、不碰测试与 10-spec | 步骤卡 |
+| 11-24 14:52 | P4-① | 数据源 URL/username/password 去默认改必填；`ApiErrors` 从 controller 迁至 dto；`GlobalExceptionHandler` 补 ApiException/400/429 与 400 绑定错误 | 完成 | 错误体只含 `code`+`message`；400/429 文案取 10-spec §3.2 | 10-spec §3.2/§8.2 |
+| 11-24 14:55 | P4-① | 新增 `entity/User`、`mapper/UserMapper`+XML（只 `#{}`）、`service/AuthService`；注册校验顺序、BCrypt 10；登录锁/计数/审计；`SessionAuthManager` 换 Session id；`ActiveSessionRegistry` 改密失效全部会话 | 完成 | 认证判定全部在 service；controller 只绑定/组装 | 10-spec §3.5/§6.1/§6.2/§6.3 |
+| 11-24 14:57 | P4-① | 首次编译失败：`HeadersConfigurer.permissionsPolicy()` 返回 `PermissionsPolicyConfig` 后再链 `cacheControl()` 不存在 | 失败（编译） | 改块 lambda 分步设置，不动安全头内容 | 编译报错 |
+| 11-24 14:58 | P4-① | 用不可达的假口令跑上下文：Spring 启动成功，注册请求到 DB 后 500 | 预期 | 证明安全链/MyBatis/审计装配可启动；仅缺真实 DB 口令 | 实测 |
+| 11-24 15:07 | P4-① | 用户提供 `sfs_app` 口令后跑 `tools/mvn -q -Dtest=AuthAcceptanceTest test` | **6/6 绿** | 通过 | surefire 报告 |
+| 11-24 15:08 | P4-① | 全量 `tools/mvn -q test` | **26 = 6 绿 / 20 红 / 0 error** | 与卡一致；红均为未实现模块的断言失败，无 error | `target/p4-1-test-final.log` |
+| 11-24 15:08 | P4-① | 手工：存在/不存在用户名各 5 次错口令 + 第 6 次；登录前后 Session id；logout 重放；改密两会话；`/health` | 5 次 401 逐字节同、第 6 次 429 逐字节同；Session id 变化；重放 401；改密后两会话 401；`/health` 200 | 通过 | `target/manual-auth-check.sh`、`target/manual-tmp/` |
+| 11-24 15:09 | P4-① | 审计与哈希抽检：登录事件 action/result/reason 合规；`users.password_hash` 全 `$2a$10$`/60 字符；真实 DB 口令在仓库与日志 0 命中 | 通过 | 审计只写 3 个登录 action；`LOGIN_DENIED` 不在 §5.1/DDL，未新造枚举 | SQL + grep |
+| 11-24 15:10 | P4-① | JSON 响应补 `charset=UTF-8`（Auth/File 控制器 `produces`） | 完成 | 对齐 10-spec §3.1；重跑 Auth 6/6 与全量仍 6/20/0 | 实测 |
+| 11-24 15:11 | P4-① | 临时 `GET /api/files` 空分页以满足认证用例第 1 条；bootstrap admin 未实现 | 待评审 | 前者 P4-② 替换；后者按卡不在 P4-①，admin 测试保持红 | 交接块 |
+| 11-24 15:12 | P4-① | 提交前静态检查：XML 0 处 `${}`、源码 0 处口令/密钥字面量、日志无口令；`git status` 仅允许路径 | 通过 | 认证判定待总会话逐行复核（审批 #1） | git + grep |

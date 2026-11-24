@@ -1,0 +1,99 @@
+package com.sfs.security;
+
+import com.sfs.dto.ApiException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+
+/**
+ * Session lifecycle for authentication (10-spec §6.3):
+ *
+ * <ul>
+ *   <li>login: rotate the session id before storing the authenticated context
+ *       (session-fixation protection, S-09) and register the session;</li>
+ *   <li>logout: invalidate the server-side session and expire the cookie;</li>
+ *   <li>password change: invalidate every session of the user.</li>
+ * </ul>
+ *
+ * <p>Credential verification itself stays in the service layer; this class only
+ * owns servlet session mechanics.</p>
+ */
+@Component
+public class SessionAuthManager {
+
+    private final SecurityContextRepository securityContextRepository;
+    private final ActiveSessionRegistry sessionRegistry;
+
+    public SessionAuthManager(SecurityContextRepository securityContextRepository,
+                              ActiveSessionRegistry sessionRegistry) {
+        this.securityContextRepository = securityContextRepository;
+        this.sessionRegistry = sessionRegistry;
+    }
+
+    public void signIn(AuthenticatedUser user, HttpServletRequest request, HttpServletResponse response) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            request.changeSessionId();
+        } else {
+            session = request.getSession(true);
+        }
+
+        Authentication authentication =
+                UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities());
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        securityContextRepository.saveContext(context, request, response);
+
+        sessionRegistry.register(user.id(), request.getSession(false));
+    }
+
+    public void signOut(HttpServletRequest request, HttpServletResponse response) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            sessionRegistry.remove(session);
+            try {
+                session.invalidate();
+            } catch (IllegalStateException alreadyInvalid) {
+                // Already invalid; still clear the context and cookie.
+            }
+        }
+        SecurityContextHolder.clearContext();
+        expireSessionCookie(response);
+    }
+
+    /** Called after a successful password change; also clears the current context. */
+    public void invalidateAllSessions(long userId, HttpServletResponse response) {
+        sessionRegistry.invalidateAll(userId);
+        SecurityContextHolder.clearContext();
+        expireSessionCookie(response);
+    }
+
+    public AuthenticatedUser requireCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedUser user)) {
+            throw ApiException.unauthenticated();
+        }
+        return user;
+    }
+
+    private static void expireSessionCookie(HttpServletResponse response) {
+        ResponseCookie cookie = ResponseCookie.from("JSESSIONID", "")
+                .path("/")
+                .maxAge(Duration.ZERO)
+                .httpOnly(true)
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+}

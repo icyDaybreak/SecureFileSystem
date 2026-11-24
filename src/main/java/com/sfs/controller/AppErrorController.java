@@ -1,6 +1,7 @@
 package com.sfs.controller;
 
 import com.sfs.dto.ApiError;
+import com.sfs.dto.ApiErrors;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
