@@ -96,3 +96,6 @@
 | 11-24 15:10 | P4-① | JSON 响应补 `charset=UTF-8`（Auth/File 控制器 `produces`） | 完成 | 对齐 10-spec §3.1；重跑 Auth 6/6 与全量仍 6/20/0 | 实测 |
 | 11-24 15:11 | P4-① | 临时 `GET /api/files` 空分页以满足认证用例第 1 条；bootstrap admin 未实现 | 待评审 | 前者 P4-② 替换；后者按卡不在 P4-①，admin 测试保持红 | 交接块 |
 | 11-24 15:12 | P4-① | 提交前静态检查：XML 0 处 `${}`、源码 0 处口令/密钥字面量、日志无口令；`git status` 仅允许路径 | 通过 | 认证判定待总会话逐行复核（审批 #1） | git + grep |
+| 11-24 16:30 | P4-1 | 复核认证：读 `AuthService`（锁定/计数/审计位置）、`SecurityConfig`、`SessionAuthManager`、`LoginThrottle`、`ActiveSessionRegistry`、`UserMapper.xml` | 逻辑正确：changeSessionId 在存上下文前、未知用户同节奏 429、#{} 全绑定 | **审批 #1 通过** | 审批清单 1 |
+| 11-24 16:35 | P4-1 | 启动探针（占位数据源）：`/api/files` 401 JSON；`PUT /api/auth/password` 401；页面 302→/login（页面未建，落 404）；无 CSRF 的 POST 403 带 JSON 体；`/api/auth/csrf` 200 + JSESSIONID HttpOnly/SameSite=Lax；Cache-Control no-store | 全部符合 10-spec §3.2/§6 | 通过 | 实跑 |
+| 11-24 16:40 | P4-1 | 发现 6 项加固/缺口：时序差异、CSRF token 不轮换、`/login` 页面缺失、禁用不即刻生效（R-07）、测试数据不清理、`anyRequest().permitAll()` | 均非阻断，登记 §2.2 并排期 | 记录，P4-②/③/⑥ 闭环 | 复核 |

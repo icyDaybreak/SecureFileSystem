@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-① 用户与认证**（P3 已复核通过） |
-| 当前步骤 | P4-① 已实现，交总会话复核认证 Diff（审批清单 #1） |
-| 状态 | P3 已完成；**P4-① 待验收**（认证 6/6 绿、全量 20 红、0 error；认证判定待人工评审） |
-| 阻塞 | 无（8080 已释放；`SFS_MASTER_KEY` 等到 P4-④） |
-| 今日目标 | 认证模块 6 绿 / 20 红已达成；认证判定经人工评审后才算完成 |
+| 当前阶段 | **P4-② 文件管理**（P4-① 已复核通过） |
+| 当前步骤 | 开 P4-② 会话：上传/列表/详情/下载/删除 → 让 FileAcceptanceTest 6 条转绿 |
+| 状态 | P4-① 已完成；P4-② 未开始（卡已就绪） |
+| 阻塞 | 无（`SFS_MASTER_KEY` 等到 P4-④） |
+| 今日目标 | 文件模块 6 绿 → 累计 12 绿 / 14 红；拒绝的上传不落盘 |
 
 ---
 
@@ -30,7 +30,7 @@
 | P2 规格与评测集 | `P2 规格与评测集` | **已完成（总会话复核 ✅）** | `docs/10-spec.md`（4 表 DDL / 接口表 / AES-GCM / 审计脱敏 / R-01…R-34 附录 / NFR-01 并发参数）；`db/V1__create_core_tables.sql`；`docs/20-eval-cases.md`（47 条）；`.ai/skills/java-secure-file-system.md`（6 段 6 红线）；测试骨架 5 类 26 @Test（全红）；`docs/uml/03-class.puml` 已按 DDL 对齐 | 规格可让未参与者照做；`tools/mvn -q test` 编译成功、测试实跑、**26/26 失败**（不是编译错）；10-spec 附录 34 行、20-eval 47 条、skill 6 段/6 红线、数字与 intent 一致、`db/V1__` 与 DDL 逐字段一致、密钥字面量 0。复核：实跑 26/26 红 0 error；DDL 4 表 identical；TC 34+13；skill 6 段 6 红线 |
 | P2.5 UML 设计图 | （无子会话，用户补做） | 已完成 | 6 张：用例 / 部署 / 类 / 包(架构) / 登录时序 / 下载时序，`docs/uml/` + `out/*.png` | 6 张渲染通过、中文无乱码、与 R 表一致 |
 | P3 骨架与架构评审 | `P3 骨架` | **已完成（总会话复核 ✅）** | 可启动工程（`target/secure-file-system-0.1.0-SNAPSHOT.jar`，Main-Class 已设）；9 个分层包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`/`application-dev.yml`/`logback-spring.xml`；`/health`、统一错误页/JSON、P3 临时 SecurityConfig；架构评审（§2.1）；复核后 `web/` 拆为 `controller/`+`dto/` | 8080 `/health` → 200 `{"status":"UP"}`；`-DskipTests package` BUILD SUCCESS 且 jar 含 Main-Class；`test` 26/26 红、0 error；`/no-such-page` 404 正文无堆栈；mybatis 单版本无冲突；密钥/口令字面量 0 |
-| P4-① 用户与认证 | `P4-1 认证` | **待验收** | `AuthController`/`AuthService`/`UserMapper`+XML/`User`；BCrypt cost 10；`SecurityConfig` 真实会话+CSRF 链；`LoginThrottle`（LRU 10000/TTL 10min）；登录 `changeSessionId()`；改密失效全部会话；`AuditWriter`+`DbAuditWriter`（仅登录事件）；`ApiAuthenticationFilter`（未登录 API 401 / 页面 302）；数据源三项必填 | 认证 6/6 绿；全量 26 = 6 绿 / 20 红 / **0 error**；TC-S11 两类失败 401 与 429 逐字节相同；登录前后 Session id 变化；`/health` 200；口令/密钥字面量 0。**认证判定待人工评审** |
+| P4-① 用户与认证 | `P4-1 认证` | **已完成（总会话复核 ✅，附 4 条加固）** | `AuthController`/`AuthService`/`UserMapper`+XML/`User`；BCrypt cost 10；`SecurityConfig` 真实会话+CSRF 链；`LoginThrottle`（LRU 10000/TTL 10min）；登录 `changeSessionId()`；改密失效全部会话；`AuditWriter`+`DbAuditWriter`（仅登录事件）；`ApiAuthenticationFilter`（未登录 API 401 / 页面 302）；数据源三项必填 | 认证 6/6 绿；全量 26 = 6 绿 / 20 红 / **0 error**；TC-S11 两类失败 401 与 429 逐字节相同；登录前后 Session id 变化；`/health` 200；口令/密钥字面量 0。**认证判定待人工评审** |
 | P4-② 文件管理 | `P4-2 文件` | 未开始 | 上传/列表/下载/删除、元数据、存储层 | 同上 |
 | P4-③ 访问控制 | `P4-3 权限` | 未开始 | RBAC + 资源级授权、共享授权 | 越权被拒（403，不泄露存在性） |
 | P4-④ 文件安全 | `P4-4 加密` | 未开始 | AES-GCM 加解密、SHA-256 校验、密钥注入 | 磁盘密文不可读；篡改可检出 |
@@ -52,7 +52,7 @@
 | 4 | （无子会话）版本管理 + 第 6 张图 | 11-23 | 新增 `CHANGELOG.md`、`docs/changes/CR-001`、`docs/templates/`、`db/README.md`、`06-package.puml`；`.gitignore` 排除 `plantuml.jar` 并重写历史瘦身 | 建立 v0.1.0 基线 | `git tag v0.1.0`；`.git` 6.1 MB → 1.3 MB |
 | 5 | `P2 规格与评测集` | 11-23 | 新增 `docs/10-spec.md`、`db/V1__create_core_tables.sql`、`docs/20-eval-cases.md`、`.ai/skills/java-secure-file-system.md`、`src/main/java/com/sfs/SfsApplication.java`、`src/test/**`（5 类 + 支撑类）；更新 `docs/uml/03-class.puml`/`out/类图.png`、`pom.xml`（仅 3 个批准依赖 + 沙箱构建参数 `forkCount=0`）、`docs/00-progress.md`、`docs/30-ai-log.md`、`CHANGELOG.md` | **26/26 红**（断言失败，0 error）；自检 59 项 0 错；4 表 DDL 逐字段一致；类图已对齐 | 提交 `docs: P2 规格、评测集与测试骨架`；见 `git log --oneline -1`；自检脚本输出 59 OK / 0 ERR |
 | 6 | `P3 骨架` | 11-24 | 更新 `pom.xml`（+security/thymeleaf/mybatis-spring-boot-starter 3.0.5/mysql-connector-j runtime + `spring-boot-maven-plugin`）；新增 `src/main/java/com/sfs/{config,web,service,mapper,entity,security,crypto,storage,audit}`（`HealthController`、`GlobalExceptionHandler`、`AppErrorController`、`SecurityConfig`、9 个 package-info）；新增 `application.yml`/`application-dev.yml`/`logback-spring.xml`；更新 `docs/00-progress.md`、`docs/30-ai-log.md`、`CHANGELOG.md`（未改 10-spec/01/02/03/uml/db/tools） | **验收 6/6 全绿**：8080 `/health` 200；jar Main-Class 已设；26 红 0 error；404 无堆栈；mybatis 单版本；密钥 0。评审结论与 6 个待改点见 §2.1 | 提交 `feat: P3 可启动骨架与 /health`；证据：`target/p3-test-final.log`、`target/deptree.txt`、`logs/app.log`（均 gitignore） |
-| 7 | `P4-1 认证` | 11-24 | 新增 `entity/User.java`、`mapper/UserMapper.java`、`resources/mapper/UserMapper.xml`、`service/AuthService.java`、`controller/AuthController.java`、`controller/FileController.java`（P4-① 仅空列表占位）、`security/` 7 类、`audit/` 3 类、`dto/` 9 类；修改 `config/SecurityConfig.java`、`controller/GlobalExceptionHandler.java`、`controller/AppErrorController.java`、`resources/application.yml`；删除 `controller/ApiErrors.java`（迁入 `dto/`）；更新台账/ai-log/CHANGELOG（**未改 `src/test/**`、10-spec、20-eval、intent、uml、db、01/02/03**） | **待验收**：认证 6/6 绿；全量 26 = 6 绿 / 20 红 / 0 error；TC-S11 401/429 逐字节相同；Session id 前后不同；`/health` 200；审计登录事件 action/result/reason 合规、BCrypt 全为 `$2a$10$` 60 字符；口令/密钥字面量 0 | 提交 `feat: P4-1 认证（注册/登录/锁定/会话）`；证据：`target/p4-1-test-final.log`、`target/manual-auth-check.sh`、`target/manual-tmp/`、`logs/app.log`（均 gitignore）；待总会话复核 §2.1 与认证 Diff |
+| 7 | `P4-1 认证` | 11-24 | 新增 `entity/User.java`、`mapper/UserMapper.java`、`resources/mapper/UserMapper.xml`、`service/AuthService.java`、`controller/AuthController.java`、`controller/FileController.java`（P4-① 仅空列表占位）、`security/` 7 类、`audit/` 3 类、`dto/` 9 类；修改 `config/SecurityConfig.java`、`controller/GlobalExceptionHandler.java`、`controller/AppErrorController.java`、`resources/application.yml`；删除 `controller/ApiErrors.java`（迁入 `dto/`）；更新台账/ai-log/CHANGELOG（**未改 `src/test/**`、10-spec、20-eval、intent、uml、db、01/02/03**） | **复核通过**：认证 6/6 绿；全量 26 = 6 绿 / 20 红 / 0 error；TC-S11 401/429 逐字节相同；Session id 前后不同；`/health` 200；审计登录事件 action/result/reason 合规、BCrypt 全为 `$2a$10$` 60 字符；口令/密钥字面量 0 | 提交 `feat: P4-1 认证（注册/登录/锁定/会话）`；证据：`target/p4-1-test-final.log`、`target/manual-auth-check.sh`、`target/manual-tmp/`、`logs/app.log`（均 gitignore）；待总会话复核 §2.1 与认证 Diff |
 
 ### 2.1 P3 架构评审记录（2026-11-24）
 
@@ -69,6 +69,21 @@
 
 > 已验证：安全响应头（`nosniff`/`DENY`/CSP/`no-referrer`/Permissions-Policy）在 8080 响应上齐全；`logs/app.log` 无 Boot 生成口令。
 
+### 2.2 P4-① 认证评审：审批清单 #1 通过（2026-11-24）
+
+**审批结论**：认证判定逻辑正确——锁定/计数/会话/CSRF/审计的位置都对，`changeSessionId` 在存上下文之前，未知用户名走同一套 429 节奏，审计失败不影响登录结果。**P4-① 通过。**
+
+**复核遗留（不阻断 P4-②，但必须在对应阶段闭环）**：
+
+| # | 观察 | 影响 | 闭环时点 |
+|---|---|---|---|
+| A | 未知用户名不跑 BCrypt，响应一致但**耗时不同** | 理论上可做时序枚举 | P4-③ 前加一次 dummy hash；报告不得声称"抗时序枚举" |
+| B | CSRF token 登录后未轮换（Session id 已轮换） | 影响很小 | 可选，P4-③ 一并处理 |
+| C | `/login` 页面不存在，页面 302 后落到 404 | P8 演示无法进行 | **新增 P4-⑥ 页面卡**（Thymeleaf），P7 前必须完成 |
+| D | 会话里的 principal 是登录时快照，管理员禁用后已登录会话仍有效 | 违反 R-07"下次请求生效" | **P4-③ 必须加每请求状态校验**（或禁用时主动失效该用户会话） |
+| E | 测试用户与审计行写进真实库且不清理 | 影响 P5 证据整洁度 | P5 前建独立测试库或用清理脚本 |
+| F | `anyRequest().permitAll()` 默认放行未知路径 | 新增页面时容易漏保护 | P4-② 起改为默认拒绝 + 白名单 |
+
 ---
 
 ## 3. 待你签字（不签不许往下走）
@@ -78,7 +93,7 @@
 | 1 | JDK 选 Temurin 21 LTS 还是沿用 Oracle 24 | 影响 `pom.xml`、报告 3.2、是否能用 Lombok | **已定：Temurin 21 LTS**（11-23） |
 | 2 | 安装软件 / 改环境变量 / 启服务 | 动系统，不可轻易回滚 | **改为：用户跑脚本装到工程内 `.tools/`**（11-23） |
 | 3 | 建库建账号（DDL）、生成 `SFS_MASTER_KEY` | 数据与密钥，须人工主导 | **DDL 已完成**（11-23，`select 1` 通过）；`SFS_MASTER_KEY` 待生成 |
-| 4 | 认证/授权核心逻辑的实现方案 | 写错等于没做安全 | **待评审（P4-① 交接块，审批清单 #1）** |
+| 4 | 认证/授权核心逻辑的实现方案 | 写错等于没做安全 | **已评审通过**（11-24，`AuthService`/`SecurityConfig`/`SessionAuthManager` 逐行读；遗留 6 项见 §2.2） |
 | 5 | 新增/升级依赖 | 供应链风险 | **P3 已批准 4 个**：security / thymeleaf（版本交 parent）、mybatis-spring-boot-starter **3.0.5**（11-24 现查 Maven Central：latest 4.1.0 属 Boot 4 线，3.x 最新为 3.0.5）、mysql-connector-j（runtime，版本交 parent）。实际解析：mybatis 3.5.19 / mybatis-spring 3.0.5 / mysql-connector-j 9.7.0，各单版本 |
 | 6 | 改测试以迁就实现 | 等于自己发合格证 | 未到 |
 | 7 | 执行 `db/V1__create_core_tables.sql`（建 4 张业务表） | 结构变更，须人工执行或明确授权 | **已执行**（11-23 22:58，`SHOW TABLES` 见 4 表） |
@@ -88,8 +103,8 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 总会话复核 P4-① 认证 Diff（审批清单 #1：逐行读 `AuthService` 的锁定/计数/审计与 `SecurityConfig`）
-2. 复核通过后把 P4-① 置「已完成」，再开 P4-②（文件）；未通过则按红线打回
+1. 开 P4-② 子会话（标题 `P4-2 文件`），贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡
+2. 交回后复核：6 绿、拒绝不落盘、响应体无路径/哈希；同时确认 P4-① 的 6 条加固项没被改坏
 3. `SFS_MASTER_KEY` 等到 P4-④ 再由你生成
 
 ---
@@ -133,3 +148,5 @@
 | 11-24 | **P4-① 实现**：真实安全链（会话+CSRF+401/302）、`AuthService`、`UserMapper` XML、BCrypt 10、5 次锁 5 分钟、不存在用户名同样计数、登录换 Session id、改密失效全部会话、最小登录审计；数据源三项改必填 |
 | 11-24 | P4-① 测试：`AuthAcceptanceTest` 6/6 绿；`tools/mvn -q test` 26 条 = 6 绿 / 20 红 / 0 error；手工 TC-S11 两类失败 401 与 429 逐字节相同；Session id 前后不同；`/health` 200；审计登录事件抽检合规、hash 全 `$2a$10$`；口令/密钥字面量 0 |
 | 11-24 | P4-① 记入待验收：认证判定属审批清单 #1，等总会话逐行复核；新增临时 `GET /api/files` 空列表以满足认证用例第 1 条，P4-② 替换 |
+| 11-24 | **P4-① 复核通过（审批 #1）**：逐行读 `AuthService`/`SecurityConfig`/`SessionAuthManager`/`LoginThrottle`/`ActiveSessionRegistry`；实跑启动探针确认 401 JSON、页面 302、CSRF 403 带 JSON 体、Cookie HttpOnly+SameSite=Lax；测试 6 绿由 surefire 报告与源码交叉核对 |
+| 11-24 | 认证遗留 6 项登记为 §2.2；新增规划 **P4-⑥ 页面（Thymeleaf）**：当前无 `/login` 页，302 后落 404，P8 演示无法进行，P7 前必须补 |
