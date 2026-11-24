@@ -1,4 +1,4 @@
-# Manual auth checks for P4-1 (PowerShell 5.1 compatible, ASCII only).
+﻿# Manual auth checks for P4-1 (PowerShell 5.1 compatible, ASCII only).
 #
 # Talks HTTP only - no database password needed. The app must already be
 # running. Start it in another window first:

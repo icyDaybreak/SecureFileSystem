@@ -1,4 +1,4 @@
-# Start the app locally in the foreground (Ctrl+C to stop). ASCII only.
+﻿# Start the app locally in the foreground (Ctrl+C to stop). ASCII only.
 #
 # Usage (from the project root):
 #   .\tools\run-dev.ps1                 # build if needed, then run on 8080
