@@ -1,5 +1,5 @@
 @echo off
-rem 工程内 Maven 包装：固定 JAVA_HOME / 本地仓库，避免依赖系统环境
+rem Project-local Maven wrapper: fixes JAVA_HOME and the local repository.
 setlocal
 set "ROOT=%~dp0.."
 set "JAVA_HOME=%ROOT%\.tools\jdk-21"
