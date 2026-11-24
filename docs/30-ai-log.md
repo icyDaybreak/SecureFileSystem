@@ -101,3 +101,5 @@
 | 11-24 16:40 | P4-1 | 发现 6 项加固/缺口：时序差异、CSRF token 不轮换、`/login` 页面缺失、禁用不即刻生效（R-07）、测试数据不清理、`anyRequest().permitAll()` | 均非阻断，登记 §2.2 并排期 | 记录，P4-②/③/⑥ 闭环 | 复核 |
 | 11-24 16:55 | P4-1 | 用户指出：认证审批应由人签字，AI 预审不等于审批 | 流程偏差 | 回退 P4-① 状态为「待你签字」；补 `docs/reviews/P4-1-认证审计表.md`（11 条断言 + 3 条自测 + 签字栏） | 02 §4 第 1 条、用户指正 |
 | 11-24 17:05 | P4-1 | 复核子会话的「待评审摘要」6 个偏差：LOGIN_DENIED、空列表占位、bootstrap admin、页面缺失、审计范围、审计 fail-open | 6 条均建议接受（含约束） | 其中 `LOGIN_DENIED` 是**我开的卡写错**（spec 无此枚举），子会话按 spec 拒绝执行，正确 | 缺陷 #8：卡片指令与 spec 冲突 |
+| 11-24 19:40 | P4-1 | 用户反馈：bash 版 manual-auth-check.sh 依赖服务已启动、且环境里 curl 不可用 | 工具不可用 | 改写为 PowerShell 版 `tools/manual-auth-check.ps1`（11 项 HTTP 检查，无需口令）+ 新增 `tools/run-dev.ps1`（起服务） | 用户约定：命令默认 PowerShell |
+| 11-24 19:46 | P4-1 | 沙箱内 Start-Process 重定向不可靠（java -version 输出抓不到），改为“用户另开窗口跑 run-dev.ps1” | 脚本改为不自动起服务 | 冒烟验证：占位口令下 4/11 PASS（1/2/3/7b），DB 相关按预期 500 | 实测 |
