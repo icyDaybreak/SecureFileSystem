@@ -3,6 +3,7 @@ package com.sfs.service;
 import com.sfs.audit.AuditEvent;
 import com.sfs.audit.AuditWriter;
 import com.sfs.dto.ApiException;
+import com.sfs.dto.AuthResult;
 import com.sfs.dto.LoginRequest;
 import com.sfs.dto.PasswordChangeRequest;
 import com.sfs.dto.RegisterRequest;
@@ -12,6 +13,7 @@ import com.sfs.entity.User;
 import com.sfs.mapper.UserMapper;
 import com.sfs.security.AuthenticatedUser;
 import com.sfs.security.LoginThrottle;
+import com.sfs.security.SessionEpochRegistry;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuditWriter auditWriter;
     private final LoginThrottle loginThrottle;
+    private final SessionEpochRegistry sessionEpochRegistry;
 
     /**
      * Per-key locks so concurrent attempts for the same username cannot race
@@ -63,11 +66,13 @@ public class AuthService {
     public AuthService(UserMapper userMapper,
                        PasswordEncoder passwordEncoder,
                        AuditWriter auditWriter,
-                       LoginThrottle loginThrottle) {
+                       LoginThrottle loginThrottle,
+                       SessionEpochRegistry sessionEpochRegistry) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
         this.auditWriter = auditWriter;
         this.loginThrottle = loginThrottle;
+        this.sessionEpochRegistry = sessionEpochRegistry;
         for (int i = 0; i < loginLocks.length; i++) {
             loginLocks[i] = new Object();
         }
@@ -101,19 +106,34 @@ public class AuthService {
     }
 
     /**
-     * Verifies credentials and records the login audit events. Session creation
-     * and id rotation happen in the controller via {@code SessionAuthManager}.
+     * Verifies credentials and records the login audit events. Returns the
+     * principal together with the credential generation read before the lookup;
+     * session creation, id rotation and the generation re-check happen in the
+     * controller via {@code SessionAuthManager}.
      */
-    public AuthenticatedUser authenticate(LoginRequest request, String sourceIp, String userAgent) {
+    public AuthResult authenticate(LoginRequest request, String sourceIp, String userAgent) {
         if (request == null || request.username() == null || request.password() == null) {
             throw ApiException.badRequest(INVALID_BODY_MESSAGE);
         }
         String username = normalizeUsername(request.username());
+        // R-1: read the credential generation BEFORE the user row. A password
+        // change that lands while BCrypt runs must therefore be visible to
+        // signIn as an epoch mismatch.
+        long epoch = sessionEpochRegistry.currentEpoch(username);
         String throttleKey = truncate(username);
         String actorName = auditActorName(username);
 
+        if (username.length() > MAX_USERNAME_LENGTH) {
+            // R-3: never truncate an over-long login name into an existing
+            // account. Same frozen 401 body as bad credentials (no new status
+            // code, so the length limit is not an extra observable difference).
+            // No row lookup or BCrypt runs, and the throttle is not touched.
+            auditFailure(null, actorName, sourceIp, userAgent, "BAD_CREDENTIALS");
+            throw ApiException.authenticationFailed();
+        }
+
         synchronized (lockFor(throttleKey)) {
-            User user = userMapper.findByUsername(throttleKey);
+            User user = userMapper.findByUsername(username);
             LocalDateTime now = LocalDateTime.now();
 
             if (user == null) {
@@ -157,7 +177,8 @@ public class AuthService {
 
             userMapper.resetLoginFailures(user.getId());
             auditSuccess(user.getId(), user.getUsername(), sourceIp, userAgent);
-            return new AuthenticatedUser(user.getId(), user.getUsername(), user.getRole());
+            return new AuthResult(
+                    new AuthenticatedUser(user.getId(), user.getUsername(), user.getRole()), epoch);
         }
     }
 
@@ -178,6 +199,10 @@ public class AuthService {
         }
         validatePassword(request.newPassword());
         userMapper.updatePasswordHash(user.getId(), passwordEncoder.encode(request.newPassword()));
+        // R-1: advance the credential generation only AFTER the new hash is
+        // stored. Any login that verified the old hash before this point can
+        // no longer register a session during signIn.
+        sessionEpochRegistry.bumpEpoch(user.getUsername());
     }
 
     public SessionUserView currentUserView(AuthenticatedUser user) {

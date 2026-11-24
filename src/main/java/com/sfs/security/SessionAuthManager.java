@@ -1,6 +1,7 @@
 package com.sfs.security;
 
 import com.sfs.dto.ApiException;
+import com.sfs.dto.AuthResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -33,29 +34,45 @@ public class SessionAuthManager {
 
     private final SecurityContextRepository securityContextRepository;
     private final ActiveSessionRegistry sessionRegistry;
+    private final SessionEpochRegistry sessionEpochRegistry;
 
     public SessionAuthManager(SecurityContextRepository securityContextRepository,
-                              ActiveSessionRegistry sessionRegistry) {
+                              ActiveSessionRegistry sessionRegistry,
+                              SessionEpochRegistry sessionEpochRegistry) {
         this.securityContextRepository = securityContextRepository;
         this.sessionRegistry = sessionRegistry;
+        this.sessionEpochRegistry = sessionEpochRegistry;
     }
 
-    public void signIn(AuthenticatedUser user, HttpServletRequest request, HttpServletResponse response) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            request.changeSessionId();
-        } else {
-            session = request.getSession(true);
-        }
+    public void signIn(AuthResult result, HttpServletRequest request, HttpServletResponse response) {
+        AuthenticatedUser user = result.user();
+        // R-1: compare the credential generation and, if unchanged, create the
+        // session inside the same per-user lock that register/invalidateAll
+        // use. A password change therefore either wins before this block (the
+        // epoch differs -> fail closed) or invalidates the freshly registered
+        // session when it runs its own invalidateAll afterwards.
+        sessionEpochRegistry.runWithUserLock(user.id(), () -> {
+            if (sessionEpochRegistry.currentEpoch(user.username()) != result.epoch()) {
+                // No session is created and no security context is written.
+                throw ApiException.authenticationFailed();
+            }
 
-        Authentication authentication =
-                UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities());
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
-        securityContextRepository.saveContext(context, request, response);
+            HttpSession session = request.getSession(false);
+            if (session != null) {
+                request.changeSessionId();
+            } else {
+                session = request.getSession(true);
+            }
 
-        sessionRegistry.register(user.id(), request.getSession(false));
+            Authentication authentication =
+                    UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities());
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(authentication);
+            SecurityContextHolder.setContext(context);
+            securityContextRepository.saveContext(context, request, response);
+
+            sessionRegistry.register(user.id(), request.getSession(false));
+        });
     }
 
     public void signOut(HttpServletRequest request, HttpServletResponse response) {

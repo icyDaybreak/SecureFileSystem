@@ -1,5 +1,6 @@
 package com.sfs.controller;
 
+import com.sfs.dto.AuthResult;
 import com.sfs.dto.CsrfTokenView;
 import com.sfs.dto.LoginRequest;
 import com.sfs.dto.PasswordChangeRequest;
@@ -52,10 +53,10 @@ public class AuthController {
     public SessionUserView login(@RequestBody LoginRequest request,
                                  HttpServletRequest httpRequest,
                                  HttpServletResponse httpResponse) {
-        AuthenticatedUser user = authService.authenticate(request,
+        AuthResult result = authService.authenticate(request,
                 httpRequest.getRemoteAddr(), httpRequest.getHeader("User-Agent"));
-        sessionAuthManager.signIn(user, httpRequest, httpResponse);
-        return authService.currentUserView(user);
+        sessionAuthManager.signIn(result, httpRequest, httpResponse);
+        return authService.currentUserView(result.user());
     }
 
     @PostMapping("/logout")

@@ -24,13 +24,22 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ActiveSessionRegistry implements ApplicationListener<HttpSessionDestroyedEvent> {
 
     private final Map<Long, Map<String, HttpSession>> sessionsByUser = new ConcurrentHashMap<>();
+    private final SessionEpochRegistry sessionEpochRegistry;
+
+    public ActiveSessionRegistry(SessionEpochRegistry sessionEpochRegistry) {
+        this.sessionEpochRegistry = sessionEpochRegistry;
+    }
 
     public void register(long userId, HttpSession session) {
         if (session == null) {
             return;
         }
-        sessionsByUser.computeIfAbsent(userId, ignored -> new ConcurrentHashMap<>())
-                .put(session.getId(), session);
+        // R-2: the same per-user lock as invalidateAll, so a session can never
+        // be written into a map that bulk invalidation already removed.
+        synchronized (sessionEpochRegistry.lockFor(userId)) {
+            sessionsByUser.computeIfAbsent(userId, ignored -> new ConcurrentHashMap<>())
+                    .put(session.getId(), session);
+        }
     }
 
     public void remove(HttpSession session) {
@@ -44,15 +53,24 @@ public class ActiveSessionRegistry implements ApplicationListener<HttpSessionDes
 
     /** Invalidates every session of the user, including the current one. */
     public void invalidateAll(long userId) {
-        Map<String, HttpSession> sessions = sessionsByUser.remove(userId);
-        if (sessions == null) {
-            return;
-        }
-        for (HttpSession session : sessions.values()) {
+        // R-2: mutually exclusive with register for the same user.
+        synchronized (sessionEpochRegistry.lockFor(userId)) {
+            Map<String, HttpSession> sessions = sessionsByUser.get(userId);
+            if (sessions == null) {
+                return;
+            }
             try {
-                session.invalidate();
-            } catch (IllegalStateException alreadyInvalid) {
-                // Already timed out or logged out; nothing to do.
+                for (HttpSession session : sessions.values()) {
+                    try {
+                        session.invalidate();
+                    } catch (IllegalStateException alreadyInvalid) {
+                        // Already timed out or logged out; nothing to do.
+                    }
+                }
+            } finally {
+                // Invalidate BEFORE removing (review §8-a): an unexpected
+                // failure must not leave the remaining sessions untracked.
+                sessionsByUser.remove(userId, sessions);
             }
         }
     }

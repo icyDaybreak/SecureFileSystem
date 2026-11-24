@@ -30,8 +30,12 @@
 - **P3 架构评审**：一句话结论 + 6 个待改点写入 `docs/00-progress.md` §2.1
 - **P4-① 认证**：`/api/auth/{csrf,register,login,logout,password,me}`；注册 201 `{id,username,role}`；登录 200 `{username,role}` + 更换 Session id；BCrypt cost 10；5 次失败锁 5 分钟、第 6 次起 429；不存在用户名同节奏计数（LRU 10000/TTL 10 分钟）；退出 204；改密 204 且失效该用户全部会话；未登录 API 401 / 页面 302；最小登录审计（`LOGIN_SUCCESS`/`LOGIN_FAILURE`/`LOGIN_LOCKED`，不记口令）
 - **P4-① 测试**：`AuthAcceptanceTest` 6/6 绿；全量 `tools/mvn -q test` = 26 条中 **6 绿 / 20 红 / 0 error**；TC-S11 两类失败（存在/不存在用户名）401 与 429 **逐字节相同**；登录前后 Session id 不同；`/health` 200
+- **P4-1-fix 认证竞态与截断**：新增 `security/SessionEpochRegistry`（normalized username → `AtomicLong`，256 条带锁）与 `dto/AuthResult`；登录在查用户前读 epoch，`signIn` 在用户锁内比对，不一致 **401 且不建会话/不写 SecurityContext**；改密在哈希更新后 bump；`register`/`invalidateAll` 同一把用户锁且先失效后移除；登录查库用未截断用户名，`truncate` 只用于 throttle key，>32 字符直接 401（不新增状态码）
+- **P4-1-fix 测试**：新增 TC-R06b（旧口令登录不得逃过改密）、TC-R02b（32 字符账号 + 额外字符别名 401）、TC-R02c（register/invalidateAll 并发不残留会话）；3 条先红后绿；全量 **29 = 9 绿 / 20 红 / 0 error**；手工 200 并发旧口令登录 × 同时改密 → 152 个会话全部 401（0 个改密后会话）
 
 ### 变更
+- P4-1-fix 只改认证链路：`AuthService`（epoch 读取/不截断查库/改密后 bump）、`SessionAuthManager`（`signIn(AuthResult)` 锁内比对）、`ActiveSessionRegistry`（同锁 register/invalidateAll、先失效后移除）、`AuthController`（仅传参）；新增 `SessionEpochRegistry`、`dto/AuthResult` 与 3 条测试。**无 DDL、无新依赖、无新状态码**，`SecurityConfig` 授权规则未动
+- P4-1-fix 的 epoch 为进程内状态，**只保证单实例**；多实例需把代际搬到 `users.auth_version` 列（方案 C，走 CR）
 - P4-① 新增 `entity/User`、`mapper/UserMapper` + `resources/mapper/UserMapper.xml`、`service/AuthService`、`controller/AuthController`、`security/`（会话/CSRF 入口/限速/会话注册）、`audit/`（`AuditWriter` + DB 实现）、`dto/`（请求/响应/统一错误）；`ApiErrors` 从 `controller` 迁至 `dto`
 - P4-① `SecurityConfig` 由 P3 临时链换成真实链：会话 + CSRF + 401/302 入口 + `Cache-Control: no-store`，保留 P3 安全响应头
 - P4-① 数据源 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 三项改为**必填无默认**（10-spec §8.2）
@@ -44,6 +48,13 @@
 - 初始管理员供给（10-spec §8.3）未实现，`adminSession` 相关用例保持红，计划 P4-③ 补
 - `LOGIN_DENIED` 不在 10-spec §5.1 action 白名单与 `audit_logs.action` ENUM 中；锁定尝试写 `LOGIN_LOCKED` + `result=DENIED`，不新造枚举
 - 测试会向 `users`/`audit_logs` 写入随机用户名与登录事件（本地开发库），未自动清理
+
+### 已知限制（P4-1-fix）
+- 代际（epoch）存在 JVM 内存，**单实例假设**；多实例部署时各实例不共享，旧口令会话可能在另一实例逃过改密失效
+- 改密“UPDATE 哈希 → bump epoch”之间有微秒级窗口；新口令登录若恰好落入会被 fail-closed 拒 1 次（重试即可）
+- epoch 条目只在改密时创建、不淘汰；内存随“改过密的用户数”增长，不随登录尝试增长
+- >32 字符登录不查库、不跑 BCrypt、不参与 throttle，恒 401；与真实账号的 429 节奏不同
+- 手工并发/截断脚本按卡放在 `target/`（gitignore），不入库；清理 `target/` 后需重新生成
 
 ### 计划中（P4 起）
 - P4 五模块：认证（**待评审**）→ 文件 → 权限 → 加密 → 审计
