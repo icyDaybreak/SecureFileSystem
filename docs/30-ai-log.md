@@ -105,3 +105,4 @@
 | 11-24 19:46 | P4-1 | 沙箱内 Start-Process 重定向不可靠（java -version 输出抓不到），改为“用户另开窗口跑 run-dev.ps1” | 脚本改为不自动起服务 | 冒烟验证：占位口令下 4/11 PASS（1/2/3/7b），DB 相关按预期 500 | 实测 |
 | 11-24 19:58 | tools | 用户跑 run-dev.cmd 报“文件名、目录名或卷标语法不正确” | 我中间那版 `tools/mvn.cmd` 写坏了：中文注释 + LF 换行，改写时又引入 ``(BEL)/``(退格) 转义 | 改为纯 ASCII + CRLF，`mvn -v` 与 `run-dev.cmd`（含构建）实跑通过 | 缺陷 #9：批处理转义/换行 |
 | 11-24 19:56 | tools | 用户启动报 `AccessDeniedException: ...\Temp\tomcat.8080.*`（Tomcat 在 %TEMP% 建临时目录被拒） | 环境限制 | `run-dev.ps1` 增加 `-Djava.io.tmpdir=<root>\.tmp`，临时目录落到工程内；`.tmp/` 入 `.gitignore` | 实测：18082 起服务，临时目录建在 `.tmp/tomcat-docbase.18082.*` |
+| 11-24 20:40 | P4-1 | 独立并发复核（未改代码）：走查 AuthController/AuthService/SessionAuthManager/ActiveSessionRegistry，推演登录×改密时序 | **确认 2 处竞态**：R-1 旧口令登录逃过改密批量失效；R-2 register/invalidateAll 非原子产生孤立 Map | 输出 docs/reviews/P4-1-并发安全复核.md；未改签字状态，留给人工决策 | 复核任务 |
