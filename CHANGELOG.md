@@ -19,18 +19,22 @@
 - 新增 `docs/templates/变更管理与发布检查单.md`（报告 6.5 模板）
 - 02 新增 **§11 版本演进与变更管理**（三档变更、8 步升级、联动清单、密钥轮换、冻结规则）
 - **P2 规格**：`docs/10-spec.md`（4 表 DDL / 17 个 API + 6 个页面路由 / 统一错误码 / AES-256-GCM / 审计白名单 / R-01…R-34 映射 34 行 / NFR-01 20 会话=5+5+10 并发参数）
-- **P2 迁移脚本**：`db/V1__create_core_tables.sql`（users/files/file_permissions/audit_logs，头部含用途/执行命令/回滚 SQL；**待用户执行**）
+- **P2 迁移脚本**：`db/V1__create_core_tables.sql`（users/files/file_permissions/audit_logs，头部含用途/执行命令/回滚 SQL；**已于 11-23 22:58 执行，4 表已建**）
 - **P2 评测集**：`docs/20-eval-cases.md`（TC-R01…R34 + TC-S01…S13 = 47 条，手工用例含"输入/查看/判定"）
 - **P2 skill 能力包**：`.ai/skills/java-secure-file-system.md`（6 段；6 条安全红线各配"会被拒绝"的代码片段）
 - **P2 测试骨架**：`SfsApplication`（≤10 行）+ `src/test/java/com/sfs/acceptance/` 5 类 26 个 @Test；`tools/mvn -q test` 实跑 **26/26 失败、0 error**（接口未实现，符合"先红"）
 - **P2 类图对齐**：`docs/uml/03-class.puml` 按 DDL 补 `nonce/sizeBytes/grantedBy/timestamps/actorName/resourceType/sourceIp/userAgent/reasonCode` 等，重渲染 `out/类图.png`
+- **P3 骨架**：`/health` → 200 `{"status":"UP"}`；9 个分层空包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`（8080、`${SPRING_DATASOURCE_*}`、Hikari 20、10 MB 上传上限）、`application-dev.yml`、`logback-spring.xml`（白名单字段 + `logs/app.log` 滚动）
+- **P3 错误处理**：`AppErrorController` 替换 whitelabel；`/api/**` 返回 `{"code","message"}`，页面 404/500 无堆栈、无版本号、无路径；安全响应头按 10-spec §6.6 提前落地
+- **P3 可执行 jar**：`spring-boot-maven-plugin` 重新打包，`java -jar target/secure-file-system-0.1.0-SNAPSHOT.jar` 可启动（含 `Main-Class`）
+- **P3 架构评审**：一句话结论 + 6 个待改点写入 `docs/00-progress.md` §2.1
 
 ### 变更
-- `pom.xml` 仅新增 3 个已批准依赖（web / test / security-test）；为适配沙箱无法 fork 子进程，Surefire 采用 `forkCount=0`，测试侧使用 Mockito subclass mock maker（均为构建/测试执行配置，不是业务依赖）
+- `pom.xml` 新增 4 个已批准依赖：`spring-boot-starter-security`、`spring-boot-starter-thymeleaf`（版本交 parent）、`mybatis-spring-boot-starter:3.0.5`（11-24 现查 Maven Central；latest 4.1.0 属 Boot 4 线，3.x 最新即 3.0.5）、`mysql-connector-j`（runtime）；新增 `spring-boot-maven-plugin`
+- 排除 `UserDetailsServiceAutoConfiguration`：P3 尚无真实认证实现，避免 Boot 生成默认用户并把口令打印到日志
+- P2 阶段的依赖与测试执行配置：仅 web / test / security-test；为适配沙箱无法 fork 子进程，Surefire 采用 `forkCount=0`，测试侧使用 Mockito subclass mock maker（均为构建/测试执行配置，不是业务依赖；`forkCount=0` 在 P7 前迁出）
 
-### 计划中（P3 起）
-- P3 可运行骨架：`@SpringBootApplication` + `/health` + `application.yml` + 统一异常处理
-- P3 依赖：`spring-boot-starter-security`、`spring-boot-starter-thymeleaf`、`mybatis-spring-boot-starter`、`mysql-connector-j`（需另行批准）
+### 计划中（P4 起）
 - P4 五模块：认证 → 文件 → 权限 → 加密 → 审计
 
 ---

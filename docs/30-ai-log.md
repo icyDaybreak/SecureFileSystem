@@ -70,3 +70,13 @@
 | 11-23 22:16 | P2 | 密钥字面量检索：`AES-?256-?KEY`、`password=`、`SFS_MASTER_KEY=<值>` | 0 命中 | 通过 | 验收卡 I |
 | 11-23 22:17 | P2 | 签字：forkCount=0 / MockMaker / DDL 未执行 / 密钥未生成 | 全部接受，附条件 | DDL 与密钥必须在 P4-①/④ 前补；forkCount 须 P7 前迁出 pom | 审批规则 |
 | 11-23 22:58 | P3前置 | 用户执行 `db/V1__create_core_tables.sql`（PowerShell 用 cmd /c 重定向；首次用 bash 语法报 RedirectionNotSupported） | 成功，SHOW TABLES 返回 4 张表 | 建表完成，P4-① 前置解除 | 用户终端输出 |
+| 11-24 14:17 | P3 | 按序读 00-progress §0/P3、10-spec §1/§3（3.1/3.2/3.3）/§5.3–5.6/§7.2/§8、02 P3、HANDOFF §5 | 完成 | 确认约束：不能 fork 子进程、curl 不可用（改 python urllib 验）、应用固定 8080 | 步骤卡必读 1–4 |
+| 11-24 14:18 | P3 | 现查 Maven Central metadata：mybatis-spring-boot-starter latest 4.1.0（Boot 4 线），3.x 最新 3.0.5；父 POM 声明 `spring-boot.version=3.5.0` | 采用 **3.0.5** | 版本不凭记忆；4.x 面向 Boot 4，与 parent 3.5.16 不匹配；3.0.5 与 3.5.x 同线 | `https://repo1.maven.org/maven2/org/mybatis/spring/boot/mybatis-spring-boot-starter/maven-metadata.xml`；`.../mybatis-spring-boot/3.0.5/mybatis-spring-boot-3.0.5.pom` |
+| 11-24 14:20 | P3 | pom 加 security/thymeleaf/mybatis 3.0.5/mysql-connector-j(runtime) + spring-boot-maven-plugin；`tools/mvn -q -DskipTests compile` | BUILD SUCCESS | 依赖全在批准清单；`forkCount=0` 未动 | 实测 |
+| 11-24 14:22 | P3 | 建 9 个分层包 + package-info；`HealthController`、`ApiError/ApiErrors`、`GlobalExceptionHandler`、`AppErrorController`、P3 临时 `SecurityConfig` | 完成 | 错误体只含 code/message；安全头按 §6.6 提前落地 | 10-spec §3.2/§6.6/§8.1 |
+| 11-24 14:24 | P3 | 配置三件套：8080、数据源 `${SPRING_DATASOURCE_*}`（password 默认空）、Hikari 20、multipart 10 MB、logback 白名单字段 + `logs/app.log` 滚动 | 完成 | 口令 0 字面量；P3 允许空口令启动，P4-① 收紧 | 10-spec §5.6/§7.2/§8.2 |
+| 11-24 14:25 | P3 | 自测发现 `/api/no-such` 返回 HTML；改用 `ERROR_REQUEST_URI` 判定后返回 `{"code":"NOT_FOUND",...}` | 修复 | 错误分发时 `getRequestURI()` 是 `/error`，不能拿它判 API | 实测 |
+| 11-24 14:26 | P3 | 启动日志出现 `Using generated security password: ...`；application.yml 排除 `UserDetailsServiceAutoConfiguration` | 修复，日志不再出现口令 | 任何口令（含框架生成）不得进日志（§5.4） | 实测 |
+| 11-24 14:26 | P3 | Thymeleaf 告警 `Cannot find template location`；P3 设 `check-template-location=false` | 修复 | 模板目录 P4-① 再建；避免空目录与噪声 | 实测 |
+| 11-24 14:29 | P3 | 8080 被 Apache/Debian **DVWA** 占用（Docker 发布端口，沙箱 `netstat` 不可见、Docker 访问被拒）；先在 18080 验证，用户释放 8080 后用默认配置复验 | 8080 通过 | 不杀未知外部服务；不改端口以保 spec §7.2 | 用户释放 + python urllib |
+| 11-24 14:32 | P3 | 最终验收：`-DskipTests package`、jar manifest、8080 `/health`、404 无堆栈、`test` 26 红、`dependency:tree`、密钥扫描、架构评审 | **6/6 全绿** | 测试红属预期；评审 6 个待改点交 P4-① | 见台账 §1 P3 行与 §2.1 |

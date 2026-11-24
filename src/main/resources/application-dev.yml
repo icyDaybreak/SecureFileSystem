@@ -1,0 +1,14 @@
+# Local development overrides. Activate with SPRING_PROFILES_ACTIVE=dev.
+#
+# Still no secrets here: keep supplying SPRING_DATASOURCE_* from the shell.
+# Never enable request/response body logging (10-spec §5.6).
+
+spring:
+  thymeleaf:
+    cache: false
+
+logging:
+  level:
+    com.sfs: DEBUG
+    org.springframework.security: INFO
+    org.springframework.web: INFO

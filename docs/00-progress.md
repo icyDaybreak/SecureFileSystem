@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P3 骨架与架构评审**（P2 已复核通过） |
-| 当前步骤 | 开 P3 会话：主类 / `/health` / 配置 / 异常处理 + 4 个依赖 |
-| 状态 | P2 已完成；P3 未开始（卡已就绪） |
-| 阻塞 | 无（V1 已执行，4 张表已建；`SFS_MASTER_KEY` 仍待 P4-④） |
-| 今日目标 | P3 空壳能启动，`/health` 返回 200，测试仍保持 26 红 |
+| 当前阶段 | **P3 骨架与架构评审**（自测全绿，待总会话复核） |
+| 当前步骤 | P3 完成：依赖/插件 → 分层空包 → 配置/日志 → `/health` + 统一错误处理 → 架构评审 |
+| 状态 | **P3 自测全绿**（验收 6/6 + 评审记录 §2.1），待总会话复核 |
+| 阻塞 | 无（过程中 8080 曾被外部 DVWA 占用，用户释放后已用 8080 复验） |
+| 今日目标 | P3 收尾：复核 8080 `/health` 200、可执行 jar、测试仍 26 红、依赖树无冲突 |
 
 ---
 
@@ -29,7 +29,7 @@
 | P1 意图与需求 | `P1 意图与需求` | 已完成（总会话复核 ✅，修正 3 处） | `docs/00-intent.md`：意图（G1–G3）、34 条功能需求 R-01…R-34、8 条 NFR、威胁 S-01…S-13、追溯矩阵（34+13 行）；复核补 §7.5「404/403 口径」 | 34/34 需求有量化验收标准 + 验证方法；S-01…S-10 与 02 P5 同序；禁用词 0 命中 |
 | P2 规格与评测集 | `P2 规格与评测集` | **已完成（总会话复核 ✅）** | `docs/10-spec.md`（4 表 DDL / 接口表 / AES-GCM / 审计脱敏 / R-01…R-34 附录 / NFR-01 并发参数）；`db/V1__create_core_tables.sql`；`docs/20-eval-cases.md`（47 条）；`.ai/skills/java-secure-file-system.md`（6 段 6 红线）；测试骨架 5 类 26 @Test（全红）；`docs/uml/03-class.puml` 已按 DDL 对齐 | 规格可让未参与者照做；`tools/mvn -q test` 编译成功、测试实跑、**26/26 失败**（不是编译错）；10-spec 附录 34 行、20-eval 47 条、skill 6 段/6 红线、数字与 intent 一致、`db/V1__` 与 DDL 逐字段一致、密钥字面量 0。复核：实跑 26/26 红 0 error；DDL 4 表 identical；TC 34+13；skill 6 段 6 红线 |
 | P2.5 UML 设计图 | （无子会话，用户补做） | 已完成 | 6 张：用例 / 部署 / 类 / 包(架构) / 登录时序 / 下载时序，`docs/uml/` + `out/*.png` | 6 张渲染通过、中文无乱码、与 R 表一致 |
-| P3 骨架与架构评审 | `P3 骨架` | 未开始 | 可启动工程、架构评审记录 | `mvn spring-boot:run` 成功，`/health` 返回 200 |
+| P3 骨架与架构评审 | `P3 骨架` | **待验收（自测全绿）** | 可启动工程（`target/secure-file-system-0.1.0-SNAPSHOT.jar`，Main-Class 已设）；9 个分层包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`/`application-dev.yml`/`logback-spring.xml`；`/health`、统一错误页/JSON、P3 临时 SecurityConfig；架构评审（§2.1） | 8080 `/health` → 200 `{"status":"UP"}`；`-DskipTests package` BUILD SUCCESS 且 jar 含 Main-Class；`test` 26/26 红、0 error；`/no-such-page` 404 正文无堆栈；mybatis 单版本无冲突；密钥/口令字面量 0 |
 | P4-① 用户与认证 | `P4-1 认证` | 未开始 | 注册/登录/退出、BCrypt、会话、CSRF | 6 步循环走完 + 本模块用例通过 |
 | P4-② 文件管理 | `P4-2 文件` | 未开始 | 上传/列表/下载/删除、元数据、存储层 | 同上 |
 | P4-③ 访问控制 | `P4-3 权限` | 未开始 | RBAC + 资源级授权、共享授权 | 越权被拒（403，不泄露存在性） |
@@ -51,6 +51,22 @@
 | 3 | （无子会话）UML 补充 + 三文档复核 | 11-23 | 新增 `docs/uml/`（5 张 puml + PNG + README）、`tools/plantuml.jar`；修订 `01/02/03` 与 `docs/00-intent.md` | 5 张图重渲染通过；三文档复核修正 6 处（MySQL 状态、.m2→.m2repo、角色数、架构图缺口、P2.5 待办、锁定枚举漏洞） | 见 `git log` 与本次提交 |
 | 4 | （无子会话）版本管理 + 第 6 张图 | 11-23 | 新增 `CHANGELOG.md`、`docs/changes/CR-001`、`docs/templates/`、`db/README.md`、`06-package.puml`；`.gitignore` 排除 `plantuml.jar` 并重写历史瘦身 | 建立 v0.1.0 基线 | `git tag v0.1.0`；`.git` 6.1 MB → 1.3 MB |
 | 5 | `P2 规格与评测集` | 11-23 | 新增 `docs/10-spec.md`、`db/V1__create_core_tables.sql`、`docs/20-eval-cases.md`、`.ai/skills/java-secure-file-system.md`、`src/main/java/com/sfs/SfsApplication.java`、`src/test/**`（5 类 + 支撑类）；更新 `docs/uml/03-class.puml`/`out/类图.png`、`pom.xml`（仅 3 个批准依赖 + 沙箱构建参数 `forkCount=0`）、`docs/00-progress.md`、`docs/30-ai-log.md`、`CHANGELOG.md` | **26/26 红**（断言失败，0 error）；自检 59 项 0 错；4 表 DDL 逐字段一致；类图已对齐 | 提交 `docs: P2 规格、评测集与测试骨架`；见 `git log --oneline -1`；自检脚本输出 59 OK / 0 ERR |
+| 6 | `P3 骨架` | 11-24 | 更新 `pom.xml`（+security/thymeleaf/mybatis-spring-boot-starter 3.0.5/mysql-connector-j runtime + `spring-boot-maven-plugin`）；新增 `src/main/java/com/sfs/{config,web,service,mapper,entity,security,crypto,storage,audit}`（`HealthController`、`GlobalExceptionHandler`、`AppErrorController`、`SecurityConfig`、9 个 package-info）；新增 `application.yml`/`application-dev.yml`/`logback-spring.xml`；更新 `docs/00-progress.md`、`docs/30-ai-log.md`、`CHANGELOG.md`（未改 10-spec/01/02/03/uml/db/tools） | **验收 6/6 全绿**：8080 `/health` 200；jar Main-Class 已设；26 红 0 error；404 无堆栈；mybatis 单版本；密钥 0。评审结论与 6 个待改点见 §2.1 | 提交 `feat: P3 可启动骨架与 /health`；证据：`target/p3-test-final.log`、`target/deptree.txt`、`logs/app.log`（均 gitignore） |
+
+### 2.1 P3 架构评审记录（2026-11-24）
+
+**一句话结论**：分层骨架成立——`web → service → mapper` 单向，`crypto/storage` 不依赖 Web，依赖注入与包边界可作为 P4 的填充底座；但包命名、异常覆盖、临时安全链与数据源默认值须在 P4-① 前收口。
+
+| # | 需要改的点 | 现状 | 处理时点 |
+|---|---|---|---|
+| 1 | 包名 `web/` 与 10-spec §8.1 的 `controller/`（spec 另列 `dto/`）不一致 | 本批批准清单要求 `web/`，故未建 `controller/`、`dto/` | P4-① 前由总进度会话定口径并写 CR；本会话无修改 10-spec 权限 |
+| 2 | 统一异常仅兜底 500；400 文案与 409/413/429 未逐条落 | `GlobalExceptionHandler` 只处理 `Exception`；`/error` 按状态映射 | P4-① 补 400/429；P4-② 补 409/413；均保持只含 `code`+`message` |
+| 3 | `SecurityConfig` 是 P3 临时链（`permitAll`，关闭 formLogin/httpBasic） | 任何 `/api/**` 当前返回 404（测试红符合预期） | P4-① 替换为会话+CSRF+登录限速的真实链，并补 `Cache-Control: no-store` |
+| 4 | 数据源 URL/username 有本地默认，password 默认空 | 为"P3 可空值启动"；与 10-spec §8.2"必填"不一致 | P4-① 移除默认值，三项改为必填 |
+| 5 | MyBatis 尚无 Mapper，启动告警 `No MyBatis mapper was found` | 空包占位，`mapper-locations` 无文件（不报错） | P4-① 首个 Mapper 落地后消失；同时定 XML/注解策略 |
+| 6 | 日志白名单只落在 pattern；`event_code/actor/resource/...` 尚无人填 | 结构化 MDC 字段当前为空 | P4-⑤ 由 `AuditService`/脱敏层统一填充 |
+
+> 已验证：安全响应头（`nosniff`/`DENY`/CSP/`no-referrer`/Permissions-Policy）在 8080 响应上齐全；`logs/app.log` 无 Boot 生成口令。
 
 ---
 
@@ -62,7 +78,7 @@
 | 2 | 安装软件 / 改环境变量 / 启服务 | 动系统，不可轻易回滚 | **改为：用户跑脚本装到工程内 `.tools/`**（11-23） |
 | 3 | 建库建账号（DDL）、生成 `SFS_MASTER_KEY` | 数据与密钥，须人工主导 | **DDL 已完成**（11-23，`select 1` 通过）；`SFS_MASTER_KEY` 待生成 |
 | 4 | 认证/授权核心逻辑的实现方案 | 写错等于没做安全 | 未到 |
-| 5 | 新增/升级依赖 | 供应链风险 | 未到 |
+| 5 | 新增/升级依赖 | 供应链风险 | **P3 已批准 4 个**：security / thymeleaf（版本交 parent）、mybatis-spring-boot-starter **3.0.5**（11-24 现查 Maven Central：latest 4.1.0 属 Boot 4 线，3.x 最新为 3.0.5）、mysql-connector-j（runtime，版本交 parent）。实际解析：mybatis 3.5.19 / mybatis-spring 3.0.5 / mysql-connector-j 9.7.0，各单版本 |
 | 6 | 改测试以迁就实现 | 等于自己发合格证 | 未到 |
 | 7 | 执行 `db/V1__create_core_tables.sql`（建 4 张业务表） | 结构变更，须人工执行或明确授权 | **已执行**（11-23 22:58，`SHOW TABLES` 见 4 表） |
 | 8 | `forkCount=0` 写进 pom（沙箱不能 fork 子进程） | 影响交付工程在老师机器上的测试行为 | 已接受；**P7 前迁到 tools/mvn 或 profile** |
@@ -71,9 +87,9 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 开 P3 子会话（标题 `P3 骨架`），贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡
-2. P3 交回后复核：`/health` 200、jar 可执行、测试仍 26 红、依赖树无冲突
-3. 复核通过后出 P4-① 认证卡
+1. 总会话复核 P3：8080 `/health` 200、jar Main-Class、26 红 0 error、`dependency:tree` 单版本、评审 §2.1
+2. 复核通过后把 P3 置「已完成」，出 P4-① 认证卡（含 SecurityConfig 替换、数据源收紧、400/429 映射）
+3. P4-① 前确认 `SFS_MASTER_KEY` 生成时点（P4-④ 使用）与 8080 端口占用情况
 
 ---
 
@@ -105,3 +121,8 @@
 | 11-23 | **P2 复核通过**：实跑 `clean test` 26/26 红 0 error；18 files 且路径全在允许清单；DDL 4 表与 spec 逐字段 identical；TC 34+13；skill 6 段 6 红线；密钥字面量 0；P2 置「已完成」 |
 | 11-23 | 签字项记录：接受 `forkCount=0`（P7 前迁出 pom）、接受 Mockito subclass MockMaker、接受 DDL 未执行（P4-① 前补）、接受密钥未生成（P4-④ 前补）；出 P3 卡 |
 | 11-23 22:58 | V1 迁移执行成功：`secure_file_db` 下 4 张表（users/files/file_permissions/audit_logs）已建，P4-① 前置解除 |
+| 11-24 14:19 | **P3 依赖**：现查 Maven Central（metadata.xml）——mybatis-spring-boot-starter latest 4.1.0（Boot 4 线），3.x 最新 **3.0.5**；按 Boot 3.5.16 选 3.0.5，实际解析 mybatis 3.5.19 / mybatis-spring 3.0.5 / mysql-connector-j 9.7.0 |
+| 11-24 14:21 | **P3 骨架**：9 个分层包 + `HealthController`/`GlobalExceptionHandler`/`AppErrorController`/P3 临时 `SecurityConfig`；`application.yml`（8080、`${SPRING_DATASOURCE_*}`、Hikari 20、multipart 10 MB、错误不外泄）、`application-dev.yml`、`logback-spring.xml`（白名单字段 + `logs/app.log` 滚动） |
+| 11-24 14:25 | P3 自测发现并修复 3 处：① `/api/**` 未知路由误走 HTML → 用 `ERROR_REQUEST_URI` 判定；② Boot 自动生成默认用户并把口令写日志 → 排除 `UserDetailsServiceAutoConfiguration`；③ Thymeleaf 缺模板目录告警 → P3 `check-template-location=false` |
+| 11-24 14:29 | 8080 被外部 Apache/Debian **DVWA** 占用（Docker 发布端口，沙箱 `netstat` 不可见、Docker 访问被拒）；经用户释放后，用默认配置在 8080 复验通过，未改端口 |
+| 11-24 14:32 | **P3 验收 6/6 全绿**：8080 `/health` 200 `{"status":"UP"}`；jar `Main-Class=JarLauncher`；`test` 26/26 红 0 error；`/no-such-page` 404 无堆栈；mybatis 单版本；密钥/口令字面量 0。架构评审记入 §2.1 |
