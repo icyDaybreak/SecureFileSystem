@@ -99,3 +99,4 @@
 | 11-24 16:30 | P4-1 | 复核认证：读 `AuthService`（锁定/计数/审计位置）、`SecurityConfig`、`SessionAuthManager`、`LoginThrottle`、`ActiveSessionRegistry`、`UserMapper.xml` | 逻辑正确：changeSessionId 在存上下文前、未知用户同节奏 429、#{} 全绑定 | **审批 #1 通过** | 审批清单 1 |
 | 11-24 16:35 | P4-1 | 启动探针（占位数据源）：`/api/files` 401 JSON；`PUT /api/auth/password` 401；页面 302→/login（页面未建，落 404）；无 CSRF 的 POST 403 带 JSON 体；`/api/auth/csrf` 200 + JSESSIONID HttpOnly/SameSite=Lax；Cache-Control no-store | 全部符合 10-spec §3.2/§6 | 通过 | 实跑 |
 | 11-24 16:40 | P4-1 | 发现 6 项加固/缺口：时序差异、CSRF token 不轮换、`/login` 页面缺失、禁用不即刻生效（R-07）、测试数据不清理、`anyRequest().permitAll()` | 均非阻断，登记 §2.2 并排期 | 记录，P4-②/③/⑥ 闭环 | 复核 |
+| 11-24 16:55 | P4-1 | 用户指出：认证审批应由人签字，AI 预审不等于审批 | 流程偏差 | 回退 P4-① 状态为「待你签字」；补 `docs/reviews/P4-1-认证审计表.md`（11 条断言 + 3 条自测 + 签字栏） | 02 §4 第 1 条、用户指正 |
