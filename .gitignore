@@ -28,3 +28,6 @@ storage/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# App-local temp dir (Tomcat base)
+.tmp/

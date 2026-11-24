@@ -104,3 +104,4 @@
 | 11-24 19:40 | P4-1 | 用户反馈：bash 版 manual-auth-check.sh 依赖服务已启动、且环境里 curl 不可用 | 工具不可用 | 改写为 PowerShell 版 `tools/manual-auth-check.ps1`（11 项 HTTP 检查，无需口令）+ 新增 `tools/run-dev.ps1`（起服务） | 用户约定：命令默认 PowerShell |
 | 11-24 19:46 | P4-1 | 沙箱内 Start-Process 重定向不可靠（java -version 输出抓不到），改为“用户另开窗口跑 run-dev.ps1” | 脚本改为不自动起服务 | 冒烟验证：占位口令下 4/11 PASS（1/2/3/7b），DB 相关按预期 500 | 实测 |
 | 11-24 19:58 | tools | 用户跑 run-dev.cmd 报“文件名、目录名或卷标语法不正确” | 我中间那版 `tools/mvn.cmd` 写坏了：中文注释 + LF 换行，改写时又引入 ``(BEL)/``(退格) 转义 | 改为纯 ASCII + CRLF，`mvn -v` 与 `run-dev.cmd`（含构建）实跑通过 | 缺陷 #9：批处理转义/换行 |
+| 11-24 19:56 | tools | 用户启动报 `AccessDeniedException: ...\Temp\tomcat.8080.*`（Tomcat 在 %TEMP% 建临时目录被拒） | 环境限制 | `run-dev.ps1` 增加 `-Djava.io.tmpdir=<root>\.tmp`，临时目录落到工程内；`.tmp/` 入 `.gitignore` | 实测：18082 起服务，临时目录建在 `.tmp/tomcat-docbase.18082.*` |
