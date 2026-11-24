@@ -73,55 +73,69 @@
 
 ---
 
-### 下一张：P3 骨架与架构评审
+### 已完成：P3 骨架 ✅（11-24，复核通过）
+
+| 项 | 结果 |
+|---|---|
+| 构建 | `target/secure-file-system-0.1.0-SNAPSHOT.jar`，`Main-Class: JarLauncher` / `Start-Class: com.sfs.SfsApplication` |
+| 运行 | `/health` → 200 `{"status":"UP"}`；`/api/no-such` → 404 JSON；页面 404 无堆栈；安全头 5 项齐全 |
+| 测试 | 26/26 红、0 error（业务未实现，预期） |
+| 依赖 | mybatis-spring-boot-starter 3.0.5 / mybatis 3.5.19 / mysql-connector-j 9.7.0，单版本 |
+| 复核修正 | `web/` 拆成 `controller/` + `dto/`，对齐 10-spec §8.1；重验证通过 |
+
+---
+
+### 下一张：P4-① 用户与认证
 
 ```markdown
-【步骤卡】P3 骨架与架构评审
-目标：搭出能启动的空壳，把分层定死，`/health` 返回 200；业务仍是空的（测试继续保持红）。
+【步骤卡】P4-① 用户与认证
+目标：让 `AuthAcceptanceTest` 的 6 条从红转绿；其余 20 条保持红。不碰文件/权限/加密/审计（只留最小登录审计）。
 
 必读：
-1. docs/00-progress.md §0 与 P3 行
-2. docs/10-spec.md §1（技术栈/分层）、§3（接口与错误码）、§6（日志白名单）
-3. 02-整体工作流程.md 的 P3 节
-4. HANDOFF.md §5（坑）——不能 fork 子进程、curl 不可用（用 python urllib 验）
+1. docs/00-progress.md §0、§1 的 P4-① 行、§2.1 的 6 个待改点
+2. docs/10-spec.md §3（/api/auth/* 接口与错误码）、§5（会话/CSRF/限速）、§6（安全头）、§8.2（配置键）
+3. docs/20-eval-cases.md 的 TC-R01/02/04/05/06/08 + TC-S02/S09/S11
+4. .ai/skills/java-secure-file-system.md 红线（尤其"权限判断必须在 service 层"）
+5. 02-整体工作流程.md P4 的 6 步循环
 
 允许改动：
-- pom.xml：加 4 个依赖 + spring-boot-maven-plugin
-- src/main/java/com/sfs/**（主类、config、HealthController、统一异常处理、空包 package-info）
-- src/main/resources/application.yml、application-dev.yml、logback-spring.xml
+- src/main/java/com/sfs/{controller,service,mapper,entity,dto,security,audit,config}/**
+- src/main/resources/mapper/*.xml（新建）
+- src/main/resources/application.yml（收紧数据源必填）
 - docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md
-禁止改动：docs/00-intent.md、docs/10-spec.md、docs/20-eval-cases.md、docs/uml/**、db/**、tools/**、01/02/03 三份 md、根目录 docx/xlsx
 
-依赖（本批批准）：
-- spring-boot-starter-security / spring-boot-starter-thymeleaf（版本交 parent 3.5.16）
-- org.mybatis.spring.boot:mybatis-spring-boot-starter —— **版本必须现查 Maven Central 再写，禁止凭记忆**；实际版本记进 ai-log
-- com.mysql:mysql-connector-j（scope=runtime，版本交 parent）
-- maven-surefire-plugin 不动（forkCount=0 保留到 P7）
+禁止改动：
+- **src/test/**：一条断言都不许改**（改测试=自己发合格证，需单独审批）
+- docs/10-spec.md、docs/20-eval-cases.md、docs/00-intent.md、docs/uml/**、db/**、01/02/03
 
-执行：
-1. 加依赖 → `tools/mvn -q -DskipTests compile` 先过，再往下
-2. 建包：config / web / service / mapper / entity / security / crypto / storage / audit
-3. application.yml：端口 8080；数据源走 ${SPRING_DATASOURCE_*}，口令写成 `${SPRING_DATASOURCE_PASSWORD:}`（P3 允许空值启动，P4 再收紧）
-   注意：口令不要出现在会话、文档、日志里；你自己终端里 export 后再启动
-4. 统一异常处理：错误页与 JSON 不含堆栈、不含版本号、不含敏感值（错误码照 10-spec §3.2）
-5. HealthController：GET /health → 200 `{"status":"UP"}`
-6. 架构评审：一句话结论 + 需要改的点（写进台账 §2）
+执行（按 10-spec 实现，架构约束：controller 不得直接依赖 mapper）：
+1. 收口 §2.1 的 4 项：数据源 URL/username/password 改必填（去掉默认）、异常补 400/429、首个 UserMapper（XML + 参数绑定）、SecurityConfig 换真实链（会话 + CSRF + 登录限速，保留 P3 安全头）
+2. entity/User、mapper/UserMapper、service/AuthService
+3. 注册：用户名 4–32、口令 ≥8 且含字母与数字；BCrypt cost 10；成功 201 `{id,username,role}`
+4. 登录：参数绑定查用户 → 锁定判断 → BCrypt → 成功后**更换会话标识** → 失败计数；5 次锁 5 分钟、第 6 次起 429
+   - 用户名不存在也照样计数（`login_throttle`，LRU 上限 10000），429 节奏一致
+   - "不存在"与"口令错"的响应状态码与正文**逐字节一致**
+5. 退出：invalidate → 204
+6. 改密：验旧口令 → 更新哈希 → 该用户所有会话失效
+7. 未登录拦截：`/api/**` 除 `/api/auth/register|login` 与 `/health` 外一律 401；页面 302 到登录页
+8. 最小审计：`audit/AuditWriter` 接口 + DB 实现，只写 LOGIN_SUCCESS / LOGIN_FAILURE / LOGIN_LOCKED / LOGIN_DENIED；字段照 10-spec §5.4；**不记口令**
+9. 跑测试
 
 验收（全绿才算完）：
-- `tools/mvn -q -DskipTests package` → BUILD SUCCESS，target/ 有带 Main-Class 的可执行 jar
-- 启动后 `python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8080/health').read())"` → `{"status":"UP"}`
-- `tools/mvn -q test` → 仍**失败**（26 红属预期；变成编译错则打回）
-- GET /no-such-page → 404，正文无堆栈
-- `tools/mvn -q dependency:tree` → mybatis 只有一个版本，无冲突
-- 密钥/口令字面量 0 处
+- `tools/mvn -q test -Dtest=AuthAcceptanceTest` → 6/6 绿
+- `tools/mvn -q test` → 26 条中 6 绿、20 红、**0 error**（不许为了绿改测试）
+- 手工：错误口令与不存在用户名各 5 次，响应逐字节相同（TC-S11）
+- 登录成功前后 Session id 不同（会话固定防护）
+- 密钥/口令字面量 0 处；日志与异常页无口令
+- 启动后 `/health` 仍 200
 
 停下找人：
-- 执行 `db/V1__create_core_tables.sql`（若你还没跑）
-- 生成 `SFS_MASTER_KEY`
-- 任何超出清单的依赖；任何靠猜的版本号
+- **认证判定属审批清单第 1 条**：提交前在交接块附"待评审摘要"（改了哪些文件、关键判定在哪几行、为什么这样选）
+- 任何超出 10-spec 的方案（JWT/OAuth/验证码/记住我）必须先问
+- 改测试、改 10-spec 一律不许
 
 收尾：
 - 更新台账 §0/§1/§2、追加 ai-log、同步 CHANGELOG
-- git commit -m "feat: P3 可启动骨架与 /health"
+- git commit -m "feat: P4-1 认证（注册/登录/锁定/会话）"
 - 输出交接块
 ```

@@ -80,3 +80,7 @@
 | 11-24 14:26 | P3 | Thymeleaf 告警 `Cannot find template location`；P3 设 `check-template-location=false` | 修复 | 模板目录 P4-① 再建；避免空目录与噪声 | 实测 |
 | 11-24 14:29 | P3 | 8080 被 Apache/Debian **DVWA** 占用（Docker 发布端口，沙箱 `netstat` 不可见、Docker 访问被拒）；先在 18080 验证，用户释放 8080 后用默认配置复验 | 8080 通过 | 不杀未知外部服务；不改端口以保 spec §7.2 | 用户释放 + python urllib |
 | 11-24 14:32 | P3 | 最终验收：`-DskipTests package`、jar manifest、8080 `/health`、404 无堆栈、`test` 26 红、`dependency:tree`、密钥扫描、架构评审 | **6/6 全绿** | 测试红属预期；评审 6 个待改点交 P4-① | 见台账 §1 P3 行与 §2.1 |
+| 11-24 14:40 | P3 | 复核：解包 jar 查 Main-Class/Start-Class；启动 jar；python 探 /health、/no-such-page、/api/no-such 与安全头 | 200/404/404 均符合预期，无泄漏 | 通过 | 验收卡 1/2 |
+| 11-24 14:41 | P3 | `dependency:tree` 查 mybatis（3.0.5 / mybatis 3.5.19 / mybatis-spring 3.0.5）、mysql-connector 9.7.0 | 单版本无冲突 | 通过 | 验收卡 4 |
+| 11-24 14:43 | P3 | 点评审？否：直接按 §2.1 第 1 条执行命名收口——`git mv` 5 个类到 controller/ 与 dto/，改包名与 import，重建 | 失败一次：`ApiErrors` 依赖同包 `ApiError`，移动后缺 import；补 import 后 BUILD SUCCESS | 记录：跨包移动要检查同包隐式引用 | 缺陷 #6 |
+| 11-24 14:45 | P3 | 重命名后重新启动并探针；`clean test` → 26/26 红 0 error；8080 已释放 | 全绿（按"红"标准） | 通过，P3 置「已完成」 | 验收卡 2/3 |

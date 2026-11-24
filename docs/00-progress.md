@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P3 骨架与架构评审**（自测全绿，待总会话复核） |
-| 当前步骤 | P3 完成：依赖/插件 → 分层空包 → 配置/日志 → `/health` + 统一错误处理 → 架构评审 |
-| 状态 | **P3 自测全绿**（验收 6/6 + 评审记录 §2.1），待总会话复核 |
-| 阻塞 | 无（过程中 8080 曾被外部 DVWA 占用，用户释放后已用 8080 复验） |
-| 今日目标 | P3 收尾：复核 8080 `/health` 200、可执行 jar、测试仍 26 红、依赖树无冲突 |
+| 当前阶段 | **P4-① 用户与认证**（P3 已复核通过） |
+| 当前步骤 | 开 P4-① 会话：注册/登录/锁定/退出/改密/未登录拦截 → 让 6 条认证测试转绿 |
+| 状态 | P3 已完成；P4-① 未开始（卡已就绪） |
+| 阻塞 | 无（8080 已释放；`SFS_MASTER_KEY` 等到 P4-④） |
+| 今日目标 | 认证模块 6 绿 / 20 红；认证判定经人工评审后才算完成 |
 
 ---
 
@@ -29,7 +29,7 @@
 | P1 意图与需求 | `P1 意图与需求` | 已完成（总会话复核 ✅，修正 3 处） | `docs/00-intent.md`：意图（G1–G3）、34 条功能需求 R-01…R-34、8 条 NFR、威胁 S-01…S-13、追溯矩阵（34+13 行）；复核补 §7.5「404/403 口径」 | 34/34 需求有量化验收标准 + 验证方法；S-01…S-10 与 02 P5 同序；禁用词 0 命中 |
 | P2 规格与评测集 | `P2 规格与评测集` | **已完成（总会话复核 ✅）** | `docs/10-spec.md`（4 表 DDL / 接口表 / AES-GCM / 审计脱敏 / R-01…R-34 附录 / NFR-01 并发参数）；`db/V1__create_core_tables.sql`；`docs/20-eval-cases.md`（47 条）；`.ai/skills/java-secure-file-system.md`（6 段 6 红线）；测试骨架 5 类 26 @Test（全红）；`docs/uml/03-class.puml` 已按 DDL 对齐 | 规格可让未参与者照做；`tools/mvn -q test` 编译成功、测试实跑、**26/26 失败**（不是编译错）；10-spec 附录 34 行、20-eval 47 条、skill 6 段/6 红线、数字与 intent 一致、`db/V1__` 与 DDL 逐字段一致、密钥字面量 0。复核：实跑 26/26 红 0 error；DDL 4 表 identical；TC 34+13；skill 6 段 6 红线 |
 | P2.5 UML 设计图 | （无子会话，用户补做） | 已完成 | 6 张：用例 / 部署 / 类 / 包(架构) / 登录时序 / 下载时序，`docs/uml/` + `out/*.png` | 6 张渲染通过、中文无乱码、与 R 表一致 |
-| P3 骨架与架构评审 | `P3 骨架` | **待验收（自测全绿）** | 可启动工程（`target/secure-file-system-0.1.0-SNAPSHOT.jar`，Main-Class 已设）；9 个分层包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`/`application-dev.yml`/`logback-spring.xml`；`/health`、统一错误页/JSON、P3 临时 SecurityConfig；架构评审（§2.1） | 8080 `/health` → 200 `{"status":"UP"}`；`-DskipTests package` BUILD SUCCESS 且 jar 含 Main-Class；`test` 26/26 红、0 error；`/no-such-page` 404 正文无堆栈；mybatis 单版本无冲突；密钥/口令字面量 0 |
+| P3 骨架与架构评审 | `P3 骨架` | **已完成（总会话复核 ✅）** | 可启动工程（`target/secure-file-system-0.1.0-SNAPSHOT.jar`，Main-Class 已设）；9 个分层包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`/`application-dev.yml`/`logback-spring.xml`；`/health`、统一错误页/JSON、P3 临时 SecurityConfig；架构评审（§2.1）；复核后 `web/` 拆为 `controller/`+`dto/` | 8080 `/health` → 200 `{"status":"UP"}`；`-DskipTests package` BUILD SUCCESS 且 jar 含 Main-Class；`test` 26/26 红、0 error；`/no-such-page` 404 正文无堆栈；mybatis 单版本无冲突；密钥/口令字面量 0 |
 | P4-① 用户与认证 | `P4-1 认证` | 未开始 | 注册/登录/退出、BCrypt、会话、CSRF | 6 步循环走完 + 本模块用例通过 |
 | P4-② 文件管理 | `P4-2 文件` | 未开始 | 上传/列表/下载/删除、元数据、存储层 | 同上 |
 | P4-③ 访问控制 | `P4-3 权限` | 未开始 | RBAC + 资源级授权、共享授权 | 越权被拒（403，不泄露存在性） |
@@ -59,7 +59,7 @@
 
 | # | 需要改的点 | 现状 | 处理时点 |
 |---|---|---|---|
-| 1 | 包名 `web/` 与 10-spec §8.1 的 `controller/`（spec 另列 `dto/`）不一致 | 本批批准清单要求 `web/`，故未建 `controller/`、`dto/` | P4-① 前由总进度会话定口径并写 CR；本会话无修改 10-spec 权限 |
+| 1 | 包名 `web/` 与 10-spec §8.1 的 `controller/`（spec 另列 `dto/`）不一致 | **已收口**：总会话把 `web/` 拆成 `controller/` + `dto/`（`ApiError` 进 dto，其余入口类进 controller） | 已完成（11-24），未动 spec，无需 CR |
 | 2 | 统一异常仅兜底 500；400 文案与 409/413/429 未逐条落 | `GlobalExceptionHandler` 只处理 `Exception`；`/error` 按状态映射 | P4-① 补 400/429；P4-② 补 409/413；均保持只含 `code`+`message` |
 | 3 | `SecurityConfig` 是 P3 临时链（`permitAll`，关闭 formLogin/httpBasic） | 任何 `/api/**` 当前返回 404（测试红符合预期） | P4-① 替换为会话+CSRF+登录限速的真实链，并补 `Cache-Control: no-store` |
 | 4 | 数据源 URL/username 有本地默认，password 默认空 | 为"P3 可空值启动"；与 10-spec §8.2"必填"不一致 | P4-① 移除默认值，三项改为必填 |
@@ -87,9 +87,9 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 总会话复核 P3：8080 `/health` 200、jar Main-Class、26 红 0 error、`dependency:tree` 单版本、评审 §2.1
-2. 复核通过后把 P3 置「已完成」，出 P4-① 认证卡（含 SecurityConfig 替换、数据源收紧、400/429 映射）
-3. P4-① 前确认 `SFS_MASTER_KEY` 生成时点（P4-④ 使用）与 8080 端口占用情况
+1. 开 P4-① 子会话（标题 `P4-1 认证`），贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡
+2. 交回后本会话复核认证 Diff（审批清单 #1：认证判定逐行读），通过才置「已完成」
+3. `SFS_MASTER_KEY` 等到 P4-④ 再由你生成
 
 ---
 
@@ -126,3 +126,6 @@
 | 11-24 14:25 | P3 自测发现并修复 3 处：① `/api/**` 未知路由误走 HTML → 用 `ERROR_REQUEST_URI` 判定；② Boot 自动生成默认用户并把口令写日志 → 排除 `UserDetailsServiceAutoConfiguration`；③ Thymeleaf 缺模板目录告警 → P3 `check-template-location=false` |
 | 11-24 14:29 | 8080 被外部 Apache/Debian **DVWA** 占用（Docker 发布端口，沙箱 `netstat` 不可见、Docker 访问被拒）；经用户释放后，用默认配置在 8080 复验通过，未改端口 |
 | 11-24 14:32 | **P3 验收 6/6 全绿**：8080 `/health` 200 `{"status":"UP"}`；jar `Main-Class=JarLauncher`；`test` 26/26 红 0 error；`/no-such-page` 404 无堆栈；mybatis 单版本；密钥/口令字面量 0。架构评审记入 §2.1 |
+| 11-24 | **P3 复核通过**：实跑 jar → `/health` 200、`/api/no-such` 404 JSON、页面 404 无堆栈、安全头齐全；`clean test` 26/26 红 0 error；依赖树 mybatis 单版本；评审 6 点见 §2.1 |
+| 11-24 | P3 命名收口：`web/` → `controller/` + `dto/`（对齐 10-spec §8.1 与 skill §4.1），重命名后重新验证 `/health`、404、26 红全部通过 |
+| 11-24 | P3 复核通过并置「已完成」；命名收口 `web/`→`controller/`+`dto/`（对齐 10-spec §8.1），重验证 200/404/26 红全过 |
