@@ -138,7 +138,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），继续�
 
 ---
 
-### 已完成：P4-① 用户与认证 ✅（11-24，审批 #1 通过）
+### P4-① 用户与认证：代码完成，⏳ 待你签字（AI 预审通过）
 
 | 项 | 结果 |
 |---|---|
@@ -150,7 +150,81 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），继续�
 
 ---
 
-### 下一张：P4-② 文件管理（**前置：先在审计表上签字**）
+### 下一张：P4-1-fix 竞态与截断修复（施工卡）
+
+> 依据：[docs/reviews/P4-1-并发安全复核.md](reviews/P4-1-并发安全复核.md) 的 R-1 / R-2 / R-3。
+> 流程：本卡做完 → 输出复核包 → 贴进**复核窗口** → 人签字 → 复核回执回中台。中台不参与技术判定。
+
+```markdown
+【步骤卡】P4-1-fix 竞态与用户名截断修复
+目标：修掉 R-1（旧口令登录逃过改密）、R-2（register/invalidateAll 竞态）、R-3（登录截断别名）；
+      先写红测试再改实现；现有 26 条测试结果保持不变。
+
+必读：
+1. docs/reviews/P4-1-并发安全复核.md 的 §3（时序）、§5（方案 B）、§7（测试）、§10（截断）
+2. src/main/java/com/sfs/service/AuthService.java、security/SessionAuthManager.java、security/ActiveSessionRegistry.java
+3. docs/00-kickoff.md §3（复核包/复核回执格式）
+
+允许改动：
+- src/main/java/com/sfs/security/SessionEpochRegistry.java（新建）
+- src/main/java/com/sfs/security/SessionAuthManager.java、ActiveSessionRegistry.java
+- src/main/java/com/sfs/service/AuthService.java
+- src/main/java/com/sfs/controller/AuthController.java（仅传参）
+- src/main/java/com/sfs/dto/AuthResult.java（新建，承载 user + epoch）
+- src/test/java/com/sfs/{acceptance,unit}/**（**只许新增**，不许改任何现有断言）
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-1-fix-审计表.md（新建）
+禁止改动：docs/10-spec.md、docs/20-eval-cases.md、docs/00-intent.md、db/**、docs/uml/**、pom.xml、其他模块
+
+实现约束（方案已定，不要再选别的）：
+1. 新增 SessionEpochRegistry：按 normalized username 存 epoch（AtomicLong）+ 每用户锁（条带 256 把即可）
+2. AuthService.authenticate：进入后**先读 epoch，再查用户**；返回 AuthResult(user, epoch)
+3. AuthService.changePassword：更新哈希 → **bump epoch**（在 update 之后）→ 返回；失效仍由 Controller 调 invalidateAll
+4. SessionAuthManager.signIn(AuthResult)：在 registry 的用户锁内比对 epoch；
+   不一致 → 不建会话、不写 SecurityContext，直接 401（fail-closed）；一致 → changeSessionId + saveContext + register
+5. ActiveSessionRegistry：register 与 invalidateAll 用**同一把用户锁**；invalidateAll 改为**先失效后移除**（顺带修附加项 a）
+6. R-3：findByUsername 用**未截断**的 normalized 用户名；truncate 只用于 throttle key；
+   登录用户名长度 >32 直接按 401 处理（不新增状态码，避免多一种可观测差异）
+7. 不加 DDL、不加依赖、不改 SecurityConfig 的授权规则
+
+先写测试（应为红）再实现：
+- TC-R06b（acceptance）：authenticate(旧口令) 成功 → changePassword → invalidateAll → signIn(该结果) 必须 401
+- TC-R02b（unit）：注册 32 字符用户，用“该 32 字符 + 额外字符”登录 → 401
+- TC-R02c（unit）：register 与 invalidateAll 并发（CountDownLatch 卡在 put 前）→ 断言 registry 中不残留该用户会话、无孤立 Map
+
+验收（全绿才算完）：
+- 新增 3 条测试通过
+- tools/mvn.cmd -q test → 29 条 = 9 绿 / 20 红 / 0 error（原有 26 条结果不变）
+- 手工并发脚本（放 target/，gitignore）：改密同时用旧口令并发登录 200 次，
+  改密返回后 1 秒内所有旧口令会话 GET /api/auth/me → 全部 401
+- 无 DDL、无新依赖、无新状态码
+
+停下找人：改现有测试断言、加依赖、加 DDL、动 10-spec、任何超出上面清单的改动
+
+收尾：
+- 更新台账 §0/§1/§2、ai-log、CHANGELOG
+- 新建 docs/reviews/P4-1-fix-审计表.md（含“人必须亲自跑”的 3 条命令与签字栏）
+- git commit -m "fix: P4-1 认证竞态与用户名截断"
+- 按 00-kickoff §3.3 输出【复核包】
+```
+
+### 再下一张：P4-1-fix 复核卡（贴进复核窗口）
+
+```markdown
+【复核卡】P4-1-fix 竞态与用户名截断
+被复核：<施工会话给出的 commit>
+审计表：docs/reviews/P4-1-fix-审计表.md
+必须亲自跑的：
+  1. .\tools\mvn.cmd -q test              → 9 绿 / 20 红 / 0 error
+  2. 并发脚本（审计表里给路径）             → 旧口令会话全部 401
+  3. 33 字符用户名登录（审计表里给命令）     → 401
+逐项结论写在审计表中；签字后直接改：
+  docs/00-progress.md §3（审批项）、docs/30-ai-log.md
+只允许改：docs/reviews/**、docs/00-progress.md §3、docs/30-ai-log.md
+完成后输出【复核回执】（00-kickoff §3.4）
+```
+
+### 再再下一张：P4-② 文件管理（P4-1-fix 复核通过后再用）
+
 
 ```markdown
 【步骤卡】P4-② 文件管理
