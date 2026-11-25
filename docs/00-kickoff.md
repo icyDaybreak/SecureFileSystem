@@ -189,117 +189,24 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 
 ## 4. 开局卡
 
-### 已完成
+### 4.1 已完成（按时间顺序）
 
-| 阶段 | 结论 | 证据 |
+| 阶段 | 结论 | 关键证据 |
 |---|---|---|
-| P0 环境 | ✅ 4/4 | `.tools/` 工具链；`tools/mvn package` 通过；`sfs_app` 可连；git 就绪 |
+| P0 环境 | ✅ 4/4 | `.tools/` 工具链；`mvn package` 通过；`sfs_app` 可连；git 就绪 |
 | P1 需求 | ✅ 34/34 可验收 | `docs/00-intent.md`：34 R / 8 NFR / 13 S / 追溯矩阵 |
-| P2.5 UML | ✅ 6 张 | `docs/uml/`（用例/部署/类/包-架构/登录时序/下载时序）；活动图、状态图未做 |
-| P2 规格 | ✅ 复核通过 | `10-spec.md`、`db/V1__`、`20-eval` 47 条、skill 6 段 6 红线、26 个红测试 |
-
-遗留（P3/P4 处理）：`db/V1__` 未执行；`SFS_MASTER_KEY` 未生成；`forkCount=0` 待 P7 前迁出 pom。
-
----
-
-### 已完成：P3 骨架 ✅（11-24，复核通过）
-
-| 项 | 结果 |
-|---|---|
-| 构建 | `target/secure-file-system-0.1.0-SNAPSHOT.jar`，`Main-Class: JarLauncher` / `Start-Class: com.sfs.SfsApplication` |
-| 运行 | `/health` → 200 `{"status":"UP"}`；`/api/no-such` → 404 JSON；页面 404 无堆栈；安全头 5 项齐全 |
-| 测试 | 26/26 红、0 error（业务未实现，预期） |
-| 依赖 | mybatis-spring-boot-starter 3.0.5 / mybatis 3.5.19 / mysql-connector-j 9.7.0，单版本 |
-| 复核修正 | `web/` 拆成 `controller/` + `dto/`，对齐 10-spec §8.1；重验证通过 |
+| P2.5 UML | ✅ 6 张 | `docs/uml/`：用例/部署/类/包-架构/登录时序/下载时序 |
+| P2 规格 | ✅ | `10-spec.md`、`20-eval` 47 条、skill 6 段、测试骨架先红 |
+| P3 骨架 | ✅ | `/health` 200、可执行 jar、26 红 |
+| P4-① 认证 | ✅ 签字（授权代录） | `docs/reviews/P4-1-认证审计表.md` |
+| P4-1-fix | ✅ 复核签字 | 29 = 9 绿 / 20 红；`docs/reviews/P4-1-fix-审计表.md` |
+| P4-② 文件 | ✅ 复核签字 | 29 = 16 绿 / 13 红 / 0 error；`docs/reviews/P4-2-审计表.md` |
 
 ---
 
-### 已完成：P4-① 用户与认证 ✅（11-25 签字，授权代录）
+### 4.2 当前：P4-③ 访问控制
 
-| 项 | 结果 |
-|---|---|
-| 认证 | 注册 / 登录 / 锁定 / 退出 / 改密 / 未登录拦截；BCrypt cost 10；`changeSessionId` |
-| 会话 | 改密失效该用户全部会话；登出 204；30 分钟空闲超时 |
-| 限速 | 5 次锁 5 分钟；未知用户名走同一套 LRU 节奏；401/429 响应逐字节一致 |
-| 测试 | Auth 6/6 绿；全量 26 = 6 绿 / 20 红 / 0 error |
-| 评审 | AI 预审通过；**认证审批 #1 待你签字**（`docs/reviews/P4-1-认证审计表.md`），未签前 P4-② 不开工 |
-
----
-
-### 已完成：P4-1-fix 竞态与截断修复 ✅（11-25，复核签字通过）
-
-> 依据：[docs/reviews/P4-1-并发安全复核.md](reviews/P4-1-并发安全复核.md) 的 R-1 / R-2 / R-3。
-> 流程：本卡做完 → 输出复核包 → 贴进**复核窗口** → 人签字 → 复核回执回中台。中台不参与技术判定。
-
-```markdown
-【步骤卡】P4-1-fix 竞态与用户名截断修复
-目标：修掉 R-1（旧口令登录逃过改密）、R-2（register/invalidateAll 竞态）、R-3（登录截断别名）；
-      先写红测试再改实现；现有 26 条测试结果保持不变。
-
-必读：
-1. docs/reviews/P4-1-并发安全复核.md 的 §3（时序）、§5（方案 B）、§7（测试）、§10（截断）
-2. src/main/java/com/sfs/service/AuthService.java、security/SessionAuthManager.java、security/ActiveSessionRegistry.java
-3. docs/00-kickoff.md §3（复核包/复核回执格式）
-
-允许改动：
-- src/main/java/com/sfs/security/SessionEpochRegistry.java（新建）
-- src/main/java/com/sfs/security/SessionAuthManager.java、ActiveSessionRegistry.java
-- src/main/java/com/sfs/service/AuthService.java
-- src/main/java/com/sfs/controller/AuthController.java（仅传参）
-- src/main/java/com/sfs/dto/AuthResult.java（新建，承载 user + epoch）
-- src/test/java/com/sfs/{acceptance,unit}/**（**只许新增**，不许改任何现有断言）
-- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-1-fix-审计表.md（新建）
-禁止改动：docs/10-spec.md、docs/20-eval-cases.md、docs/00-intent.md、db/**、docs/uml/**、pom.xml、其他模块
-
-实现约束（方案已定，不要再选别的）：
-1. 新增 SessionEpochRegistry：按 normalized username 存 epoch（AtomicLong）+ 每用户锁（条带 256 把即可）
-2. AuthService.authenticate：进入后**先读 epoch，再查用户**；返回 AuthResult(user, epoch)
-3. AuthService.changePassword：更新哈希 → **bump epoch**（在 update 之后）→ 返回；失效仍由 Controller 调 invalidateAll
-4. SessionAuthManager.signIn(AuthResult)：在 registry 的用户锁内比对 epoch；
-   不一致 → 不建会话、不写 SecurityContext，直接 401（fail-closed）；一致 → changeSessionId + saveContext + register
-5. ActiveSessionRegistry：register 与 invalidateAll 用**同一把用户锁**；invalidateAll 改为**先失效后移除**（顺带修附加项 a）
-6. R-3：findByUsername 用**未截断**的 normalized 用户名；truncate 只用于 throttle key；
-   登录用户名长度 >32 直接按 401 处理（不新增状态码，避免多一种可观测差异）
-7. 不加 DDL、不加依赖、不改 SecurityConfig 的授权规则
-
-先写测试（应为红）再实现：
-- TC-R06b（acceptance）：authenticate(旧口令) 成功 → changePassword → invalidateAll → signIn(该结果) 必须 401
-- TC-R02b（unit）：注册 32 字符用户，用“该 32 字符 + 额外字符”登录 → 401
-- TC-R02c（unit）：register 与 invalidateAll 并发（CountDownLatch 卡在 put 前）→ 断言 registry 中不残留该用户会话、无孤立 Map
-
-验收（全绿才算完）：
-- 新增 3 条测试通过
-- tools/mvn.cmd -q test → 29 条 = 9 绿 / 20 红 / 0 error（原有 26 条结果不变）
-- 手工并发脚本（放 target/，gitignore）：改密同时用旧口令并发登录 200 次，
-  改密返回后 1 秒内所有旧口令会话 GET /api/auth/me → 全部 401
-- 无 DDL、无新依赖、无新状态码
-
-停下找人：改现有测试断言、加依赖、加 DDL、动 10-spec、任何超出上面清单的改动
-
-收尾：
-- 更新台账 §0/§1/§2、ai-log、CHANGELOG
-- 新建 docs/reviews/P4-1-fix-审计表.md（含“人必须亲自跑”的 3 条命令与签字栏）
-- git commit -m "fix: P4-1 认证竞态与用户名截断"
-- 按 00-kickoff §3.3 输出【复核包】
-```
-
-### 已用完：P4-1-fix 复核卡（留档）
-
-```markdown
-【复核卡】P4-1-fix 竞态与用户名截断
-被复核：<施工会话给出的 commit>
-审计表：docs/reviews/P4-1-fix-审计表.md
-必须亲自跑的：
-  1. .\tools\mvn.cmd -q test              → 9 绿 / 20 红 / 0 error
-  2. 并发脚本（审计表里给路径）             → 旧口令会话全部 401
-  3. 33 字符用户名登录（审计表里给命令）     → 401
-逐项结论写在审计表中；签字后直接改：
-  docs/00-progress.md §3（审批项）、docs/30-ai-log.md
-只允许改：docs/reviews/**、docs/00-progress.md §3、docs/30-ai-log.md
-完成后输出【复核回执】（00-kickoff §3.4）
-```
-
-### 下一张：P4-③ 访问控制（施工卡）
+#### 施工卡（贴进 `P4-3 权限` 会话）
 
 ```markdown
 【步骤卡】P4-③ 访问控制
@@ -321,7 +228,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 - docs/00-progress.md：仅 §1 的 P3 验收行
 - src/main/java/com/sfs/{security,service,mapper,controller,entity,dto}/**
 - src/main/resources/mapper/PermissionMapper.xml（新建）、application.yml（bootstrap admin 两个键）
-- src/test/**（**只许新增**）
+- src/test/**（只许新增）
 - docs/30-ai-log.md、CHANGELOG.md
 禁止改动：db/**（本卡无 DDL）、pom.xml、01/02/03、docs/00-intent.md、docs/uml/**、其他模块
 
@@ -358,7 +265,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 - 按 00-kickoff §3.3 输出【复核包】（审计表路径 docs/reviews/P4-3-审计表.md）
 ```
 
-### 同批已开：P4-③ 复核卡
+#### 复核卡（同批下发；施工交回复核包后，两段一起贴进复核窗口）
 
 ```text
 【复核卡】P4-3 访问控制
@@ -377,79 +284,9 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```
 
-### 已用完：P4-② 复核卡（留档）
+---
 
-```text
-【复核卡】P4-2 文件管理
-卡号：P4-2
-被复核：<施工给出的 commit>
-审计表：docs/reviews/P4-2-审计表.md
-必跑命令：
-- .\tools\mvn.cmd -q test → 期望 Tests run: 29, Failures: 14
-- 上传 10MB+1 → 413；.jsp / a.pdf.exe → 400（命令见审计表）
-交付物（缺一不可）：
-1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，**签字栏留空**
-2) 技术结论：建议通过 / 建议打回 / 证据不足（写在文档末尾）
-禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
-流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
-```
+### 4.3 归档
 
-### 已完成：P4-② 文件管理 ✅（11-25 复核签字）
-
-
-```markdown
-【步骤卡】P4-② 文件管理
-目标：让 `FileAcceptanceTest` 的 6 条转绿 → 全量 12 绿 / 14 红。落盘暂为明文，加密与 SHA-256 留到 P4-④。
-
-必读：
-1. docs/00-progress.md §0、P4-② 行、§2.2 的遗留 A–F
-2. docs/10-spec.md §3.3（文件接口）、§4.5（上传流水线顺序）、§8.1（包结构）
-3. docs/20-eval-cases.md 的 TC-R09/R10/R11/R12/R13/R14/R15
-4. src/test/java/com/sfs/acceptance/FileAcceptanceTest.java（**只读，一条断言都不许改**）
-5. .ai/skills/java-secure-file-system.md 红线 1/2/5
-
-允许改动：
-- src/main/java/com/sfs/{controller,service,mapper,entity,dto,storage,config}/**
-- src/main/resources/mapper/FileMapper.xml（新建）
-- src/main/resources/application.yml（存储根、上传上限，如需）
-- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md
-
-禁止改动：src/test/**、docs/10-spec.md、docs/20-eval-cases.md、docs/00-intent.md、docs/uml/**、db/**、01/02/03
-
-关键约束（由测试断言决定，别自己发明）：
-- 存储目录必须是 `<SFS_STORAGE_ROOT>/objects/` —— 测试按这个目录数文件
-- 测试注入 `System.setProperty("sfs.storage.root", "target/test-storage")`
-- 上传成功 201，响应 JSON 含 `id`
-- 10 MB + 1 字节 → **413**（要处理 `MaxUploadSizeExceededException`，别落到 500）
-- `.jsp`、`a.pdf.exe`、内容与扩展不符 → **400**，且**不落盘**
-- `GET /api/files?page=0` → `{items, total, size:20}`，每页 20、按上传时间倒序、只含本人
-- 删除：非所有者 **403**；所有者 204，删后下载 **404**，磁盘对象 −1
-- 详情只返回 `{id, originalName, size, mimeType, uploadedAt, owner}`；**不得出现** storageKey / sha256 / nonce / path / absolutePath
-
-执行：
-1. `StorageService`：`objects/` 下随机名（≥32 hex）；write/read/delete/exists；路径规范化后必须在根内
-2. `ContentTypeDetector`：按文件头魔数识别 8 类白名单（pdf/docx/txt/png/jpg/jpeg/csv/zip）；声明类型与内容不符 → 400
-3. `SafeFileName`：拒绝路径分隔符、上跳、绝对路径、空字节；原始名只作元数据
-4. `FileService` + `FileMapper`（XML，`#{}` 绑定）+ `File` 实体
-5. `FileController`：POST /api/files、GET /api/files、GET /api/files/{id}、GET /api/files/{id}/content、DELETE /api/files/{id}
-   —— 替换现有 `FileController` 的空列表占位
-6. 按 §2.2-F 把 `anyRequest().permitAll()` 改为默认拒绝 + 白名单（只动 matcher，不动认证判定）
-7. 跑测试
-
-验收（全绿才算完）：
-- `tools/mvn -q -Dtest=FileAcceptanceTest test` → 6/6 绿
-- `tools/mvn -q test` → 26 条中 12 绿 / 14 红 / **0 error**
-- 被拒上传后 `objects/` 文件数不变
-- 响应体里 storageKey/sha256/nonce/path 0 命中
-- 10 MB 整通过、10 MB+1 返回 413
-
-停下找人：
-- 改测试、改 10-spec
-- 存储根落在 Web 根（resources/static、public）内
-- 任何超出 10-spec 的接口形状
-
-收尾：
-- 更新台账 §0/§1/§2、追加 ai-log、同步 CHANGELOG
-- git commit -m "feat: P4-2 文件（上传/列表/下载/删除）"
-- 输出交接块
-```
+- 历史施工卡、复核卡（P4-1-fix、P4-② 等）全文在 git 历史：`git log -p docs/00-kickoff.md`
+- 对应审计表：`docs/reviews/` 下按卡号命名
