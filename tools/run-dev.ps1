@@ -75,6 +75,16 @@ $mvn = Join-Path $root 'tools\mvn.cmd'
 
 
 $jar = Join-Path $root 'target\secure-file-system-0.1.0-SNAPSHOT.jar'
+
+# SFS_MASTER_KEY is mandatory (10-spec 4.4 / 8.2); never print or store it.
+# Read it from the current process, then from the user-level environment (setx).
+if (-not $env:SFS_MASTER_KEY) {
+    $env:SFS_MASTER_KEY = [Environment]::GetEnvironmentVariable('SFS_MASTER_KEY', 'User')
+}
+if (-not $env:SFS_MASTER_KEY) {
+    Write-Host 'SFS_MASTER_KEY is missing: setx SFS_MASTER_KEY "<Base64 32 bytes>" and open a new terminal.' -ForegroundColor Red
+    exit 1
+}
 
 
 

@@ -46,6 +46,11 @@ public final class ApiException extends RuntimeException {
         return new ApiException(413, ApiErrors.PAYLOAD_TOO_LARGE);
     }
 
+    /** 10-spec §4.7: tamper / nonce mismatch / digest mismatch all answer 409. */
+    public static ApiException integrityFailure() {
+        return new ApiException(409, ApiErrors.INTEGRITY_FAILURE);
+    }
+
     public static ApiException internalError() {
         return new ApiException(500, ApiErrors.INTERNAL_ERROR);
     }

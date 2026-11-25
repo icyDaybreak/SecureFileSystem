@@ -57,6 +57,11 @@ spring:
     multipart:
       max-file-size: 10MB      # = 10485760 bytes
       max-request-size: 11MB
+      # Keep every accepted upload (<= 10 MB) in memory instead of letting the
+      # container spool the plaintext multipart body to disk (10-spec §4.5,
+      # "明文不落盘"). Only an over-limit part can be spooled, and it is
+      # rejected with 413 before any object is created.
+      file-size-threshold: 10MB
       # Defer multipart parsing to controller argument resolution. Without
       # this, the container rejects an oversize body in DispatcherServlet
       # before a handler is mapped, so @RestControllerAdvice cannot run and
@@ -76,6 +81,10 @@ mybatis:
     map-underscore-to-camel-case: true
 
 sfs:
+  # The AES-256 master key is mandatory (10-spec §4.4, §8.2). It is read
+  # directly from the SFS_MASTER_KEY environment variable by MasterKeyProvider
+  # and is deliberately absent from this file: startup fails if it is missing
+  # or is not Base64 for exactly 32 bytes.
   storage:
     root: "${SFS_STORAGE_ROOT:./storage}"
   # Optional bootstrap administrator (10-spec §8.3). Both keys must be non-empty

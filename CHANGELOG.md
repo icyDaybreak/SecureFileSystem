@@ -43,6 +43,9 @@
 - **P4-③ 授权**：`POST /api/files/{id}/permissions`（仅 owner/ADMIN；接收者必须 ACTIVE；禁止转授/自授；`(file_id,grantee_id)` 重复授予 upsert）、`DELETE /api/files/{id}/permissions/{granteeId}`（只置 `revoked_at`）；owner / 有效 VIEW / 有效 DOWNLOAD / ADMIN 边界；列表只含本人 + 有效授权；过期/撤销后下一次访问即 403
 - **P4-③ 测试**：`AclAcceptanceTest` **6/6 绿**；新增 `UnknownPathAcceptanceTest` 3/3、`UserStatusAcceptanceTest` 1/1；全量 **33 = 26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；bootstrap 行实测 `ADMIN/ACTIVE/$2a$10$/60`；撤销/过期后下一次 403；无 DDL、无新依赖、现有测试断言 0 改动
 - **P4-③ 修复（所有者接收者）**：`PermissionService.grant` 在“不能授权给自己”之后补“不能授权给文件所有者”（10-spec §3.7.1）；§3.2.1 补对应 400 文案；新增 `AclAcceptanceTest.adminCannotGrantToFileOwner`（ADMIN 授权给文件所有者 → 400 固定正文）。**无 DDL、无新依赖**
+- **P4-④ 文件安全（加密与完整性）**：新增 `crypto/MasterKeyProvider`（只读 `SFS_MASTER_KEY`；缺失/空白/非法 Base64/长度≠32 → 启动失败，固定消息不含值）、`crypto/AesGcmObjectCipher`（`AES/GCM/NoPadding`、256 位、12 字节 `SecureRandom` nonce、128 位 tag、AAD=`SFSv1`、落盘 `nonce‖ciphertext‖tag`）、`crypto/EncryptedObject`、`crypto/Sha256`（明文 64 位小写 hex，`MessageDigest.isEqual` 比较）；`StorageService` 写前加密/读后解密；`FileService` 上传算明文 SHA-256、下载先验 nonce + GCM tag + SHA-256 + 长度，失败统一 409 `INTEGRITY_FAILURE`、不返回任何明文文件字节
+- **P4-④ 配置/工具**：`application.yml` 增加密钥只读说明与 multipart `file-size-threshold: 10MB`（被接受的 10 MB 内上传不落明文 temp）；`tools/run-dev.ps1` 从进程/用户级环境读 `SFS_MASTER_KEY`，缺失时一条提示并退出；**密钥字面量 0、无 DDL、无新依赖、无新状态码**
+- **P4-④ 测试**：`CryptoAcceptanceTest` **4/4 绿**（nonce 唯一、无明文头/标记、篡改失败、下载 SHA 一致）；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；真实 HTTP 4145B → 落盘 4173B（+28），hex 无 `%PDF`/marker；篡改 1 字节 409 + 0 明文字节，恢复后 SHA 一致；缺 key 启动 exit 1、固定消息 1 次、无密钥值
 
 ### 变更
 - P4-1-fix 只改认证链路：`AuthService`（epoch 读取/不截断查库/改密后 bump）、`SessionAuthManager`（`signIn(AuthResult)` 锁内比对）、`ActiveSessionRegistry`（同锁 register/invalidateAll、先失效后移除）、`AuthController`（仅传参）；新增 `SessionEpochRegistry`、`dto/AuthResult` 与 3 条测试。**无 DDL、无新依赖、无新状态码**，`SecurityConfig` 授权规则未动
@@ -52,6 +55,8 @@
 - P4-② 的对象写入经 `<root>/tmp/` 同盘原子移动；每次写入前重建 `tmp/`，保证测试 `@BeforeEach` 重置存储根后仍可写
 - P4-③ 新增 `service/PermissionService`、`service/DeletedFileRegistry`、`service/BootstrapAdminInitializer`、`controller/PermissionController`、`controller/ApiFallbackController`、`entity/FilePermission`、`mapper/PermissionMapper` + `resources/mapper/PermissionMapper.xml`、`dto/GrantPermissionRequest`/`PermissionView`；改 `FileService`（owner/VIEW/DOWNLOAD/ADMIN + 可见性列表 + 墓碑）、`FileMapper` + XML（`EXISTS` 可见性）、`SessionAuthManager`（R-07）、`AuthService`（校验方法改为包内可见）、`application.yml`（bootstrap 两键）。**无 DDL、无新依赖**
 - P4-③ 删除文件后写入进程内墓碑，使“所有者访问已删除 id → 404”与“非所有者随机 id → 403”同时成立；未知 `/api/**` 由 `ApiFallbackController` 兜底为统一 404 JSON
+- P4-④ 新增 `crypto/MasterKeyProvider`、`crypto/AesGcmObjectCipher`、`crypto/EncryptedObject`、`crypto/Sha256`；改 `StorageService`（写前加密/读后解密）、`FileService`（上传明文摘要 + 下载四重校验）、`dto/ApiException`（`integrityFailure()` 复用 409 `INTEGRITY_FAILURE`）、`application.yml`、`tools/run-dev.ps1`。**无 DDL、无新依赖、无现有测试断言改动**
+- P4-④ 的 `files.nonce` 现在与对象头前 12 字节完全一致；`files.sha256` 始终是明文摘要；旧行若仍指向 P4-② 的明文对象，下载会因 GCM/tag 失败返回 409（按卡面不做迁移）
 - P4-① 新增 `entity/User`、`mapper/UserMapper` + `resources/mapper/UserMapper.xml`、`service/AuthService`、`controller/AuthController`、`security/`（会话/CSRF 入口/限速/会话注册）、`audit/`（`AuditWriter` + DB 实现）、`dto/`（请求/响应/统一错误）；`ApiErrors` 从 `controller` 迁至 `dto`
 - P4-① `SecurityConfig` 由 P3 临时链换成真实链：会话 + CSRF + 401/302 入口 + `Cache-Control: no-store`，保留 P3 安全响应头
 - P4-① 数据源 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 三项改为**必填无默认**（10-spec §8.2）
@@ -77,7 +82,7 @@
 - 列表/详情/下载/删除目前只允许所有者；VIEW/DOWNLOAD 授权、ADMIN 例外与 §3.3 的 403 统一在 P4-③
 - 缺失 id 暂统一返回 404（先满足“所有者删除后下载 404”）；P4-③ 需用墓碑/审计判定让“非所有者随机 id”回到 403，并与“存在但无权”响应逐字节一致
 - 上传/下载/删除审计事件未写；P4-⑤ 统一补
-- 上传把 ≤10 MB 明文读入内存（MockMvc 与单文件上限下可接受）；P4-④ 改流式加密，明文不落盘
+- 上传把 ≤10 MB 明文读入内存（MockMvc 与单文件上限下可接受）；P4-④ 未改流式，改用 multipart `file-size-threshold: 10MB` 避免被接受上传落明文 temp（见 P4-④ 限制）
 - MockMvc 的 `FileAcceptanceTest` 不经过容器 multipart 解析，不能验证真实 413 正文；该路径由真实 HTTP 探针覆盖（`target/review-fix-app.log`，gitignore）。P6 的 TC-R09 应保留真实 HTTP/`RANDOM_PORT` 断言
 
 ### 已知限制（P4-③）
@@ -87,8 +92,17 @@
 - 授权列表 `GET /api/files/{id}/permissions` 未实现（卡面只列 POST/DELETE）；审计事件 `PERMISSION_GRANT`/`PERMISSION_REVOKE`/`ACCESS_DENIED` 仍待 P4-⑤
 - 重复授予 upsert、ADMIN 可管理、VIEW 不能下载由代码审查 + Acl 用例覆盖；未新增专门用例
 
+### 已知限制（P4-④）
+- 上传仍为“先读入内存（≤10 MB）再加密”，未改成流式 `CipherOutputStream`；已把 multipart `file-size-threshold` 设为 10 MB，使被接受的 10 MB 内上传不落明文 temp。超限请求可能被容器临时 spool 后 413
+- 下载在内存解密/校验（≤10 MB），符合 10-spec §4.6；不创建明文临时文件
+- `INTEGRITY_FAILURE` 审计事件尚未写库（`TAMPERED`/`NONCE_MISMATCH`/`DIGEST_MISMATCH`/`OBJECT_MISSING`），P4-⑤ 统一补；Audit 4 条仍红
+- “对象缺失 → 500”只有代码审查，没有独立自动化用例；TC-R26 只覆盖篡改
+- 测试依赖 `SFS_MASTER_KEY` 环境变量（用户级 `setx`），未在测试资源写密钥字面量；新终端需先注入
+- 旧 P4-② 明文对象不做迁移；本机施工时 `storage/` 不存在（0 对象），无需清空。若旧库行仍指向明文对象，下载会 409
+- Java `SecretKeySpec` 无法保证内存清零；报告不声称“密钥内存绝对不可提取”
+
 ### 计划中（P4 起）
-- P4 五模块：认证（已完成）→ 文件（已签字）→ 权限（施工完成，待复核）→ 加密 → 审计
+- P4 五模块：认证（已完成）→ 文件（已签字）→ 权限（已签字）→ 加密（施工完成，待复核）→ 审计
 
 ---
 

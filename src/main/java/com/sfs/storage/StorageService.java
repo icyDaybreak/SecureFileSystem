@@ -1,6 +1,7 @@
 package com.sfs.storage;
 
-import com.sfs.dto.ApiErrors;
+import com.sfs.crypto.AesGcmObjectCipher;
+import com.sfs.crypto.EncryptedObject;
 import com.sfs.dto.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,8 +25,10 @@ import java.util.HexFormat;
  * the client-supplied original name is metadata only. Every path is normalized
  * and asserted to stay inside the storage root before any I/O.</p>
  *
- * <p>P4-② intentionally writes plaintext; P4-④ changes the write/read payload
- * to {@code nonce(12) || ciphertext || tag(16)} without changing this API.</p>
+ * <p>P4-④: the write path encrypts before the first byte reaches disk and the
+ * read path authenticates/decrypts before returning plaintext. The on-disk
+ * payload is exactly {@code nonce(12) || ciphertext || tag(16)}; the temporary
+ * file never contains plaintext.</p>
  */
 @Component
 public class StorageService {
@@ -37,8 +40,11 @@ public class StorageService {
     private final Path root;
     private final Path objects;
     private final Path temp;
+    private final AesGcmObjectCipher cipher;
 
-    public StorageService(@Value("${sfs.storage.root:./storage}") String storageRoot) {
+    public StorageService(@Value("${sfs.storage.root:./storage}") String storageRoot,
+                          AesGcmObjectCipher cipher) {
+        this.cipher = cipher;
         Path candidate = Path.of(storageRoot).toAbsolutePath().normalize();
         rejectWebRoot(candidate);
         try {
@@ -74,8 +80,28 @@ public class StorageService {
         return path;
     }
 
-    /** Writes through {@code tmp/} and atomically moves into {@code objects/}. */
-    public void write(String storageKey, byte[] content) {
+    /**
+     * Encrypts plaintext and writes {@code nonce || ciphertext || tag} through
+     * {@code tmp/} before atomically moving it into {@code objects/}.
+     *
+     * @return the fresh 12-byte nonce to persist in {@code files.nonce}
+     */
+    public byte[] write(String storageKey, byte[] plaintext) {
+        EncryptedObject encrypted = cipher.encrypt(plaintext);
+        writeEncrypted(storageKey, encrypted.bytes());
+        return encrypted.nonce();
+    }
+
+    /**
+     * Reads one object and authenticates/decrypts it. The nonce in the file
+     * header must equal the persisted {@code files.nonce}; a missing object is
+     * a server-side inconsistency (500), while any tamper is the frozen 409.
+     */
+    public byte[] read(String storageKey, byte[] expectedNonce) {
+        return cipher.decrypt(readEncrypted(storageKey), expectedNonce);
+    }
+
+    private void writeEncrypted(String storageKey, byte[] content) {
         Path target = objectPath(storageKey);
         Path temporary = null;
         try {
@@ -106,7 +132,7 @@ public class StorageService {
         }
     }
 
-    public byte[] read(String storageKey) {
+    private byte[] readEncrypted(String storageKey) {
         Path path = objectPath(storageKey);
         try {
             return Files.readAllBytes(path);

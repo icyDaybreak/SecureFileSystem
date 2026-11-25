@@ -1,5 +1,6 @@
 package com.sfs.service;
 
+import com.sfs.crypto.Sha256;
 import com.sfs.dto.ApiException;
 import com.sfs.dto.FileDownload;
 import com.sfs.dto.FileMetadata;
@@ -17,11 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -42,8 +39,6 @@ public class FileService {
 
     private static final String PERMISSION_DOWNLOAD = "DOWNLOAD";
     private static final String ROLE_ADMIN = "ADMIN";
-
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final FileMapper fileMapper;
     private final PermissionMapper permissionMapper;
@@ -90,10 +85,11 @@ public class FileService {
         }
 
         String storageKey = storageService.newStorageKey();
-        byte[] nonce = new byte[12];
-        RANDOM.nextBytes(nonce);
+        String digest = Sha256.hex(content);
 
-        storageService.write(storageKey, content);
+        // Encrypt before the first byte reaches disk; the returned nonce is
+        // the same 12 bytes stored in the object header (10-spec §4.5).
+        byte[] nonce = storageService.write(storageKey, content);
         try {
             FileRecord record = new FileRecord();
             record.setOwnerId(owner.id());
@@ -101,7 +97,7 @@ public class FileService {
             record.setStorageKey(storageKey);
             record.setSizeBytes(content.length);
             record.setMimeType(type.mimeType());
-            record.setSha256(sha256Hex(content));
+            record.setSha256(digest);
             record.setNonce(nonce);
             if (fileMapper.insert(record) != 1 || record.getId() == null) {
                 throw ApiException.internalError();
@@ -134,7 +130,12 @@ public class FileService {
 
     public FileDownload download(AuthenticatedUser user, long id) {
         FileRecord record = readable(user, id, true);
-        byte[] content = storageService.read(record.getStorageKey());
+        // 10-spec §4.6: nonce check + GCM tag are enforced before any plaintext
+        // is returned; the digest and length are checked afterwards.
+        byte[] content = storageService.read(record.getStorageKey(), record.getNonce());
+        if (content.length != record.getSizeBytes() || !Sha256.matches(content, record.getSha256())) {
+            throw ApiException.integrityFailure();
+        }
         return new FileDownload(FileMetadata.from(record), content);
     }
 
@@ -193,13 +194,5 @@ public class FileService {
             throw ApiException.fileForbidden();
         }
         return record;
-    }
-
-    private static String sha256Hex(byte[] content) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("SHA-256 is required by the JRE", impossible);
-        }
     }
 }
