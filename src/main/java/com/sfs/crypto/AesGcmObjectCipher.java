@@ -84,13 +84,13 @@ public final class AesGcmObjectCipher {
             throw ApiException.integrityFailure();
         }
         if (expectedNonce == null || expectedNonce.length != NONCE_BYTES) {
-            throw ApiException.integrityFailure();
+            throw new NonceMismatchException();
         }
         byte[] nonce = Arrays.copyOfRange(stored, 0, NONCE_BYTES);
         try {
             // Constant-time header/DB nonce comparison (10-spec §4.3.3).
             if (!MessageDigest.isEqual(nonce, expectedNonce)) {
-                throw ApiException.integrityFailure();
+                throw new NonceMismatchException();
             }
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.DECRYPT_MODE, masterKeyProvider.key(),

@@ -95,6 +95,25 @@ public class AuditService {
         record(currentPrincipal(), action, resourceType, resourceId, result, reasonCode);
     }
 
+    /**
+     * Security-chain denial (CSRF or an authorization rule). The MVC request
+     * attributes may not be bound this early, so the servlet request is passed
+     * explicitly for source_ip/user_agent. The actor is the authenticated
+     * principal; anonymous CSRF failures use the system actor name.
+     */
+    public void recordDenied(HttpServletRequest request, String reasonCode) {
+        AuthenticatedUser actor = currentPrincipal();
+        write(actor == null ? null : actor.id(),
+                actor == null ? null : actor.username(),
+                AuditActions.ACCESS_DENIED,
+                AuditActions.USER,
+                actor == null ? null : Long.toString(actor.id()),
+                AuditActions.DENIED,
+                request == null ? null : request.getRemoteAddr(),
+                request == null ? null : request.getHeader("User-Agent"),
+                reasonCode);
+    }
+
     private void write(Long actorId, String actorName, String action, String resourceType,
                        String resourceId, String result, String sourceIp,
                        String userAgent, String reasonCode) {

@@ -1,6 +1,7 @@
 package com.sfs.service;
 
 import com.sfs.audit.AuditActions;
+import com.sfs.crypto.NonceMismatchException;
 import com.sfs.crypto.Sha256;
 import com.sfs.dto.ApiException;
 import com.sfs.dto.FileDownload;
@@ -183,11 +184,15 @@ public class FileService {
         byte[] content;
         try {
             content = storageService.read(record.getStorageKey(), record.getNonce());
+        } catch (NonceMismatchException mismatch) {
+            // Same frozen 409 body, but the audit reason must distinguish a
+            // header/DB nonce mismatch from a tag failure (10-spec §4.7).
+            auditIntegrityFailure(user, id, AuditActions.NONCE_MISMATCH);
+            throw ApiException.integrityFailure();
         } catch (ApiException failure) {
             if (failure.status() == 409) {
-                // Nonce header mismatch and GCM tag failure both surface as the
-                // same frozen 409; the storage layer deliberately does not
-                // distinguish them, so neither does the audit reason.
+                // GCM tag/authentication failure (or another integrity fault)
+                // surfaces as the same frozen 409 to the client.
                 auditIntegrityFailure(user, id, AuditActions.TAMPERED);
             }
             throw failure;
