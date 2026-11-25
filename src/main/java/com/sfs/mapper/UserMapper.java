@@ -28,4 +28,10 @@ public interface UserMapper {
                            @Param("lockedUntil") LocalDateTime lockedUntil);
 
     int updatePasswordHash(@Param("id") long id, @Param("passwordHash") String passwordHash);
+
+    /** Admin enable/disable (10-spec §3.8.2). {@code status} is ACTIVE/DISABLED. */
+    int updateStatus(@Param("id") long id, @Param("status") String status);
+
+    /** Used to refuse disabling the last enabled ADMIN (anti-lockout). */
+    long countActiveAdmins();
 }

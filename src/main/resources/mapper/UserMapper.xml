@@ -67,4 +67,17 @@
         WHERE id = #{id}
     </update>
 
+    <update id="updateStatus">
+        UPDATE users
+        SET status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <select id="countActiveAdmins" resultType="long">
+        SELECT COUNT(*)
+        FROM users
+        WHERE role = 'ADMIN'
+          AND status = 'ACTIVE'
+    </select>
+
 </mapper>

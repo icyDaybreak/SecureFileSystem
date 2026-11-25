@@ -162,3 +162,8 @@
 | 11-25 20:59 | P4-5 复核签字 | 用户原话“ok，签字签字”；审计表 §六 ☑ 通过，签字人 Daybreak（授权代录） | 通过；P4-⑤ 置已完成；Audit 6/6、全量 36/36；F-1/F-2 闭环 | 未改 spec/db；修复+签字提交 `e236bfc` | `docs/reviews/P4-5-审计表.md`；`target/P4-5-复核回执.txt` |
 | 11-25 22:10 | process | 复盘：整个 P4 没有任何一张卡拥有 `templates/` 页面；“前端”只存在于 03 的技术栈表与 02 的隐含描述里，阶段表 P4-①…⑤ 也没有“页面”一行 | 到 P5 前才发现 | 记 A8 并插 P4-⑦；教训：**技术栈里写了 ≠ 计划里有**；验收标准要从演示脚本反推 | 用户质疑 |
 | 11-25 21:20 | process | 中台越界：用户只要求开 P4-⑥ 卡，中台却把管理端接口与测试全写了 | 用户指出 | 已全部回滚（5 个新文件删除、2 个文件还原），工作区干净；补规则 §3.6-9“中台不写业务代码” | 用户纠正 |
+| 11-25 21:17 | P4-6 施工 | 按卡读 `00-progress` §2.4-A1、`10-spec` §3.4/§3.8.2/§5.1/§5.5、`ActiveSessionRegistry`、`BootstrapAdminInitializer`；核对现有 `UserStatusAcceptanceTest`（只读） | 确认缺口仅是管理端启停入口；`users.status` 与 `USER_STATUS_CHANGE` ENUM 均已存在 → 无需 DDL/新 ENUM；测试只新增 | 不改现有测试断言/spec/db/pom | 步骤卡；`db/V1` |
+| 11-25 21:18 | P4-6 实现 | 新增 `AdminUserController`（`PUT` + 10-spec `PATCH` 同一 handler）、`AdminUserService`（ADMIN 判定、状态白名单、自锁、审计、禁用即 `invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins` | 编译通过；成功/失败/越权三条审计路径均走既有 `AuditActions`；无新状态码 | 不新造 action/reason；不写口令/hash/会话 id | 10-spec §3.8.2/§5.1/§5.5 |
+| 11-25 21:21 | P4-6 测试 | 新增 `AdminUserStatusAcceptanceTest` 3 条并实跑 | **3/3 绿**：禁用→旧会话 `isInvalid()`/401、重登 401、审计 `SUCCESS`、启用后登录 200；普通用户 403；禁用自己/最后一个 ADMIN 400 且会话保留 | 未改任何现有断言 | `target/surefire-reports/AdminUserStatusAcceptanceTest.txt` |
+| 11-25 21:21 | P4-6 全量 | `tools/mvn -q test`（真实库 + 进程环境注入 key/口令，未回显） | **39/39 绿 / 0 红 / 0 error**（36 + 3） | 与卡面验收一致；无 DDL/新依赖 | `target/p4-6-full-test.log`；surefire 报告 |
+| 11-25 21:22 | P4-6 收尾 | 建 `docs/reviews/P4-6-审计表.md`（逐项 ☐ 待复核、签字栏留空）；更新台账 §0/§1/§2/§3/§4/§5、本日志、CHANGELOG | `git status` 仅允许清单；A1 标闭环；P4-⑥ 置“待验收” | 施工侧不自签、不写“通过” | 本文件；`git diff --stat` |

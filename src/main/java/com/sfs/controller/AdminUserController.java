@@ -1,0 +1,51 @@
+package com.sfs.controller;
+
+import com.sfs.dto.UpdateUserStatusRequest;
+import com.sfs.entity.User;
+import com.sfs.security.AuthenticatedUser;
+import com.sfs.security.SessionAuthManager;
+import com.sfs.service.AdminUserService;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Admin user-management endpoints (10-spec §3.8).
+ *
+ * <p>Only status changes belong to P4-⑥; the list endpoint and the Thymeleaf
+ * management page are separate cards. The controller binds the path/body and
+ * delegates every decision to {@link AdminUserService}.</p>
+ *
+ * <p>Path shape: the work card requires {@code PUT}; 10-spec §3.4/§3.8.2 names
+ * {@code PATCH}. Both verbs map to this one handler, so the card and the
+ * written spec agree without changing the spec. CSRF is enforced by the
+ * security chain for both.</p>
+ */
+@RestController
+@RequestMapping(value = "/api/admin/users", produces = "application/json;charset=UTF-8")
+public class AdminUserController {
+
+    private final AdminUserService adminUserService;
+    private final SessionAuthManager sessionAuthManager;
+
+    public AdminUserController(AdminUserService adminUserService,
+                               SessionAuthManager sessionAuthManager) {
+        this.adminUserService = adminUserService;
+        this.sessionAuthManager = sessionAuthManager;
+    }
+
+    @RequestMapping(value = "/{id}/status",
+            method = {RequestMethod.PUT, RequestMethod.PATCH})
+    public UserStatusView updateStatus(@PathVariable long id,
+                                       @RequestBody(required = false) UpdateUserStatusRequest request) {
+        AuthenticatedUser actor = sessionAuthManager.requireCurrentUser();
+        User target = adminUserService.updateStatus(actor, id, request);
+        return new UserStatusView(target.getId(), target.getUsername(), target.getStatus());
+    }
+
+    /** Exactly the three fields of 10-spec §3.8.2; no hash or lock columns. */
+    public record UserStatusView(long id, String username, String status) {
+    }
+}
