@@ -57,6 +57,12 @@ spring:
     multipart:
       max-file-size: 10MB      # = 10485760 bytes
       max-request-size: 11MB
+      # Defer multipart parsing to controller argument resolution. Without
+      # this, the container rejects an oversize body in DispatcherServlet
+      # before a handler is mapped, so @RestControllerAdvice cannot run and
+      # DefaultHandlerExceptionResolver answers 413 with an empty body
+      # (violates 10-spec §3.2 / TC-R09).
+      resolve-lazily: true
       location: "${sfs.storage.root:./storage}/tmp"
   thymeleaf:
     cache: true

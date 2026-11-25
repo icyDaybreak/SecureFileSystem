@@ -32,14 +32,15 @@
 - **P4-① 测试**：`AuthAcceptanceTest` 6/6 绿；全量 `tools/mvn -q test` = 26 条中 **6 绿 / 20 红 / 0 error**；TC-S11 两类失败（存在/不存在用户名）401 与 429 **逐字节相同**；登录前后 Session id 不同；`/health` 200
 - **P4-1-fix 认证竞态与截断**：新增 `security/SessionEpochRegistry`（normalized username → `AtomicLong`，256 条带锁）与 `dto/AuthResult`；登录在查用户前读 epoch，`signIn` 在用户锁内比对，不一致 **401 且不建会话/不写 SecurityContext**；改密在哈希更新后 bump；`register`/`invalidateAll` 同一把用户锁且先失效后移除；登录查库用未截断用户名，`truncate` 只用于 throttle key，>32 字符直接 401（不新增状态码）
 - **P4-1-fix 测试**：新增 TC-R06b（旧口令登录不得逃过改密）、TC-R02b（32 字符账号 + 额外字符别名 401）、TC-R02c（register/invalidateAll 并发不残留会话）；3 条先红后绿；全量 **29 = 9 绿 / 20 红 / 0 error**；手工 200 并发旧口令登录 × 同时改密 → 152 个会话全部 401（0 个改密后会话）
-- **P4-② 文件**：`POST /api/files`（multipart，201 + `Location`，元信息 6 字段）、`GET /api/files?page=`（每页 20、`created_at DESC, id DESC`、仅本人、`total/totalPages`）、`GET /api/files/{id}`（6 字段）、`GET /api/files/{id}/content`（原始字节 + `Content-Disposition` + `no-store`）、`DELETE /api/files/{id}`（仅所有者 204）；`StorageService` 落盘 `objects/ab/cd/<64hex>`，文件名只作元数据；8 类内容优先识别；10 MB+1 → 413，拒绝上传不落盘
-- **P4-② 测试**：`FileAcceptanceTest` **6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**（红 = Acl 6 + Audit 4 + Crypto 3）；10 MB 整通过、10 MB+1 → 413；详情/列表无 storageKey/sha256/nonce/path；`FileMapper.xml` 0 处 `${}`
+- **P4-② 文件**：`POST /api/files`（multipart，201 + `Location`，元信息 6 字段）、`GET /api/files?page=`（每页 20、`created_at DESC, id DESC`、仅本人、`total/totalPages`）、`GET /api/files/{id}`（6 字段）、`GET /api/files/{id}/content`（原始字节 + `Content-Disposition` + `no-store`）、`DELETE /api/files/{id}`（仅所有者 204）；`StorageService` 落盘 `objects/ab/cd/<64hex>`，文件名只作元数据；8 类内容优先识别；10 MB+1 → 413 + §3.2 固定正文（复核修复后），拒绝上传不落盘
+- **P4-② 测试**：`FileAcceptanceTest` **6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**（红 = Acl 6 + Audit 4 + Crypto 3）；10 MB 整通过、10 MB+1 → 413 + 固定正文（真实 HTTP）；详情/列表无 storageKey/sha256/nonce/path；`FileMapper.xml` 0 处 `${}`
 - **P4-② 构建修复**：`.gitignore` 的 `storage/` 改为 `/storage/`，否则 `src/main/java/com/sfs/storage/` 整个包被忽略（P3 的该包 package-info 实际未入库）
+- **P4-② 复核修复（413 正文）**：`spring.servlet.multipart.resolve-lazily: true`；此前真实 Tomcat 的 10 MB+1 由 `DefaultHandlerExceptionResolver` 处理，413 正文为空，`@RestControllerAdvice` 的 413 未执行；惰性解析后 413 返回 §3.2 固定体 `{"code":"PAYLOAD_TOO_LARGE","message":"文件超过 10 MB 限制"}`。MockMvc 的 6/6 不覆盖容器 multipart 上限，证据改为真实 HTTP 18080
 
 ### 变更
 - P4-1-fix 只改认证链路：`AuthService`（epoch 读取/不截断查库/改密后 bump）、`SessionAuthManager`（`signIn(AuthResult)` 锁内比对）、`ActiveSessionRegistry`（同锁 register/invalidateAll、先失效后移除）、`AuthController`（仅传参）；新增 `SessionEpochRegistry`、`dto/AuthResult` 与 3 条测试。**无 DDL、无新依赖、无新状态码**，`SecurityConfig` 授权规则未动
 - P4-1-fix 的 epoch 为进程内状态，**只保证单实例**；多实例需把代际搬到 `users.auth_version` 列（方案 C，走 CR）
-- P4-② 新增 `storage/StorageService`、`storage/SafeFileName`、`storage/ContentTypeDetector`、`entity/FileRecord`、`mapper/FileMapper` + `resources/mapper/FileMapper.xml`、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413；`SecurityConfig` 的 `anyRequest().permitAll()` 改 `denyAll()`（§2.2-F 闭环）；`application.yml` multipart tmp 指向 `sfs.storage.root`
+- P4-② 新增 `storage/StorageService`、`storage/SafeFileName`、`storage/ContentTypeDetector`、`entity/FileRecord`、`mapper/FileMapper` + `resources/mapper/FileMapper.xml`、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413（配合 `resolve-lazily` 才在真实容器路径生效）；`SecurityConfig` 的 `anyRequest().permitAll()` 改 `denyAll()`（§2.2-F 默认拒绝；未知路由 404 口径待 P4-③ 决策）；`application.yml` multipart tmp 指向 `sfs.storage.root`
 - P4-② 的 `files.sha256`/`files.nonce` 因 DDL NOT NULL 先写入真实 SHA-256 与随机 12 字节 nonce；**对象仍是明文**，下载不做解密/tag/SHA 校验，P4-④ 改为 `nonce || ciphertext || tag` 并加完整性校验
 - P4-② 的对象写入经 `<root>/tmp/` 同盘原子移动；每次写入前重建 `tmp/`，保证测试 `@BeforeEach` 重置存储根后仍可写
 - P4-① 新增 `entity/User`、`mapper/UserMapper` + `resources/mapper/UserMapper.xml`、`service/AuthService`、`controller/AuthController`、`security/`（会话/CSRF 入口/限速/会话注册）、`audit/`（`AuditWriter` + DB 实现）、`dto/`（请求/响应/统一错误）；`ApiErrors` 从 `controller` 迁至 `dto`
@@ -68,9 +69,10 @@
 - 缺失 id 暂统一返回 404（先满足“所有者删除后下载 404”）；P4-③ 需用墓碑/审计判定让“非所有者随机 id”回到 403，并与“存在但无权”响应逐字节一致
 - 上传/下载/删除审计事件未写；P4-⑤ 统一补
 - 上传把 ≤10 MB 明文读入内存（MockMvc 与单文件上限下可接受）；P4-④ 改流式加密，明文不落盘
+- MockMvc 的 `FileAcceptanceTest` 不经过容器 multipart 解析，不能验证真实 413 正文；该路径由真实 HTTP 探针覆盖（`target/review-fix-app.log`，gitignore）。P6 的 TC-R09 应保留真实 HTTP/`RANDOM_PORT` 断言
 
 ### 计划中（P4 起）
-- P4 五模块：认证（已完成）→ 文件（施工完成，待复核）→ 权限 → 加密 → 审计
+- P4 五模块：认证（已完成）→ 文件（复核修复完成，待复验）→ 权限 → 加密 → 审计
 
 ---
 
