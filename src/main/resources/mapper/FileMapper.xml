@@ -46,11 +46,19 @@
         WHERE f.id = #{id}
     </select>
 
-    <select id="findPageByOwner" resultMap="FileRecordResultMap">
+    <select id="findPageVisibleTo" resultMap="FileRecordResultMap">
         SELECT <include refid="FileColumns"/>
         FROM files f
         JOIN users u ON u.id = f.owner_id
-        WHERE f.owner_id = #{ownerId}
+        WHERE (f.owner_id = #{userId}
+               OR EXISTS (
+                   SELECT 1
+                   FROM file_permissions p
+                   WHERE p.file_id = f.id
+                     AND p.grantee_id = #{userId}
+                     AND p.revoked_at IS NULL
+                     AND (p.expires_at IS NULL OR p.expires_at > #{now})
+               ))
         <if test="q != null">
             AND f.original_name LIKE CONCAT('%', #{q}, '%')
         </if>
@@ -58,10 +66,18 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
-    <select id="countByOwner" resultType="long">
+    <select id="countVisibleTo" resultType="long">
         SELECT COUNT(*)
         FROM files f
-        WHERE f.owner_id = #{ownerId}
+        WHERE (f.owner_id = #{userId}
+               OR EXISTS (
+                   SELECT 1
+                   FROM file_permissions p
+                   WHERE p.file_id = f.id
+                     AND p.grantee_id = #{userId}
+                     AND p.revoked_at IS NULL
+                     AND (p.expires_at IS NULL OR p.expires_at > #{now})
+               ))
         <if test="q != null">
             AND f.original_name LIKE CONCAT('%', #{q}, '%')
         </if>

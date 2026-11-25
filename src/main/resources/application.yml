@@ -78,6 +78,12 @@ mybatis:
 sfs:
   storage:
     root: "${SFS_STORAGE_ROOT:./storage}"
+  # Optional bootstrap administrator (10-spec §8.3). Both keys must be non-empty
+  # to create the account; the password is only read from the environment (or,
+  # in tests, from runtime system properties) and is never committed or logged.
+  bootstrap-admin:
+    username: "${SFS_BOOTSTRAP_ADMIN_USERNAME:}"
+    password: "${SFS_BOOTSTRAP_ADMIN_PASSWORD:}"
 
 logging:
   config: classpath:logback-spring.xml

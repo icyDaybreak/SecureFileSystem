@@ -4,6 +4,7 @@ import com.sfs.entity.FileRecord;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -20,12 +21,19 @@ public interface FileMapper {
 
     FileRecord findById(@Param("id") long id);
 
-    List<FileRecord> findPageByOwner(@Param("ownerId") long ownerId,
-                                     @Param("q") String q,
-                                     @Param("limit") int limit,
-                                     @Param("offset") long offset);
+    /**
+     * Files visible to a user: their own plus files with an effective grant
+     * (not revoked, not expired). Ordered by {@code created_at DESC, id DESC}.
+     */
+    List<FileRecord> findPageVisibleTo(@Param("userId") long userId,
+                                       @Param("now") LocalDateTime now,
+                                       @Param("q") String q,
+                                       @Param("limit") int limit,
+                                       @Param("offset") long offset);
 
-    long countByOwner(@Param("ownerId") long ownerId, @Param("q") String q);
+    long countVisibleTo(@Param("userId") long userId,
+                        @Param("now") LocalDateTime now,
+                        @Param("q") String q);
 
     int deleteByIdAndOwner(@Param("id") long id, @Param("ownerId") long ownerId);
 }

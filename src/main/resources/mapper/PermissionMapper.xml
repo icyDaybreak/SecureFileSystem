@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  PermissionMapper (P4-③).
+
+  Rules:
+    * #{...} bind parameters only; no string interpolation (skill red line 1).
+    * A grant is unique per (file_id, grantee_id): re-granting updates the row
+      and clears revoked_at; revoking only sets revoked_at (history kept).
+    * The active check uses the application-supplied `now`, so the service and
+      the SQL agree on expiry even if the DB session time zone differs.
+-->
+<mapper namespace="com.sfs.mapper.PermissionMapper">
+
+    <resultMap id="PermissionResultMap" type="com.sfs.entity.FilePermission">
+        <id column="id" property="id"/>
+        <result column="file_id" property="fileId"/>
+        <result column="grantee_id" property="granteeId"/>
+        <result column="granted_by" property="grantedBy"/>
+        <result column="permission" property="permission"/>
+        <result column="expires_at" property="expiresAt"/>
+        <result column="revoked_at" property="revokedAt"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="PermissionColumns">
+        id, file_id, grantee_id, granted_by, permission, expires_at, revoked_at, created_at
+    </sql>
+
+    <select id="findByFileAndGrantee" resultMap="PermissionResultMap">
+        SELECT <include refid="PermissionColumns"/>
+        FROM file_permissions
+        WHERE file_id = #{fileId}
+          AND grantee_id = #{granteeId}
+    </select>
+
+    <select id="findActive" resultMap="PermissionResultMap">
+        SELECT <include refid="PermissionColumns"/>
+        FROM file_permissions
+        WHERE file_id = #{fileId}
+          AND grantee_id = #{granteeId}
+          AND revoked_at IS NULL
+          AND (expires_at IS NULL OR expires_at > #{now})
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO file_permissions (file_id, grantee_id, granted_by, permission, expires_at)
+        VALUES (#{fileId}, #{granteeId}, #{grantedBy}, #{permission}, #{expiresAt,jdbcType=TIMESTAMP})
+    </insert>
+
+    <update id="regrant">
+        UPDATE file_permissions
+        SET granted_by = #{grantedBy},
+            permission = #{permission},
+            expires_at = #{expiresAt,jdbcType=TIMESTAMP},
+            revoked_at = NULL
+        WHERE file_id = #{fileId}
+          AND grantee_id = #{granteeId}
+    </update>
+
+    <update id="revoke">
+        UPDATE file_permissions
+        SET revoked_at = #{revokedAt,jdbcType=TIMESTAMP}
+        WHERE file_id = #{fileId}
+          AND grantee_id = #{granteeId}
+          AND revoked_at IS NULL
+    </update>
+
+</mapper>

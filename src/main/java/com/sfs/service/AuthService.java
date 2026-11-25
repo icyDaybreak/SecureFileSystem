@@ -219,7 +219,7 @@ public class AuthService {
                 : username;
     }
 
-    private static void validateUsername(String username) {
+    static void validateUsername(String username) {
         if (!USERNAME_PATTERN.matcher(username).matches()) {
             throw ApiException.badRequest(USERNAME_FORMAT_MESSAGE);
         }

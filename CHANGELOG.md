@@ -37,6 +37,11 @@
 - **P4-② 构建修复**：`.gitignore` 的 `storage/` 改为 `/storage/`，否则 `src/main/java/com/sfs/storage/` 整个包被忽略（P3 的该包 package-info 实际未入库）
 - **P4-② 复核修复（413 正文）**：`spring.servlet.multipart.resolve-lazily: true`；此前真实 Tomcat 的 10 MB+1 由 `DefaultHandlerExceptionResolver` 处理，413 正文为空，`@RestControllerAdvice` 的 413 未执行；惰性解析后 413 返回 §3.2 固定体 `{"code":"PAYLOAD_TOO_LARGE","message":"文件超过 10 MB 限制"}`。MockMvc 的 6/6 不覆盖容器 multipart 上限，证据改为真实 HTTP 18080
 - **P4-② 复核审计表**：新增 `docs/reviews/P4-2-审计表.md`（逐项判定 + 真实 HTTP 证据 + B0/A1/非阻断项；AI 建议通过；签字栏待填）
+- **P4-③ 访问控制**：`CR-002-未知路径口径`（A1=A：非 API 未知路径已登录 403 / 未登录 302；API 未知路径 404 JSON）；`10-spec` §3.2/附录 D、`20-eval` TC-R11、P3 验收行同步修订
+- **P4-③ bootstrap admin**：启动时 `sfs.bootstrap-admin.username/password` 均非空且用户不存在 → 建 `ADMIN/ACTIVE`，BCrypt cost 10；口令只从环境/配置读，0 日志、0 仓库
+- **P4-③ R-07**：`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`；禁用后下一请求 401，并 `invalidateAll` 该用户全部会话
+- **P4-③ 授权**：`POST /api/files/{id}/permissions`（仅 owner/ADMIN；接收者必须 ACTIVE；禁止转授/自授；`(file_id,grantee_id)` 重复授予 upsert）、`DELETE /api/files/{id}/permissions/{granteeId}`（只置 `revoked_at`）；owner / 有效 VIEW / 有效 DOWNLOAD / ADMIN 边界；列表只含本人 + 有效授权；过期/撤销后下一次访问即 403
+- **P4-③ 测试**：`AclAcceptanceTest` **6/6 绿**；新增 `UnknownPathAcceptanceTest` 3/3、`UserStatusAcceptanceTest` 1/1；全量 **33 = 26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；bootstrap 行实测 `ADMIN/ACTIVE/$2a$10$/60`；撤销/过期后下一次 403；无 DDL、无新依赖、现有测试断言 0 改动
 
 ### 变更
 - P4-1-fix 只改认证链路：`AuthService`（epoch 读取/不截断查库/改密后 bump）、`SessionAuthManager`（`signIn(AuthResult)` 锁内比对）、`ActiveSessionRegistry`（同锁 register/invalidateAll、先失效后移除）、`AuthController`（仅传参）；新增 `SessionEpochRegistry`、`dto/AuthResult` 与 3 条测试。**无 DDL、无新依赖、无新状态码**，`SecurityConfig` 授权规则未动
@@ -44,6 +49,8 @@
 - P4-② 新增 `storage/StorageService`、`storage/SafeFileName`、`storage/ContentTypeDetector`、`entity/FileRecord`、`mapper/FileMapper` + `resources/mapper/FileMapper.xml`、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413（配合 `resolve-lazily` 才在真实容器路径生效）；`SecurityConfig` 的 `anyRequest().permitAll()` 改 `denyAll()`（§2.2-F 默认拒绝；未知路由 404 口径待 P4-③ 决策）；`application.yml` multipart tmp 指向 `sfs.storage.root`
 - P4-② 的 `files.sha256`/`files.nonce` 因 DDL NOT NULL 先写入真实 SHA-256 与随机 12 字节 nonce；**对象仍是明文**，下载不做解密/tag/SHA 校验，P4-④ 改为 `nonce || ciphertext || tag` 并加完整性校验
 - P4-② 的对象写入经 `<root>/tmp/` 同盘原子移动；每次写入前重建 `tmp/`，保证测试 `@BeforeEach` 重置存储根后仍可写
+- P4-③ 新增 `service/PermissionService`、`service/DeletedFileRegistry`、`service/BootstrapAdminInitializer`、`controller/PermissionController`、`controller/ApiFallbackController`、`entity/FilePermission`、`mapper/PermissionMapper` + `resources/mapper/PermissionMapper.xml`、`dto/GrantPermissionRequest`/`PermissionView`；改 `FileService`（owner/VIEW/DOWNLOAD/ADMIN + 可见性列表 + 墓碑）、`FileMapper` + XML（`EXISTS` 可见性）、`SessionAuthManager`（R-07）、`AuthService`（校验方法改为包内可见）、`application.yml`（bootstrap 两键）。**无 DDL、无新依赖**
+- P4-③ 删除文件后写入进程内墓碑，使“所有者访问已删除 id → 404”与“非所有者随机 id → 403”同时成立；未知 `/api/**` 由 `ApiFallbackController` 兜底为统一 404 JSON
 - P4-① 新增 `entity/User`、`mapper/UserMapper` + `resources/mapper/UserMapper.xml`、`service/AuthService`、`controller/AuthController`、`security/`（会话/CSRF 入口/限速/会话注册）、`audit/`（`AuditWriter` + DB 实现）、`dto/`（请求/响应/统一错误）；`ApiErrors` 从 `controller` 迁至 `dto`
 - P4-① `SecurityConfig` 由 P3 临时链换成真实链：会话 + CSRF + 401/302 入口 + `Cache-Control: no-store`，保留 P3 安全响应头
 - P4-① 数据源 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 三项改为**必填无默认**（10-spec §8.2）
@@ -72,8 +79,15 @@
 - 上传把 ≤10 MB 明文读入内存（MockMvc 与单文件上限下可接受）；P4-④ 改流式加密，明文不落盘
 - MockMvc 的 `FileAcceptanceTest` 不经过容器 multipart 解析，不能验证真实 413 正文；该路径由真实 HTTP 探针覆盖（`target/review-fix-app.log`，gitignore）。P6 的 TC-R09 应保留真实 HTTP/`RANDOM_PORT` 断言
 
+### 已知限制（P4-③）
+- “所有者访问自己已删除文件 → 404”用进程内有界 TTL 墓碑（`DeletedFileRegistry`）实现，无 DDL；多实例/重启后降级为 403
+- R-07 的每请求状态校验落在 `SessionAuthManager.requireCurrentUser`（所有业务接口），未改 `SecurityConfig`（本卡允许清单不含 `config`）；不经过 controller 的安全链拒绝路径不额外查库
+- `PATCH /api/admin/users/{id}/status` 等管理端入口不在本卡；R-07 用测试直接改 `users.status` 验证“禁用后下一请求 401”
+- 授权列表 `GET /api/files/{id}/permissions` 未实现（卡面只列 POST/DELETE）；审计事件 `PERMISSION_GRANT`/`PERMISSION_REVOKE`/`ACCESS_DENIED` 仍待 P4-⑤
+- 重复授予 upsert、ADMIN 可管理、VIEW 不能下载由代码审查 + Acl 用例覆盖；未新增专门用例
+
 ### 计划中（P4 起）
-- P4 五模块：认证（已完成）→ 文件（复核修复完成，待复验）→ 权限 → 加密 → 审计
+- P4 五模块：认证（已完成）→ 文件（已签字）→ 权限（施工完成，待复核）→ 加密 → 审计
 
 ---
 

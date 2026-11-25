@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-③ 访问控制**（P4-② 已复核签字） |
-| 当前步骤 | ① CR-002 统一未知路径口径 ② bootstrap admin ③ R-07 禁用即时生效 ④ 资源级授权/撤销/过期 |
-| 状态 | P4-② 已完成（签字 ✅ 2026-11-25）；P4-③ 未开始（卡已就绪） |
-| 阻塞 | 无（CR-002 已由签字人定 A） |
-| 今日目标 | Acl 6 条转绿；禁用后下一请求即 401；未知路径 403/302 有测试 |
+| 当前阶段 | **P4-③ 访问控制**（施工完成，待复核窗口签字） |
+| 当前步骤 | ① CR-002 未知路径口径 ✅ ② bootstrap admin ✅ ③ R-07 禁用即时生效 ✅ ④ 授权/撤销/过期/ADMIN 边界 ✅ |
+| 状态 | P4-② 已完成（签字 ✅ 2026-11-25）；**P4-③ 施工完成，待复核签字**（2026-11-25） |
+| 阻塞 | 无；等复核窗口跑命令、写审计表结论并人工签字 |
+| 今日目标 | Acl 6/6、未知路径 3/3、R-07 1/1 已绿；全量 33 = **26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3） |
 
 ---
 
@@ -29,11 +29,11 @@
 | P1 意图与需求 | `P1 意图与需求` | 已完成（总会话复核 ✅，修正 3 处） | `docs/00-intent.md`：意图（G1–G3）、34 条功能需求 R-01…R-34、8 条 NFR、威胁 S-01…S-13、追溯矩阵（34+13 行）；复核补 §7.5「404/403 口径」 | 34/34 需求有量化验收标准 + 验证方法；S-01…S-10 与 02 P5 同序；禁用词 0 命中 |
 | P2 规格与评测集 | `P2 规格与评测集` | **已完成（总会话复核 ✅）** | `docs/10-spec.md`（4 表 DDL / 接口表 / AES-GCM / 审计脱敏 / R-01…R-34 附录 / NFR-01 并发参数）；`db/V1__create_core_tables.sql`；`docs/20-eval-cases.md`（47 条）；`.ai/skills/java-secure-file-system.md`（6 段 6 红线）；测试骨架 5 类 26 @Test（全红）；`docs/uml/03-class.puml` 已按 DDL 对齐 | 规格可让未参与者照做；`tools/mvn -q test` 编译成功、测试实跑、**26/26 失败**（不是编译错）；10-spec 附录 34 行、20-eval 47 条、skill 6 段/6 红线、数字与 intent 一致、`db/V1__` 与 DDL 逐字段一致、密钥字面量 0。复核：实跑 26/26 红 0 error；DDL 4 表 identical；TC 34+13；skill 6 段 6 红线 |
 | P2.5 UML 设计图 | （无子会话，用户补做） | 已完成 | 6 张：用例 / 部署 / 类 / 包(架构) / 登录时序 / 下载时序，`docs/uml/` + `out/*.png` | 6 张渲染通过、中文无乱码、与 R 表一致 |
-| P3 骨架与架构评审 | `P3 骨架` | **已完成（总会话复核 ✅）** | 可启动工程（`target/secure-file-system-0.1.0-SNAPSHOT.jar`，Main-Class 已设）；9 个分层包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`/`application-dev.yml`/`logback-spring.xml`；`/health`、统一错误页/JSON、P3 临时 SecurityConfig；架构评审（§2.1）；复核后 `web/` 拆为 `controller/`+`dto/` | 8080 `/health` → 200 `{"status":"UP"}`；`-DskipTests package` BUILD SUCCESS 且 jar 含 Main-Class；`test` 26/26 红、0 error；`/no-such-page` 404 正文无堆栈；mybatis 单版本无冲突；密钥/口令字面量 0 |
+| P3 骨架与架构评审 | `P3 骨架` | **已完成（总会话复核 ✅）** | 可启动工程（`target/secure-file-system-0.1.0-SNAPSHOT.jar`，Main-Class 已设）；9 个分层包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`/`application-dev.yml`/`logback-spring.xml`；`/health`、统一错误页/JSON、P3 临时 SecurityConfig；架构评审（§2.1）；复核后 `web/` 拆为 `controller/`+`dto/` | 8080 `/health` → 200 `{"status":"UP"}`；`-DskipTests package` BUILD SUCCESS 且 jar 含 Main-Class；`test` 26/26 红、0 error；`/no-such-page` 已登录 403 / 未登录 302（CR-002 修订，原记 404）正文无堆栈；mybatis 单版本无冲突；密钥/口令字面量 0 |
 | P4-① 用户与认证 | `P4-1 认证` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `AuthController`/`AuthService`/`UserMapper`+XML/`User`；BCrypt cost 10；`SecurityConfig` 真实会话+CSRF 链；`LoginThrottle`（LRU 10000/TTL 10min）；登录 `changeSessionId()`；改密失效全部会话；`AuditWriter`+`DbAuditWriter`（仅登录事件）；`ApiAuthenticationFilter`（未登录 API 401 / 页面 302）；数据源三项必填 | 认证 6/6 绿；全量 26 = 6 绿 / 20 红 / **0 error**；TC-S11 两类失败 401 与 429 逐字节相同；登录前后 Session id 变化；`/health` 200；口令/密钥字面量 0。**认证判定见 `docs/reviews/P4-1-认证审计表.md`** |
 | P4-①-fix 竞态与截断修复 | `P4-1-fix` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `security/SessionEpochRegistry`、`dto/AuthResult`；改 `AuthService`（先读 epoch、查库不截断、改密后 bump）、`SessionAuthManager`（锁内比对 epoch，失败 401）、`ActiveSessionRegistry`（register/invalidateAll 同锁，先失效后移除）、`AuthController`（仅传参）；新增 3 条测试：TC-R06b/R02b/R02c；审计表 `docs/reviews/P4-1-fix-审计表.md` | 29 条 = **9 绿 / 20 红 / 0 error**（原 26 条结果不变）；3 条新测试先红后绿；手工 200 次旧口令并发登录 → 改密后 152 个会话全部 401（`max_start=0.130s`，0 个改密后会话）；33 字符别名 401、32 字符本人 200；无 DDL / 新依赖 / 新状态码 |
 | P4-② 文件管理 | `P4-2 文件` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `storage/StorageService`（`objects/ab/cd/<64hex>`、根内路径断言、tmp 原子移动）、`SafeFileName`、`ContentTypeDetector`（8 类魔数/内容）；`entity/FileRecord`、`mapper/FileMapper`+XML（`#{}` 绑定）、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413；`SecurityConfig` 改默认拒绝；修正 `.gitignore` 的 `storage/` 误伤 `com/sfs/storage`；复核修复：`application.yml` 加 `spring.servlet.multipart.resolve-lazily: true`（真实 413 正文） | **FileAcceptanceTest 6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**；10 MB 整通过、10 MB+1 → 413 + §3.2 固定正文（真实 HTTP 18080；MockMvc 仅覆盖服务层）；被拒上传 `objects/` 不变；详情仅 6 字段（无 storageKey/sha256/nonce/path）。**卡面 26 条/12 绿/14 红是 P4-1-fix 前的旧计数**：实际多出 3 条 P4-1-fix 测试，且 `CryptoAcceptanceTest.downloadMatchesUploadedSha256` 因 P4-② 下载字节而自然转绿；14 红口径 → 13 红 |
-| P4-③ 访问控制 | `P4-3 权限` | 未开始 | RBAC + 资源级授权、共享授权 | 越权被拒（403，不泄露存在性） |
+| P4-③ 访问控制 | `P4-3 权限` | **施工完成，待复核签字（2026-11-25）** | `CR-002`（未知路径 403/302 + API 404）；`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、不写日志/仓库）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 失效该用户全部会话；`PermissionService`/`PermissionController`/`PermissionMapper`+XML/`FilePermission`/`GrantPermissionRequest`/`PermissionView`（授予/撤销/过期/重复授予 upsert）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；未知 API 兜底 `ApiFallbackController`；新增 `UnknownPathAcceptanceTest`（3）与 `UserStatusAcceptanceTest`（1） | **AclAcceptanceTest 6/6 绿**；新增 A1 3/3、R-07 1/1 绿；全量 **33 = 26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3，P4-④/⑤ 未实现）；未知路径已登录 403 / 未登录 302 / API 404 JSON，正文无对象字节；禁用后下一请求 401 且 Session 已失效；撤销/过期后下一次访问 403；bootstrap admin 实测 `ADMIN/ACTIVE/$2a$10$/60`；无 DDL、无新依赖、现有断言 0 改动 |
 | P4-④ 文件安全 | `P4-4 加密` | 未开始 | AES-GCM 加解密、SHA-256 校验、密钥注入 | 磁盘密文不可读；篡改可检出 |
 | P4-⑤ 审计日志 | `P4-5 审计` | 未开始 | 事件记录、脱敏、查询 | 日志含操作者/动作/资源/结果，不含口令与 Token |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
@@ -56,6 +56,8 @@
 | 7 | `P4-1 认证` | 11-24 | 新增 `entity/User.java`、`mapper/UserMapper.java`、`resources/mapper/UserMapper.xml`、`service/AuthService.java`、`controller/AuthController.java`、`controller/FileController.java`（P4-① 仅空列表占位）、`security/` 7 类、`audit/` 3 类、`dto/` 9 类；修改 `config/SecurityConfig.java`、`controller/GlobalExceptionHandler.java`、`controller/AppErrorController.java`、`resources/application.yml`；删除 `controller/ApiErrors.java`（迁入 `dto/`）；更新台账/ai-log/CHANGELOG（**未改 `src/test/**`、10-spec、20-eval、intent、uml、db、01/02/03**） | **AI 预审通过，待人工签字**：认证 6/6 绿；全量 26 = 6 绿 / 20 红 / 0 error；TC-S11 401/429 逐字节相同；Session id 前后不同；`/health` 200；审计登录事件 action/result/reason 合规、BCrypt 全为 `$2a$10$` 60 字符；口令/密钥字面量 0 | 提交 `feat: P4-1 认证（注册/登录/锁定/会话）`；证据：`target/p4-1-test-final.log`、`target/manual-auth-check.sh`、`target/manual-tmp/`、`logs/app.log`（均 gitignore）；待总会话复核 §2.1 与认证 Diff |
 | 8 | `P4-1-fix 竞态与截断` | 11-24 | 新增 `security/SessionEpochRegistry.java`、`dto/AuthResult.java`、`src/test/java/com/sfs/unit/`（2 类）、`acceptance/AuthEpochAcceptanceTest.java`；修改 `AuthService`/`SessionAuthManager`/`ActiveSessionRegistry`/`AuthController`；新建 `docs/reviews/P4-1-fix-审计表.md`；更新台账/ai-log/CHANGELOG（**未改 10-spec、20-eval、intent、db、uml、pom、现有测试断言**） | **施工完成，待复核签字**：3 条新测试先红后绿；全量 29 = **9 绿 / 20 红 / 0 error**（原 26 条不变）；手工 200 并发旧口令登录 → 152 会话全部 401（`max_start=0.130s`，0 个改密后会话）；33 字符别名 401；无 DDL / 新依赖 / 新状态码 | 提交 `fix: P4-1 认证竞态与用户名截断`；证据：`target/p4-1-fix-red-unit.log`、`target/p4-1-fix-red-r06b.log`、`target/p4-1-fix-test-final.log`、`target/p4-1-fix-race-result.txt`、`target/p4-1-fix-username-result.txt`、`target/manual-race-check.py`、`target/manual-username-check.py`（均 gitignore） |
 | 9 | `P4-2 文件` | 11-25 | 新增 `storage/StorageService`、`storage/SafeFileName`、`storage/ContentTypeDetector`、`entity/FileRecord`、`mapper/FileMapper` + `resources/mapper/FileMapper.xml`、`service/FileService`、`dto/FileMetadata`、`dto/FileDownload`；改 `controller/FileController`、`controller/GlobalExceptionHandler`（413）、`dto/ApiErrors`/`ApiException`、`dto/FilePageView`、`config/SecurityConfig`（默认拒绝）、`application.yml`（multipart tmp + `resolve-lazily`）、`.gitignore`（`storage/` → `/storage/`，否则 `com/sfs/storage` 被忽略）；更新台账/ai-log/CHANGELOG（**未改 `src/test/**`、10-spec、20-eval、intent、uml、db、01/02/03**） | **复核发现真实 413 正文为空，已修；待签字**：`FileAcceptanceTest` 6/6 绿；全量 **29 = 16 绿 / 13 红 / 0 error**；10 MB 整通过、10 MB+1 → 413 + §3.2 固定正文（真实 HTTP 18080）；被拒上传 `objects/` 文件数不变；详情/列表响应无 storageKey/sha256/nonce/path；`FileMapper.xml` 0 处 `${}` | 提交 `feat: P4-2 文件（上传/列表/下载/删除）`；复核修复提交 `fix: P4-2 413 正文（multipart 惰性解析）`；证据：`target/p4-2-file.log`、`target/p4-2-test-final.log`、`target/p4-2-tenmb.log`、`target/p4-2-mismatch.log`、`target/review-fix-app.log`、`target/review-fix-file-test.log`、`target/review-fix-full-test.log`（均 gitignore） |
+
+| 10 | `P4-3 权限` | 11-25 | 新增 `docs/changes/CR-002-未知路径口径.md`、`docs/reviews/P4-3-审计表.md`（空表）、`BootstrapAdminInitializer`、`PermissionService`/`PermissionController`/`PermissionMapper`+XML、`FilePermission`/`GrantPermissionRequest`/`PermissionView`、`DeletedFileRegistry`、`ApiFallbackController`、`UnknownPathAcceptanceTest`、`UserStatusAcceptanceTest`；改 `SessionAuthManager`（R-07 每请求状态 + 会话清理）、`FileService`/`FileMapper`+XML（授权可见性/墓碑/ADMIN 边界）、`AuthService`（校验方法可见性）、`application.yml`（bootstrap 两键）、`10-spec` §3.2/附录 D、`20-eval` TC-R11、`00-progress` P3 行（**未改现有测试断言、`db/**`、`pom.xml`、01/02/03、intent、uml**） | **施工完成，待复核**：Acl 6/6、A1 3/3、R-07 1/1 绿；全量 33 = 26 绿 / 7 红 / 0 error（红仅 Audit 4 + Crypto 3）；未知路径已登录 403 / 未登录 302 / API 404 JSON；禁用后下一请求 401 且会话已失效；撤销/过期后下一次访问 403；bootstrap admin 实测 `ADMIN/ACTIVE/$2a$10$/60`；无 DDL/新依赖 | 提交 `feat: P4-3 访问控制（授权/撤销/过期/管理员边界）`；证据：`target/p4-3-acceptance.log`、`target/p4-3-full-test.log`、`target/p4-3-admin-check.txt`、`target/p4-3-static-check.txt`（均 gitignore） |
 
 ### 2.1 P3 架构评审记录（2026-11-24）
 
@@ -80,12 +82,12 @@
 
 | # | 观察 | 影响 | 闭环时点 |
 |---|---|---|---|
-| A | 未知用户名不跑 BCrypt，响应一致但**耗时不同** | 理论上可做时序枚举 | P4-③ 前加一次 dummy hash；报告不得声称"抗时序枚举" |
+| A | 未知用户名不跑 BCrypt，响应一致但**耗时不同** | 理论上可做时序枚举 | **P4-③ 未处理**（本卡聚焦授权与禁用）；P4-⑤/⑥ 前补一次 dummy hash；报告不得声称"抗时序枚举" |
 | B | CSRF token 登录后未轮换（Session id 已轮换） | 影响很小 | 可选，P4-③ 一并处理 |
 | C | `/login` 页面不存在，页面 302 后落到 404 | P8 演示无法进行 | **新增 P4-⑥ 页面卡**（Thymeleaf），P7 前必须完成 |
-| D | 会话里的 principal 是登录时快照，管理员禁用后已登录会话仍有效 | 违反 R-07"下次请求生效" | **P4-③ 必须加每请求状态校验**（或禁用时主动失效该用户会话） |
+| D | 会话里的 principal 是登录时快照，管理员禁用后已登录会话仍有效 | 违反 R-07"下次请求生效" | **已闭环（P4-③）**：`requireCurrentUser` 每请求查 `users.status`；非 ACTIVE → 401 + `invalidateAll` 该用户全部会话 |
 | E | 测试用户与审计行写进真实库且不清理 | 影响 P5 证据整洁度 | P5 前建独立测试库或用清理脚本 |
-| F | `anyRequest().permitAll()` 默认放行未知路径 | 新增页面时容易漏保护 | **已改默认拒绝（P4-②）**：改为 `.anyRequest().denyAll()`，公开路径显式白名单；认证判定未动。**未知路由 404 口径待 P4-③ 决策（复核 A1）** |
+| F | `anyRequest().permitAll()` 默认放行未知路径 | 新增页面时容易漏保护 | **已改默认拒绝（P4-②）**：改为 `.anyRequest().denyAll()`，公开路径显式白名单；认证判定未动。**未知路由口径已闭环（P4-③ CR-002）**：非 API 未知路径已登录 403 / 未登录 302；API 未知路径 404 JSON |
 | G | **R-1 竞态**：旧口令登录可在“改密→批量失效”之后登记会话（需旧口令 + 约 100 ms 窗口） | 违背 R-06 意图 | **已修（P4-1-fix，待复核签字）**：epoch + 同一把用户锁，旧结果 401 |
 | H | **R-2 竞态**：`register` 与 `invalidateAll` 非原子，可能产生孤立 Map 与会话逃逸 | 会话逃逸 + 泄漏 | **已修（P4-1-fix）**：同锁 + 先失效后移除 |
 | I | **R-3 用户名截断**：登录 `truncate(32)` 后查库，与注册“超长 400”不对称 | 当前无跨账户碰撞，但放宽长度即变真碰撞 | **已修（P4-1-fix）**：查库不截断，>32 直接 401 |
@@ -176,3 +178,6 @@
 | 11-25 10:12 | **P4-② 复核修复**：真实 HTTP 18080 发现 10 MB+1 的 413 正文为空（`DefaultHandlerExceptionResolver` 绕过 `@RestControllerAdvice`）；`application.yml` 加 `spring.servlet.multipart.resolve-lazily: true`。真实 HTTP 复验：10 MB → 201；10 MB+1 → 413 + `{"code":"PAYLOAD_TOO_LARGE","message":"文件超过 10 MB 限制"}` + `Content-Type: application/json;charset=UTF-8`；`objects/` 1→1；下载 SHA 一致；File 6/6；全量 29 = 16 绿 / 13 红 / 0 error。证据：`target/review-fix-app.log`、`target/review-fix-file-test.log`、`target/review-fix-full-test.log` |
 | 11-25 | **复核强制出文档 + 禁止自签**：复核卡必须产出 `docs/reviews/<卡号>-审计表.md`（签字栏留空 + 技术结论）；回执新增 `审计表：`/`授权：` 字段；`check-handoff.ps1` 校验“审计表已勾 ☑ 通过、签字人非 AI、授权逐字引用” |
 | 11-25 | **P4-② 复核签字通过**（`ad48232`）：File 6/6、全量 29 = 16 绿 / 13 红 / 0 error；413 正文由 `93b983f` 修复；A1 定 A（未知路径保留默认拒绝，403/302），转 P4-③ 以 CR-002 修订 spec/eval/P3 验收 |
+| 11-25 10:40 | **P4-③ 文档先行**：新增 `CR-002-未知路径口径`（A1=A：非 API 未知路径已登录 403 / 未登录 302；API 未知路径 404 JSON）；`10-spec` §3.2 403/404 两行 + 附录 D、`20-eval` TC-R11、`00-progress` P3 验收行同步修订；建 `P4-3-审计表.md` 空表（签字栏留空） |
+| 11-25 10:45 | **P4-③ 实现**：`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、0 日志/0 仓库口令）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 会话失效；`PermissionService`/`PermissionController`/`PermissionMapper`+XML（授予/撤销/过期/upsert、接收者 ACTIVE、禁止转授/自授）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；`ApiFallbackController` 兜底未知 API 404 JSON |
+| 11-25 10:46 | **P4-③ 测试**：Acl **6/6**、未知路径 **3/3**、R-07 **1/1** 绿；全量 **33 = 26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；bootstrap 实测 `ADMIN/ACTIVE/$2a$10$/60`；撤销/过期后下一次访问 403；无 DDL、无新依赖、现有测试断言 0 改动 |
