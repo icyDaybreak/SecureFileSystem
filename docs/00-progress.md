@@ -128,6 +128,7 @@
 | A5 | 测试数据 824 files / 922 users 未隔离 | P5 开工前清理 |
 | A6 | `forkCount=0` 写死在 pom | **P7 前**迁到 tools/mvn 或 profile |
 | A7 | epoch / registry / throttle 均为进程内，仅单实例 | P7 报告写明边界 |
+| A8 | **页面层缺失**：`/login`、文件列表、审计页（Thymeleaf）尚未实现，P8 演示无法进行 | **P5 之后单独一张 UI 卡，P7 前完成** |
 
 ---
 
@@ -155,7 +156,8 @@
 
 > P4-⑤ 已于 2026-11-25 签字（授权代录）；回执 `target/P4-5-复核回执.txt`。
 
-1. **跑一次巡览**：窗口 A `.	oolsun-dev.cmd`；窗口 B `.	ools\demo-tour.cmd`
+1. **跑一次巡览**：窗口 A `.	ools
+un-dev.cmd`；窗口 B `.	ools\demo-tour.cmd`
 2. 开 P4-⑥ 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的施工卡
 3. P4-⑥ 复核后进 P5（双卡已在 §4.3）
 
