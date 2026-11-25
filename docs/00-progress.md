@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-④ 文件安全（加密与完整性）** |
-| 当前步骤 | 施工完成，交复核包；等人工复核/签字 |
-| 状态 | P4-③ 已完成（签字 ✅ 2026-11-25）；P4-④ **施工完成、待复核**（未签字） |
-| 阻塞 | 等人工复核/签字；`SFS_MASTER_KEY` 已由人工生成并 `setx`（用户级），仓库/配置 0 字面量 |
-| 今日目标 | **已达成**：Crypto 4/4 绿；全量 34 = 30 绿 / 4 红 / 0 error（仅 Audit 4） |
+| 当前阶段 | **P4-④ 文件安全（已完成）；下一步 P4-⑤ 审计日志** |
+| 当前步骤 | P4-④ 已签字（授权代录）；等中台发 P4-⑤ 卡 |
+| 状态 | P4-③ 已完成（签字 ✅ 2026-11-25）；P4-④ **已完成（签字 ✅ 2026-11-25，授权代录）** |
+| 阻塞 | 无；`SFS_MASTER_KEY` 已由人工生成并 `setx`（用户级），仓库/配置 0 字面量 |
+| 今日目标 | P4-④ 签字完成；Crypto 4/4、全量 34 = 30 绿 / 4 红 / 0 error；回执 `target/P4-4-复核回执.txt` |
 
 ---
 
@@ -34,7 +34,7 @@
 | P4-①-fix 竞态与截断修复 | `P4-1-fix` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `security/SessionEpochRegistry`、`dto/AuthResult`；改 `AuthService`（先读 epoch、查库不截断、改密后 bump）、`SessionAuthManager`（锁内比对 epoch，失败 401）、`ActiveSessionRegistry`（register/invalidateAll 同锁，先失效后移除）、`AuthController`（仅传参）；新增 3 条测试：TC-R06b/R02b/R02c；审计表 `docs/reviews/P4-1-fix-审计表.md` | 29 条 = **9 绿 / 20 红 / 0 error**（原 26 条结果不变）；3 条新测试先红后绿；手工 200 次旧口令并发登录 → 改密后 152 个会话全部 401（`max_start=0.130s`，0 个改密后会话）；33 字符别名 401、32 字符本人 200；无 DDL / 新依赖 / 新状态码 |
 | P4-② 文件管理 | `P4-2 文件` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `storage/StorageService`（`objects/ab/cd/<64hex>`、根内路径断言、tmp 原子移动）、`SafeFileName`、`ContentTypeDetector`（8 类魔数/内容）；`entity/FileRecord`、`mapper/FileMapper`+XML（`#{}` 绑定）、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413；`SecurityConfig` 改默认拒绝；修正 `.gitignore` 的 `storage/` 误伤 `com/sfs/storage`；复核修复：`application.yml` 加 `spring.servlet.multipart.resolve-lazily: true`（真实 413 正文） | **FileAcceptanceTest 6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**；10 MB 整通过、10 MB+1 → 413 + §3.2 固定正文（真实 HTTP 18080；MockMvc 仅覆盖服务层）；被拒上传 `objects/` 不变；详情仅 6 字段（无 storageKey/sha256/nonce/path）。**卡面 26 条/12 绿/14 红是 P4-1-fix 前的旧计数**：实际多出 3 条 P4-1-fix 测试，且 `CryptoAcceptanceTest.downloadMatchesUploadedSha256` 因 P4-② 下载字节而自然转绿；14 红口径 → 13 红 |
 | P4-③ 访问控制 | `P4-3 权限` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `CR-002`（未知路径 403/302 + API 404）；`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、不写日志/仓库）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 失效该用户全部会话；`PermissionService`/`PermissionController`/`PermissionMapper`+XML/`FilePermission`/`GrantPermissionRequest`/`PermissionView`（授予/撤销/过期/重复授予 upsert）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；未知 API 兜底 `ApiFallbackController`；新增 `UnknownPathAcceptanceTest`（3）与 `UserStatusAcceptanceTest`（1） | **AclAcceptanceTest 7/7 绿**（原 6/6 + 1 回归）；新增 A1 3/3、R-07 1/1 绿；全量 **34 = 27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3，P4-④/⑤ 未实现）；未知路径已登录 403 / 未登录 302 / API 404 JSON，正文无对象字节；禁用后下一请求 401 且 Session 已失效；撤销/过期后下一次访问 403；bootstrap admin 实测 `ADMIN/ACTIVE/$2a$10$/60`；修复 `06d140e`（owner 接收者 400）；复核签字 2026-11-25（授权代录）；回执 `target/P4-3-复核回执.txt` |
-| P4-④ 文件安全 | `P4-4 加密` | 施工完成，待复核 | AES-256-GCM 落盘（`nonce(12)‖ciphertext‖tag(16)`，AAD=`SFSv1`）、SHA-256 明文摘要、`MasterKeyProvider`（只读 `SFS_MASTER_KEY`，缺失/非法即启动失败）；`StorageService` 写前加密/读后解密；`FileService` 下载前 nonce+GCM+SHA+长度四重校验，失败 409 `INTEGRITY_FAILURE`、0 字节文件内容；`application.yml` multipart 10 MB 内存阈值；`tools/run-dev.ps1` 读用户级密钥 | Crypto 4/4 绿（nonce 唯一、无明文头、篡改失败、SHA 一致）；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；缺 key 启动 exit 1 且固定消息仅 1 次、无密钥值；手工 hex 无 `%PDF`/marker；篡改 1 字节 409 + 0 明文字节、恢复后 SHA 一致；仓库/配置密钥字面量 0；无 DDL/新依赖 |
+| P4-④ 文件安全 | `P4-4 加密` | **已完成（签字 ✅ 2026-11-25，授权代录）** | AES-256-GCM 落盘（`nonce(12)‖ciphertext‖tag(16)`，AAD=`SFSv1`）、SHA-256 明文摘要、`MasterKeyProvider`（只读 `SFS_MASTER_KEY`，缺失/非法即启动失败）；`StorageService` 写前加密/读后解密；`FileService` 下载前 nonce+GCM+SHA+长度四重校验，失败 409 `INTEGRITY_FAILURE`、0 字节文件内容；`application.yml` multipart 10 MB 内存阈值；`tools/run-dev.ps1` 读用户级密钥 | Crypto 4/4 绿（nonce 唯一、无明文头、篡改失败、SHA 一致）；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；缺 key 启动 exit 1 且固定消息仅 1 次、无密钥值；手工 hex 无 `%PDF`/marker；篡改 1 字节 409 + 0 明文字节、恢复后 SHA 一致；仓库/配置密钥字面量 0；无 DDL/新依赖；复核签字 2026-11-25（授权代录）；回执 `target/P4-4-复核回执.txt` |
 | P4-⑤ 审计日志 | `P4-5 审计` | 未开始 | 事件记录、脱敏、查询 | 日志含操作者/动作/资源/结果，不含口令与 Token |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
@@ -109,15 +109,15 @@
 | 9 | P4-1-fix 认证竞态与截断修复 | 改认证核心判定（登录/改密/会话） | **已签字通过**（2026-11-25）：[审计表](reviews/P4-1-fix-审计表.md) §二逐项通过、§五已签；复核实测 29 = 9 绿 / 20 红 / 0 error，并发 150/150 旧会话 401、改密后 0 个新会话，32 字符 200 / 33+ 字符 401 |
 | 10 | P4-② 文件管理签字 | 上传/下载/删除与存储路径是核心安全行为 | **已签通过（2026-11-25）**：[审计表](reviews/P4-2-审计表.md)；A1 定 **A**（保留默认拒绝，未知路由 403/302）；P4-③ 第一项以 CR 修订 10-spec §3.2、TC-R11、P3 验收并加测试 |
 | 11 | P4-③ 访问控制签字 | 授权/撤销/过期/管理员边界是核心安全判定 | **已签通过（2026-11-25，授权代录）**：[审计表](reviews/P4-3-审计表.md)；修复 `06d140e`；Acl 7/7、全量 34 = 27 绿 / 7 红 / 0 error |
-| 12 | P4-④ 文件安全签字 | 主密钥加载、nonce、落盘格式、篡改检测与 SHA-256 是核心安全判定 | **待你签字**：[P4-4-审计表](reviews/P4-4-审计表.md)（施工侧已填自测，§二/§六 空白）；Crypto 4/4、全量 34 = 30 绿 / 4 红 / 0 error |
+| 12 | P4-④ 文件安全签字 | 主密钥加载、nonce、落盘格式、篡改检测与 SHA-256 是核心安全判定 | **已签通过（2026-11-25，授权代录）**：[P4-4-审计表](reviews/P4-4-审计表.md)；回执 `target/P4-4-复核回执.txt`；Crypto 4/4、全量 34 = 30 绿 / 4 红 / 0 error；增加可靠的测试点见回执 |
 
 ---
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. **复核 P4-④**：按 [P4-4-审计表](reviews/P4-4-审计表.md) §一 读 5 个文件、跑 2 条 Maven + 缺 key 启动 + 可选真实 HTTP
-2. 在 §二/§五逐项勾选，§六 签字；决定是否接受“上传先读内存再加密”（建议 A）
-3. 签字通过后开 P4-⑤ 审计日志施工会话（补齐 Audit 4 红与 `INTEGRITY_FAILURE` 审计）
+1. **开 P4-⑤ 审计日志**：补齐 Audit 4 红与 `INTEGRITY_FAILURE` 四类 reason_code（TAMPERED / NONCE_MISMATCH / DIGEST_MISMATCH / OBJECT_MISSING）
+2. 按 P4-4 回执 §“增加可靠的测试点”补强 Crypto 测试（P4-⑤/P5）
+3. P5 前清理/隔离 824 files + 922 users 测试数据
 
 ---
 
