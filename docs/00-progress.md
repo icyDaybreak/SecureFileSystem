@@ -128,7 +128,7 @@
 | A5 | 测试数据 824 files / 922 users 未隔离 | P5 开工前清理 |
 | A6 | `forkCount=0` 写死在 pom | **P7 前**迁到 tools/mvn 或 profile |
 | A7 | epoch / registry / throttle 均为进程内，仅单实例 | P7 报告写明边界 |
-| A8 | **页面层缺失**：`/login`、文件列表、审计页（Thymeleaf）尚未实现，P8 演示无法进行 | **P5 之后单独一张 UI 卡，P7 前完成** |
+| A8 | **页面层缺失**：`/login`、文件列表、审计页（Thymeleaf）尚未实现；演示与 XSS/CSRF 渗透都依赖页面 | **P5 之前单独一张 P4-⑦ 页面卡** |
 
 ---
 
