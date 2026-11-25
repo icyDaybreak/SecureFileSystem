@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  FileMapper (P4-②).
+
+  Rules:
+    * #{...} bind parameters only; no string interpolation (skill red line 1).
+    * Sorting is fixed server-side: created_at DESC, id DESC (10-spec §3.6.3).
+    * storage_key/sha256/nonce are selected for server-side use only; the REST
+      layer maps rows to FileMetadata and never exposes these columns.
+    * The owner username comes from a join so the response stays correct when
+      authorization later includes granted files (P4-③).
+-->
+<mapper namespace="com.sfs.mapper.FileMapper">
+
+    <resultMap id="FileRecordResultMap" type="com.sfs.entity.FileRecord">
+        <id column="id" property="id"/>
+        <result column="owner_id" property="ownerId"/>
+        <result column="owner_username" property="ownerUsername"/>
+        <result column="original_name" property="originalName"/>
+        <result column="storage_key" property="storageKey"/>
+        <result column="size_bytes" property="sizeBytes"/>
+        <result column="mime_type" property="mimeType"/>
+        <result column="sha256" property="sha256"/>
+        <result column="nonce" property="nonce"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="FileColumns">
+        f.id, f.owner_id, f.original_name, f.storage_key, f.size_bytes,
+        f.mime_type, f.sha256, f.nonce, f.created_at, u.username AS owner_username
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO files (owner_id, original_name, storage_key, size_bytes, mime_type, sha256, nonce)
+        VALUES (#{ownerId}, #{originalName}, #{storageKey}, #{sizeBytes}, #{mimeType},
+                #{sha256}, #{nonce,jdbcType=BINARY})
+    </insert>
+
+    <select id="findById" resultMap="FileRecordResultMap">
+        SELECT <include refid="FileColumns"/>
+        FROM files f
+        JOIN users u ON u.id = f.owner_id
+        WHERE f.id = #{id}
+    </select>
+
+    <select id="findPageByOwner" resultMap="FileRecordResultMap">
+        SELECT <include refid="FileColumns"/>
+        FROM files f
+        JOIN users u ON u.id = f.owner_id
+        WHERE f.owner_id = #{ownerId}
+        <if test="q != null">
+            AND f.original_name LIKE CONCAT('%', #{q}, '%')
+        </if>
+        ORDER BY f.created_at DESC, f.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByOwner" resultType="long">
+        SELECT COUNT(*)
+        FROM files f
+        WHERE f.owner_id = #{ownerId}
+        <if test="q != null">
+            AND f.original_name LIKE CONCAT('%', #{q}, '%')
+        </if>
+    </select>
+
+    <delete id="deleteByIdAndOwner">
+        DELETE FROM files
+        WHERE id = #{id}
+          AND owner_id = #{ownerId}
+    </delete>
+
+</mapper>

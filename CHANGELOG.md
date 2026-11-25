@@ -32,10 +32,16 @@
 - **P4-① 测试**：`AuthAcceptanceTest` 6/6 绿；全量 `tools/mvn -q test` = 26 条中 **6 绿 / 20 红 / 0 error**；TC-S11 两类失败（存在/不存在用户名）401 与 429 **逐字节相同**；登录前后 Session id 不同；`/health` 200
 - **P4-1-fix 认证竞态与截断**：新增 `security/SessionEpochRegistry`（normalized username → `AtomicLong`，256 条带锁）与 `dto/AuthResult`；登录在查用户前读 epoch，`signIn` 在用户锁内比对，不一致 **401 且不建会话/不写 SecurityContext**；改密在哈希更新后 bump；`register`/`invalidateAll` 同一把用户锁且先失效后移除；登录查库用未截断用户名，`truncate` 只用于 throttle key，>32 字符直接 401（不新增状态码）
 - **P4-1-fix 测试**：新增 TC-R06b（旧口令登录不得逃过改密）、TC-R02b（32 字符账号 + 额外字符别名 401）、TC-R02c（register/invalidateAll 并发不残留会话）；3 条先红后绿；全量 **29 = 9 绿 / 20 红 / 0 error**；手工 200 并发旧口令登录 × 同时改密 → 152 个会话全部 401（0 个改密后会话）
+- **P4-② 文件**：`POST /api/files`（multipart，201 + `Location`，元信息 6 字段）、`GET /api/files?page=`（每页 20、`created_at DESC, id DESC`、仅本人、`total/totalPages`）、`GET /api/files/{id}`（6 字段）、`GET /api/files/{id}/content`（原始字节 + `Content-Disposition` + `no-store`）、`DELETE /api/files/{id}`（仅所有者 204）；`StorageService` 落盘 `objects/ab/cd/<64hex>`，文件名只作元数据；8 类内容优先识别；10 MB+1 → 413，拒绝上传不落盘
+- **P4-② 测试**：`FileAcceptanceTest` **6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**（红 = Acl 6 + Audit 4 + Crypto 3）；10 MB 整通过、10 MB+1 → 413；详情/列表无 storageKey/sha256/nonce/path；`FileMapper.xml` 0 处 `${}`
+- **P4-② 构建修复**：`.gitignore` 的 `storage/` 改为 `/storage/`，否则 `src/main/java/com/sfs/storage/` 整个包被忽略（P3 的该包 package-info 实际未入库）
 
 ### 变更
 - P4-1-fix 只改认证链路：`AuthService`（epoch 读取/不截断查库/改密后 bump）、`SessionAuthManager`（`signIn(AuthResult)` 锁内比对）、`ActiveSessionRegistry`（同锁 register/invalidateAll、先失效后移除）、`AuthController`（仅传参）；新增 `SessionEpochRegistry`、`dto/AuthResult` 与 3 条测试。**无 DDL、无新依赖、无新状态码**，`SecurityConfig` 授权规则未动
 - P4-1-fix 的 epoch 为进程内状态，**只保证单实例**；多实例需把代际搬到 `users.auth_version` 列（方案 C，走 CR）
+- P4-② 新增 `storage/StorageService`、`storage/SafeFileName`、`storage/ContentTypeDetector`、`entity/FileRecord`、`mapper/FileMapper` + `resources/mapper/FileMapper.xml`、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413；`SecurityConfig` 的 `anyRequest().permitAll()` 改 `denyAll()`（§2.2-F 闭环）；`application.yml` multipart tmp 指向 `sfs.storage.root`
+- P4-② 的 `files.sha256`/`files.nonce` 因 DDL NOT NULL 先写入真实 SHA-256 与随机 12 字节 nonce；**对象仍是明文**，下载不做解密/tag/SHA 校验，P4-④ 改为 `nonce || ciphertext || tag` 并加完整性校验
+- P4-② 的对象写入经 `<root>/tmp/` 同盘原子移动；每次写入前重建 `tmp/`，保证测试 `@BeforeEach` 重置存储根后仍可写
 - P4-① 新增 `entity/User`、`mapper/UserMapper` + `resources/mapper/UserMapper.xml`、`service/AuthService`、`controller/AuthController`、`security/`（会话/CSRF 入口/限速/会话注册）、`audit/`（`AuditWriter` + DB 实现）、`dto/`（请求/响应/统一错误）；`ApiErrors` 从 `controller` 迁至 `dto`
 - P4-① `SecurityConfig` 由 P3 临时链换成真实链：会话 + CSRF + 401/302 入口 + `Cache-Control: no-store`，保留 P3 安全响应头
 - P4-① 数据源 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 三项改为**必填无默认**（10-spec §8.2）
@@ -56,8 +62,15 @@
 - >32 字符登录不查库、不跑 BCrypt、不参与 throttle，恒 401；与真实账号的 429 节奏不同
 - 手工并发/截断脚本按卡放在 `target/`（gitignore），不入库；清理 `target/` 后需重新生成
 
+### 已知限制（P4-②）
+- **对象仍为明文**；`sha256`/`nonce` 已按 DDL 写入但下载不做 tag/SHA 校验。P4-④ 改为 `nonce(12) || ciphertext || tag(16)` 并加完整性校验
+- 列表/详情/下载/删除目前只允许所有者；VIEW/DOWNLOAD 授权、ADMIN 例外与 §3.3 的 403 统一在 P4-③
+- 缺失 id 暂统一返回 404（先满足“所有者删除后下载 404”）；P4-③ 需用墓碑/审计判定让“非所有者随机 id”回到 403，并与“存在但无权”响应逐字节一致
+- 上传/下载/删除审计事件未写；P4-⑤ 统一补
+- 上传把 ≤10 MB 明文读入内存（MockMvc 与单文件上限下可接受）；P4-④ 改流式加密，明文不落盘
+
 ### 计划中（P4 起）
-- P4 五模块：认证（**待评审**）→ 文件 → 权限 → 加密 → 审计
+- P4 五模块：认证（已完成）→ 文件（施工完成，待复核）→ 权限 → 加密 → 审计
 
 ---
 

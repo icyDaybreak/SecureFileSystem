@@ -10,7 +10,7 @@ target/
 tools/plantuml.jar
 
 # Runtime data: uploaded file ciphertext, temp files
-storage/
+/storage/
 
 # Logs
 *.log

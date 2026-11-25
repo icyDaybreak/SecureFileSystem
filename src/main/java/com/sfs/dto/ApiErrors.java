@@ -20,6 +20,8 @@ public final class ApiErrors {
     public static final ApiError AUTHENTICATION_FAILED =
             new ApiError("AUTHENTICATION_FAILED", "用户名或口令错误");
     public static final ApiError FORBIDDEN = new ApiError("FORBIDDEN", "拒绝访问");
+    /** Frozen §3.3 body for file-level authorization failures. */
+    public static final ApiError FILE_FORBIDDEN = new ApiError("FORBIDDEN", "文件不存在或无权访问");
     public static final ApiError NOT_FOUND = new ApiError("NOT_FOUND", "资源不存在");
     public static final ApiError INTEGRITY_FAILURE = new ApiError("INTEGRITY_FAILURE", "文件完整性校验失败");
     public static final ApiError PAYLOAD_TOO_LARGE = new ApiError("PAYLOAD_TOO_LARGE", "文件超过 10 MB 限制");

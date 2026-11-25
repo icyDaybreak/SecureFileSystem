@@ -57,7 +57,7 @@ spring:
     multipart:
       max-file-size: 10MB      # = 10485760 bytes
       max-request-size: 11MB
-      location: "${SFS_STORAGE_ROOT:./storage}/tmp"
+      location: "${sfs.storage.root:./storage}/tmp"
   thymeleaf:
     cache: true
     # No templates until P4-①; avoids a startup warning without creating an

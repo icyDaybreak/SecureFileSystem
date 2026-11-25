@@ -97,7 +97,10 @@ public class SecurityConfig {
                                 "/css/**", "/js/**", "/images/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .requestMatchers("/files", "/files/**", "/admin/**").authenticated()
-                        .anyRequest().permitAll())
+                        // §2.2-F: default deny. New routes must be added to the
+                        // explicit public whitelist above instead of silently
+                        // becoming reachable.
+                        .anyRequest().denyAll())
                 .headers(headers -> {
                     headers.contentTypeOptions(Customizer.withDefaults());
                     headers.frameOptions(frame -> frame.deny());

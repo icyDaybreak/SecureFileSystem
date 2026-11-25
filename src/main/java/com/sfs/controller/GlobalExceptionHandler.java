@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /**
  * Translates exceptions thrown by REST controllers into the fixed 10-spec §3.2
@@ -39,10 +41,21 @@ public class GlobalExceptionHandler {
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class,
             HttpMediaTypeNotSupportedException.class
     })
     public ResponseEntity<ApiError> handleBadRequest(Exception exception) {
         return ApiErrors.json(400, ApiErrors.VALIDATION_ERROR);
+    }
+
+    /**
+     * Container-level multipart cap (10-spec §3.6.2): the servlet container can
+     * reject the request before the controller reads the bytes. It must still
+     * be a §3.2 413 body, never a 500.
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleUploadTooLarge(MaxUploadSizeExceededException exception) {
+        return ApiErrors.json(413, ApiErrors.PAYLOAD_TOO_LARGE);
     }
 
     /**

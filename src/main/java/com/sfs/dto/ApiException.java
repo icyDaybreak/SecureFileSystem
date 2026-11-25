@@ -34,6 +34,22 @@ public final class ApiException extends RuntimeException {
         return new ApiException(401, ApiErrors.UNAUTHENTICATED);
     }
 
+    public static ApiException fileForbidden() {
+        return new ApiException(403, ApiErrors.FILE_FORBIDDEN);
+    }
+
+    public static ApiException notFound() {
+        return new ApiException(404, ApiErrors.NOT_FOUND);
+    }
+
+    public static ApiException payloadTooLarge() {
+        return new ApiException(413, ApiErrors.PAYLOAD_TOO_LARGE);
+    }
+
+    public static ApiException internalError() {
+        return new ApiException(500, ApiErrors.INTERNAL_ERROR);
+    }
+
     public int status() {
         return status;
     }
