@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-③ 访问控制 已完成**；下一步 P4-④（待发卡） |
-| 当前步骤 | ① CR-002 未知路径口径 ✅ ② bootstrap admin ✅ ③ R-07 禁用即时生效 ✅ ④ 授权/撤销/过期/ADMIN 边界 ✅ ⑤ 复核签字 ✅ 2026-11-25 |
-| 状态 | P4-② 已完成（签字 ✅ 2026-11-25）；**P4-③ 已完成（签字 ✅ 2026-11-25，授权代录）**；P4-④ 未开始 |
-| 阻塞 | 无 |
-| 今日目标 | P4-③ 签字完成；Acl 7/7、未知路径 3/3、R-07 1/1 绿；全量 34 = **27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；P4-④ 待发卡 |
+| 当前阶段 | **P4-④ 文件安全（加密与完整性）** |
+| 当前步骤 | ① 生成 SFS_MASTER_KEY（人） ② AES-256-GCM 落盘 ③ SHA-256 校验 ④ Crypto 4 条转绿 |
+| 状态 | P4-③ 已完成（签字 ✅ 2026-11-25）；P4-④ 未开始（双卡已就绪） |
+| 阻塞 | 等你生成 `SFS_MASTER_KEY`（32 字节 Base64，环境变量，禁止入库） |
+| 今日目标 | Crypto 4/4 绿；全量 30 绿 / 4 红 / 0 error（仅 Audit 4） |
 
 ---
 
@@ -114,9 +114,9 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 开 P4-③ 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡（第一项是 CR-002 文档修订）
-2. P4-③ 交回后走复核窗口（新流程，不经过中台）
-3. `SFS_MASTER_KEY` 仍等 P4-④
+1. **你生成 `SFS_MASTER_KEY`**（命令见 [00-kickoff.md](00-kickoff.md) §4.2 施工卡“停下找人”），写进用户环境变量
+2. 开 P4-④ 施工会话，贴 §4.2 的施工卡
+3. 交回复核包后，把同批的复核卡 + 复核包一起贴进复核窗口
 
 ---
 
@@ -183,3 +183,4 @@
 | 11-25 10:45 | **P4-③ 实现**：`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、0 日志/0 仓库口令）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 会话失效；`PermissionService`/`PermissionController`/`PermissionMapper`+XML（授予/撤销/过期/upsert、接收者 ACTIVE、禁止转授/自授）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；`ApiFallbackController` 兜底未知 API 404 JSON |
 | 11-25 10:46 | **P4-③ 测试**：Acl **6/6**、未知路径 **3/3**、R-07 **1/1** 绿；全量 **33 = 26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；bootstrap 实测 `ADMIN/ACTIVE/$2a$10$/60`；撤销/过期后下一次访问 403；无 DDL、无新依赖、现有测试断言 0 改动；提交 `9fba81b` |
 | 11-25 17:12 | **P4-③ 复核签字通过**（修复 `06d140e` 已在 master；签字落盘见回执）：Acl **7/7**（原 6/6 + 1 回归）、全量 **34 = 27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；审计表 §六 `☑ 通过`，签字人 Daybreak（授权代录），授权原话“签”；回执 `target/P4-3-复核回执.txt` |
+| 11-25 | **P4-③ 复核签字通过**（`3fd405d`）：Acl 7/7、全量 34 = 27 绿 / 7 红 / 0 error；CR-002 未知路径 403/302、bootstrap admin、R-07 即时生效、授权/撤销/过期落地；修复分支已 ff 合并 |

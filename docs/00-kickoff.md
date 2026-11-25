@@ -201,90 +201,90 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 | P4-① 认证 | ✅ 签字（授权代录） | `docs/reviews/P4-1-认证审计表.md` |
 | P4-1-fix | ✅ 复核签字 | 29 = 9 绿 / 20 红；`docs/reviews/P4-1-fix-审计表.md` |
 | P4-② 文件 | ✅ 复核签字 | 29 = 16 绿 / 13 红 / 0 error；`docs/reviews/P4-2-审计表.md` |
+| P4-③ 访问控制 | ✅ 复核签字 | 34 = 27 绿 / 7 红 / 0 error；`docs/reviews/P4-3-审计表.md` |
 
 ---
 
-### 4.2 当前：P4-③ 访问控制
+### 4.2 当前：P4-④ 文件安全（加密与完整性）
 
-#### 施工卡（贴进 `P4-3 权限` 会话）
+#### 施工卡（贴进 `P4-4 加密` 会话）
 
 ```markdown
-【步骤卡】P4-③ 访问控制
-目标：AclAcceptanceTest 6 条转绿；补 bootstrap admin 与 R-07 禁用即时生效；按 A1=A 完成 CR-002。
-      先改文档（CR）再改代码；现有测试一条断言都不许动。
+【步骤卡】P4-④ 文件安全
+目标：CryptoAcceptanceTest 4/4 绿；AES-256-GCM 落盘、SHA-256 校验、主密钥只从环境变量读。
 
 必读：
-1. docs/00-progress.md §0、§1 的 P4-③ 行、§2.2-D（会话快照问题）、§3 第 10 项
-2. docs/reviews/P4-2-审计表.md §4.6（A1 决策）与 §4.7（B1/B2/B3 非阻断，不在本卡）
-3. docs/10-spec.md §3.2（错误码/未知路由）、§3.4（授权接口）、§8.3（bootstrap admin）
-4. docs/20-eval-cases.md TC-R07 / R11 / R18 / R19 / R20 / R21 / R22
-5. src/test/java/com/sfs/acceptance/AclAcceptanceTest.java（只读）
-6. docs/templates/变更管理与发布检查单.md、docs/changes/CR-001-数据库脚本分层.md（格式示例）
+1. docs/00-progress.md §0、§1 的 P4-④ 行、P4-3 审计表的“对象明文 / SHA 未校验”遗留
+2. docs/10-spec.md §4（加密格式/nonce/密钥）、§8.2（SFS_MASTER_KEY 必填）、§5.4（日志脱敏）
+3. docs/20-eval-cases.md TC-R23/R24/R25/R26 + TC-S07/S08/S13
+4. src/test/java/com/sfs/acceptance/CryptoAcceptanceTest.java（只读）
+5. .ai/skills/java-secure-file-system.md 红线 3（密钥不进配置）、4（nonce 不复用）
 
 允许改动：
-- 新建 docs/changes/CR-002-未知路径口径.md、docs/reviews/P4-3-审计表.md（施工只建空表，结论由复核窗口写）
-- docs/10-spec.md：仅 §3.2 未知路由一行 + 对应附录行
-- docs/20-eval-cases.md：仅 TC-R11
-- docs/00-progress.md：仅 §1 的 P3 验收行
-- src/main/java/com/sfs/{security,service,mapper,controller,entity,dto}/**
-- src/main/resources/mapper/PermissionMapper.xml（新建）、application.yml（bootstrap admin 两个键）
-- src/test/**（只许新增）
-- docs/30-ai-log.md、CHANGELOG.md
-禁止改动：db/**（本卡无 DDL）、pom.xml、01/02/03、docs/00-intent.md、docs/uml/**、其他模块
+- src/main/java/com/sfs/{crypto,storage,service,controller,dto,config}/**
+- src/main/resources/application.yml（密钥缺失即启动失败）
+- src/test/resources/application-test.properties（**仅测试用一次性密钥**，注释写明不是机密）
+- tools/run-dev.ps1（仅增加 SFS_MASTER_KEY 读取/提示）
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-4-审计表.md（空表）
+禁止改动：db/**、pom.xml（用 JDK 自带 JCA）、docs/10-spec.md、docs/20-eval-cases.md、docs/00-intent.md、
+          docs/uml/**、其他模块、 src/test 的现有断言
 
-执行（先 1 后其余，每步编译 + 相关测试）：
-1. CR-002（决策 A，已由签字人于 11-25 定）：
-   - 非 API 未知路径：已登录 → 403；未登录 → 302 /login
-   - API 未知路径：仍 404 JSON（保持现状）
-   - 改 10-spec §3.2、TC-R11 判据（“不含对象字节；403/302/404 均可”）、台账 P3 验收行
-   - 新增测试：已登录 GET /objects/xxx → 403；未登录 → 302；已登录 GET /api/no-such → 404 JSON
-2. bootstrap admin（10-spec §8.3）：启动时若 sfs.bootstrap-admin.username/password 均非空且用户不存在 → 建 ADMIN（BCrypt cost 10）；不写日志；
-   口令只从环境变量/配置读，禁止写入仓库
-3. R-07 禁用即时生效：每请求校验 users.status（可短 TTL 缓存，默认直查）；禁用后下一请求 → 401，并清理该用户会话
-4. 授权接口：
-   - POST /api/files/{id}/permissions（granteeUsername, permission, expiresAt?）
-   - DELETE /api/files/{id}/permissions/{granteeId}
-   - 仅所有者可授予；接收者必须存在且启用；接收者不可转授；同一接收者重复授予按 spec 处理
-5. 权限判定：owner / 有效 VIEW / 有效 DOWNLOAD；admin 不可读取文件内容（403），但可管理
-6. 列表与详情：仅本人 + 被授权；过期/撤销后下一次访问即 403
-7. 跑测试
+执行：
+1. MasterKeyProvider：读 SFS_MASTER_KEY（Base64，解码后必须正好 32 字节）；
+   缺失/格式错 → 启动失败，错误信息 1 条且**不含密钥内容**
+2. 加密：AES/GCM/NoPadding；nonce 12 字节（每次 SecureRandom 新生成）、tag 16 字节；
+   落盘格式 nonce || ciphertext || tag
+3. StorageService：写前加密、读后解密；objects/ 下仍用随机名；开发期已有明文对象直接清空
+   （在交接块写明“已清空”，不要尝试迁移）
+4. SHA-256：上传时算明文摘要入库；下载前校验；解密失败/摘要不符 → 固定错误体、0 字节内容
+5. 日志与异常：不出现密钥；异常信息不含密文路径细节
+6. 跑测试
 
 验收（全绿才算完）：
-- AclAcceptanceTest 6/6 绿
-- 新增 A1 与 R-07 测试绿
-- tools/mvn.cmd -q test → 0 error；剩余红仅 Audit 4 + Crypto 3（P4-④/⑤ 未实现）
-- 禁用账号后下一请求 401；撤销/过期后下一次访问 403
-- 未知路径：已登录 403、未登录 302、API 404 JSON，响应不含对象字节
+- CryptoAcceptanceTest 4/4 绿（nonce 唯一、无明文头、篡改失败、SHA 一致）
+- tools/mvn.cmd -q test → 34 条 = 30 绿 / 4 红 / 0 error（仅 Audit 4 红）
+- 缺少 SFS_MASTER_KEY 时启动失败，输出 1 条明确错误且不含密钥
+- 磁盘对象用 hex 打开无明文；明文关键词检索 0 命中
+- 篡改 1 字节 → 下载失败，返回内容 0 字节
+- 密钥字面量 0 处（仓库与配置）
 - 无 DDL、无新依赖
 
-停下找人：任何 DDL；改 10-spec 超出 CR-002 范围；bootstrap 口令进仓库；改现有测试断言
+停下找人：
+- **生成 SFS_MASTER_KEY 只能人做**（PowerShell）：
+    $b = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+    [Convert]::ToBase64String($b)
+  然后 setx SFS_MASTER_KEY "<值>"（用户级；新开终端生效）。禁止写进仓库/配置/文档。
+- 清空 storage/objects 前跟用户确认
+- 任何 DDL、新依赖
 
 收尾：
 - 更新台账 §0/§1/§2、ai-log、CHANGELOG
-- git commit -m "feat: P4-3 访问控制（授权/撤销/过期/管理员边界）"
-- 按 00-kickoff §3.3 输出【复核包】（审计表路径 docs/reviews/P4-3-审计表.md）
+- git commit -m "feat: P4-4 文件加密与完整性"
+- 输出【复核包】（审计表路径 docs/reviews/P4-4-审计表.md）
 ```
 
-#### 复核卡（同批下发；施工交回复核包后，两段一起贴进复核窗口）
+#### 复核卡（同批下发；与复核包一起贴进复核窗口）
 
 ```text
-【复核卡】P4-3 访问控制
-卡号：P4-3
-配套输入：下方原样贴施工的【复核包】（含 commit/变更/风险）
+【复核卡】P4-4 文件安全
+卡号：P4-4
+配套输入：下方原样贴施工的【复核包】
 被复核：<施工给出的 commit>
-审计表：docs/reviews/P4-3-审计表.md
+审计表：docs/reviews/P4-4-审计表.md
 必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q -Dtest=AclAcceptanceTest test → Tests run: 6, Failures: 0
-- .\tools\mvn.cmd -q test → 0 error；剩余红仅 Audit 4 + Crypto 3
-- 手工（命令见审计表）：禁用账号后下一请求 401；撤销/过期后下一访问 403；未知路径已登录 403 / 未登录 302 / API 404 JSON
+- .\tools\mvn.cmd -q -Dtest=CryptoAcceptanceTest test → Tests run: 4, Failures: 0
+- .\tools\mvn.cmd -q test → 34 条 = 30 绿 / 4 红 / 0 error
+- 手工（命令见审计表）：hex 打开落盘文件无明文；改 1 字节后下载失败且 0 字节；缺 SFS_MASTER_KEY 启动失败
+特别复核项：
+- **假绿检查**：P4-② 期间 CryptoAcceptanceTest 已有 1 条是绿的。逐条确认这 4 条现在是“因为实现了加密”才绿，
+  不是断言太弱或走了不校验的分支；在审计表里逐条写理由
 交付物（缺一不可）：
-1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，**签字栏留空**
+1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
 2) 技术结论：建议通过 / 建议打回 / 证据不足
 禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```
-
----
 
 ### 4.3 归档
 
