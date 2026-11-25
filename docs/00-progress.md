@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-③ 访问控制**（施工完成，待复核窗口签字） |
-| 当前步骤 | ① CR-002 未知路径口径 ✅ ② bootstrap admin ✅ ③ R-07 禁用即时生效 ✅ ④ 授权/撤销/过期/ADMIN 边界 ✅ |
-| 状态 | P4-② 已完成（签字 ✅ 2026-11-25）；**P4-③ 待验收**（施工完成 2026-11-25，待复核签字） |
-| 阻塞 | 无；等复核窗口跑命令、写审计表结论并人工签字 |
-| 今日目标 | Acl 6/6、未知路径 3/3、R-07 1/1 已绿；全量 33 = **26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3） |
+| 当前阶段 | **P4-③ 访问控制 已完成**；下一步 P4-④（待发卡） |
+| 当前步骤 | ① CR-002 未知路径口径 ✅ ② bootstrap admin ✅ ③ R-07 禁用即时生效 ✅ ④ 授权/撤销/过期/ADMIN 边界 ✅ ⑤ 复核签字 ✅ 2026-11-25 |
+| 状态 | P4-② 已完成（签字 ✅ 2026-11-25）；**P4-③ 已完成（签字 ✅ 2026-11-25，授权代录）**；P4-④ 未开始 |
+| 阻塞 | 无 |
+| 今日目标 | P4-③ 签字完成；Acl 7/7、未知路径 3/3、R-07 1/1 绿；全量 34 = **27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；P4-④ 待发卡 |
 
 ---
 
@@ -33,7 +33,7 @@
 | P4-① 用户与认证 | `P4-1 认证` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `AuthController`/`AuthService`/`UserMapper`+XML/`User`；BCrypt cost 10；`SecurityConfig` 真实会话+CSRF 链；`LoginThrottle`（LRU 10000/TTL 10min）；登录 `changeSessionId()`；改密失效全部会话；`AuditWriter`+`DbAuditWriter`（仅登录事件）；`ApiAuthenticationFilter`（未登录 API 401 / 页面 302）；数据源三项必填 | 认证 6/6 绿；全量 26 = 6 绿 / 20 红 / **0 error**；TC-S11 两类失败 401 与 429 逐字节相同；登录前后 Session id 变化；`/health` 200；口令/密钥字面量 0。**认证判定见 `docs/reviews/P4-1-认证审计表.md`** |
 | P4-①-fix 竞态与截断修复 | `P4-1-fix` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `security/SessionEpochRegistry`、`dto/AuthResult`；改 `AuthService`（先读 epoch、查库不截断、改密后 bump）、`SessionAuthManager`（锁内比对 epoch，失败 401）、`ActiveSessionRegistry`（register/invalidateAll 同锁，先失效后移除）、`AuthController`（仅传参）；新增 3 条测试：TC-R06b/R02b/R02c；审计表 `docs/reviews/P4-1-fix-审计表.md` | 29 条 = **9 绿 / 20 红 / 0 error**（原 26 条结果不变）；3 条新测试先红后绿；手工 200 次旧口令并发登录 → 改密后 152 个会话全部 401（`max_start=0.130s`，0 个改密后会话）；33 字符别名 401、32 字符本人 200；无 DDL / 新依赖 / 新状态码 |
 | P4-② 文件管理 | `P4-2 文件` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `storage/StorageService`（`objects/ab/cd/<64hex>`、根内路径断言、tmp 原子移动）、`SafeFileName`、`ContentTypeDetector`（8 类魔数/内容）；`entity/FileRecord`、`mapper/FileMapper`+XML（`#{}` 绑定）、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413；`SecurityConfig` 改默认拒绝；修正 `.gitignore` 的 `storage/` 误伤 `com/sfs/storage`；复核修复：`application.yml` 加 `spring.servlet.multipart.resolve-lazily: true`（真实 413 正文） | **FileAcceptanceTest 6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**；10 MB 整通过、10 MB+1 → 413 + §3.2 固定正文（真实 HTTP 18080；MockMvc 仅覆盖服务层）；被拒上传 `objects/` 不变；详情仅 6 字段（无 storageKey/sha256/nonce/path）。**卡面 26 条/12 绿/14 红是 P4-1-fix 前的旧计数**：实际多出 3 条 P4-1-fix 测试，且 `CryptoAcceptanceTest.downloadMatchesUploadedSha256` 因 P4-② 下载字节而自然转绿；14 红口径 → 13 红 |
-| P4-③ 访问控制 | `P4-3 权限` | **待验收**（施工完成 2026-11-25，待复核签字） | `CR-002`（未知路径 403/302 + API 404）；`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、不写日志/仓库）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 失效该用户全部会话；`PermissionService`/`PermissionController`/`PermissionMapper`+XML/`FilePermission`/`GrantPermissionRequest`/`PermissionView`（授予/撤销/过期/重复授予 upsert）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；未知 API 兜底 `ApiFallbackController`；新增 `UnknownPathAcceptanceTest`（3）与 `UserStatusAcceptanceTest`（1） | **AclAcceptanceTest 6/6 绿**；新增 A1 3/3、R-07 1/1 绿；全量 **33 = 26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3，P4-④/⑤ 未实现）；未知路径已登录 403 / 未登录 302 / API 404 JSON，正文无对象字节；禁用后下一请求 401 且 Session 已失效；撤销/过期后下一次访问 403；bootstrap admin 实测 `ADMIN/ACTIVE/$2a$10$/60`；无 DDL、无新依赖、现有断言 0 改动 |
+| P4-③ 访问控制 | `P4-3 权限` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `CR-002`（未知路径 403/302 + API 404）；`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、不写日志/仓库）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 失效该用户全部会话；`PermissionService`/`PermissionController`/`PermissionMapper`+XML/`FilePermission`/`GrantPermissionRequest`/`PermissionView`（授予/撤销/过期/重复授予 upsert）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；未知 API 兜底 `ApiFallbackController`；新增 `UnknownPathAcceptanceTest`（3）与 `UserStatusAcceptanceTest`（1） | **AclAcceptanceTest 7/7 绿**（原 6/6 + 1 回归）；新增 A1 3/3、R-07 1/1 绿；全量 **34 = 27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3，P4-④/⑤ 未实现）；未知路径已登录 403 / 未登录 302 / API 404 JSON，正文无对象字节；禁用后下一请求 401 且 Session 已失效；撤销/过期后下一次访问 403；bootstrap admin 实测 `ADMIN/ACTIVE/$2a$10$/60`；修复 `06d140e`（owner 接收者 400）；复核签字 2026-11-25（授权代录）；回执 `target/P4-3-复核回执.txt` |
 | P4-④ 文件安全 | `P4-4 加密` | 未开始 | AES-GCM 加解密、SHA-256 校验、密钥注入 | 磁盘密文不可读；篡改可检出 |
 | P4-⑤ 审计日志 | `P4-5 审计` | 未开始 | 事件记录、脱敏、查询 | 日志含操作者/动作/资源/结果，不含口令与 Token |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
@@ -108,6 +108,7 @@
 | 8 | `forkCount=0` 写进 pom（沙箱不能 fork 子进程） | 影响交付工程在老师机器上的测试行为 | 已接受；**P7 前迁到 tools/mvn 或 profile** |
 | 9 | P4-1-fix 认证竞态与截断修复 | 改认证核心判定（登录/改密/会话） | **已签字通过**（2026-11-25）：[审计表](reviews/P4-1-fix-审计表.md) §二逐项通过、§五已签；复核实测 29 = 9 绿 / 20 红 / 0 error，并发 150/150 旧会话 401、改密后 0 个新会话，32 字符 200 / 33+ 字符 401 |
 | 10 | P4-② 文件管理签字 | 上传/下载/删除与存储路径是核心安全行为 | **已签通过（2026-11-25）**：[审计表](reviews/P4-2-审计表.md)；A1 定 **A**（保留默认拒绝，未知路由 403/302）；P4-③ 第一项以 CR 修订 10-spec §3.2、TC-R11、P3 验收并加测试 |
+| 11 | P4-③ 访问控制签字 | 授权/撤销/过期/管理员边界是核心安全判定 | **已签通过（2026-11-25，授权代录）**：[审计表](reviews/P4-3-审计表.md)；修复 `06d140e`；Acl 7/7、全量 34 = 27 绿 / 7 红 / 0 error |
 
 ---
 
@@ -181,3 +182,4 @@
 | 11-25 10:40 | **P4-③ 文档先行**：新增 `CR-002-未知路径口径`（A1=A：非 API 未知路径已登录 403 / 未登录 302；API 未知路径 404 JSON）；`10-spec` §3.2 403/404 两行 + 附录 D、`20-eval` TC-R11、`00-progress` P3 验收行同步修订；建 `P4-3-审计表.md` 空表（签字栏留空） |
 | 11-25 10:45 | **P4-③ 实现**：`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、0 日志/0 仓库口令）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 会话失效；`PermissionService`/`PermissionController`/`PermissionMapper`+XML（授予/撤销/过期/upsert、接收者 ACTIVE、禁止转授/自授）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；`ApiFallbackController` 兜底未知 API 404 JSON |
 | 11-25 10:46 | **P4-③ 测试**：Acl **6/6**、未知路径 **3/3**、R-07 **1/1** 绿；全量 **33 = 26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；bootstrap 实测 `ADMIN/ACTIVE/$2a$10$/60`；撤销/过期后下一次访问 403；无 DDL、无新依赖、现有测试断言 0 改动；提交 `9fba81b` |
+| 11-25 17:12 | **P4-③ 复核签字通过**（修复 `06d140e` 已在 master；签字落盘见回执）：Acl **7/7**（原 6/6 + 1 回归）、全量 **34 = 27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；审计表 §六 `☑ 通过`，签字人 Daybreak（授权代录），授权原话“签”；回执 `target/P4-3-复核回执.txt` |
