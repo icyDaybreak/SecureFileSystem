@@ -36,6 +36,7 @@
 - **P4-② 测试**：`FileAcceptanceTest` **6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**（红 = Acl 6 + Audit 4 + Crypto 3）；10 MB 整通过、10 MB+1 → 413 + 固定正文（真实 HTTP）；详情/列表无 storageKey/sha256/nonce/path；`FileMapper.xml` 0 处 `${}`
 - **P4-② 构建修复**：`.gitignore` 的 `storage/` 改为 `/storage/`，否则 `src/main/java/com/sfs/storage/` 整个包被忽略（P3 的该包 package-info 实际未入库）
 - **P4-② 复核修复（413 正文）**：`spring.servlet.multipart.resolve-lazily: true`；此前真实 Tomcat 的 10 MB+1 由 `DefaultHandlerExceptionResolver` 处理，413 正文为空，`@RestControllerAdvice` 的 413 未执行；惰性解析后 413 返回 §3.2 固定体 `{"code":"PAYLOAD_TOO_LARGE","message":"文件超过 10 MB 限制"}`。MockMvc 的 6/6 不覆盖容器 multipart 上限，证据改为真实 HTTP 18080
+- **P4-② 复核审计表**：新增 `docs/reviews/P4-2-审计表.md`（逐项判定 + 真实 HTTP 证据 + B0/A1/非阻断项；AI 建议通过；签字栏待填）
 
 ### 变更
 - P4-1-fix 只改认证链路：`AuthService`（epoch 读取/不截断查库/改密后 bump）、`SessionAuthManager`（`signIn(AuthResult)` 锁内比对）、`ActiveSessionRegistry`（同锁 register/invalidateAll、先失效后移除）、`AuthController`（仅传参）；新增 `SessionEpochRegistry`、`dto/AuthResult` 与 3 条测试。**无 DDL、无新依赖、无新状态码**，`SecurityConfig` 授权规则未动

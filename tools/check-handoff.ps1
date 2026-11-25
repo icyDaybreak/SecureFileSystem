@@ -29,7 +29,7 @@ if ($type -eq 'packet') {
     $required = @('卡号：', 'commit：', '审计表：', '命令：', '变更摘要：', '风险自述：', '遗留：')
 }
 elseif ($type -eq 'receipt') {
-    $required = @('卡号：', '结论：', '签字：', '落盘：', '证据：', '遗留：', '下一步：')
+    $required = @('卡号：', '审计表：', '结论：', '签字：', '授权：', '落盘：', '证据：', '遗留：', '下一步：')
 }
 else { $required = @() }
 
@@ -48,12 +48,41 @@ if (-not $cardLine) {
 
 if ($type -eq 'receipt') {
     if ($text -notmatch '结论：\s*(通过|打回|证据不足)') { [void]$errors.Add('结论只能是 通过 / 打回 / 证据不足') }
+
     $signLine = ($lines | Where-Object { $_.Trim() -match '^签字：' } | Select-Object -First 1)
-    if (-not $signLine -or ($signLine.Trim() -replace '^签字：\s*','').Trim().Length -eq 0) {
-        [void]$errors.Add('签字为空')
-    }
+    $sign = ''
+    if ($signLine) { $sign = ($signLine.Trim() -replace '^签字：\s*', '').Trim() }
+    if ($sign.Length -eq 0) { [void]$errors.Add('签字为空') }
+    elseif ($sign -match 'AI|模型|助手|系统') { [void]$errors.Add('签字人不得是 AI/模型/助手/系统') }
+
+    $authLine = ($lines | Where-Object { $_.Trim() -match '^授权：' } | Select-Object -First 1)
+    $auth = ''
+    if ($authLine) { $auth = ($authLine.Trim() -replace '^授权：\s*', '').Trim() }
+    if ($auth.Length -eq 0) { [void]$errors.Add('授权原话为空：必须逐字引用人工确认的话') }
+    elseif ($auth -match 'AI|模型|助手|系统') { [void]$errors.Add('授权不得由 AI/模型 代述') }
+
     if ($text -notmatch '落盘：\s*[0-9a-f]{7,}') { [void]$errors.Add('落盘必须是 7 位以上 sha') }
     if ($text -notmatch '→') { [void]$errors.Add('证据段必须含“命令 → 关键输出”') }
+
+    $auditLine = ($lines | Where-Object { $_.Trim() -match '^审计表：' } | Select-Object -First 1)
+    $repo = Split-Path -Parent $PSScriptRoot
+    if (-not $auditLine) {
+        [void]$errors.Add('审计表路径为空')
+    } else {
+        $auditRel = ($auditLine.Trim() -replace '^审计表：\s*', '').Trim()
+        $auditPath = Join-Path $repo $auditRel
+        if (-not (Test-Path $auditPath)) {
+            [void]$errors.Add("审计表不存在：$auditRel")
+        } else {
+            $auditText = Get-Content -Raw -Path $auditPath -Encoding UTF8
+            if ($auditText -notmatch '☑\s*通过') { [void]$errors.Add('审计表未勾选“☑ 通过”（人工可能还没签）') }
+            $aSign = ($auditText -split "`r?`n" | Where-Object { $_ -match '签字人：' } | Select-Object -First 1)
+            $aSignValue = ''
+            if ($aSign) { $aSignValue = ($aSign -replace '.*签字人：', '').Trim() }
+            if ($aSignValue.Length -eq 0) { [void]$errors.Add('审计表签字人为空') }
+            elseif ($aSignValue -match 'AI|模型|助手|系统') { [void]$errors.Add('审计表签字人不得是 AI/模型') }
+        }
+    }
 }
 
 function Get-SectionLines([string[]]$all, [string]$key) {
