@@ -142,6 +142,8 @@ commit：<7 位以上 sha>
 - <命令原文> → <原样贴的关键行>
 遗留：
 - <≤5 条，附闭环时点；没有就写“无”>
+【增加可靠的测试点】
+1. <针对本次复核发现的薄弱点，给出可自动化的断言；没有就写“无”>
 下一步：
 - <一句话>
 ```
@@ -182,8 +184,9 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 | 审计表已签 | 回执引用的审计表必须存在，且含 `☑ 通过` 与非空 `签字人：` |
 | 授权原话 | `授权：` 非空，且不得是“AI/模型/助手/系统” |
 | 签字人 | 不得是 AI / 模型 / 助手 / 系统 |
-| 长度 | 变更摘要 ≤10 行；遗留 ≤5 条 |
+| 长度 | 变更摘要 ≤10 行；遗留 ≤5 条；增加可靠的测试点 ≤8 条 |
 | 证据 | 必须含 `命令原文 → 关键输出行`；只写“全部通过”即退回 |
+| 增强测试点 | 回执必须含 `【增加可靠的测试点】`，没有写“无” |
 
 **退回话术**：`退回：缺 <键名>` / `退回：审计表未签字` / `退回：卡号与台账不符`。退回不产生台账变更。
 
@@ -202,86 +205,80 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 | P4-1-fix | ✅ 复核签字 | 29 = 9 绿 / 20 红；`docs/reviews/P4-1-fix-审计表.md` |
 | P4-② 文件 | ✅ 复核签字 | 29 = 16 绿 / 13 红 / 0 error；`docs/reviews/P4-2-审计表.md` |
 | P4-③ 访问控制 | ✅ 复核签字 | 34 = 27 绿 / 7 红 / 0 error；`docs/reviews/P4-3-审计表.md` |
+| P4-④ 文件安全 | ✅ 复核签字 | 34 = 30 绿 / 4 红 / 0 error；`docs/reviews/P4-4-审计表.md` |
 
 ---
 
-### 4.2 当前：P4-④ 文件安全（加密与完整性）
+### 4.2 当前：P4-⑤ 审计日志
 
-#### 施工卡（贴进 `P4-4 加密` 会话）
+#### 施工卡（贴进 `P4-5 审计` 会话）
 
 ```markdown
-【步骤卡】P4-④ 文件安全
-目标：CryptoAcceptanceTest 4/4 绿；AES-256-GCM 落盘、SHA-256 校验、主密钥只从环境变量读。
+【步骤卡】P4-⑤ 审计日志
+目标：AuditAcceptanceTest 4/4 绿；全量 34 绿 / 0 红；审计覆盖 10-spec §5.1 白名单；脱敏；管理员查询留痕。
 
 必读：
-1. docs/00-progress.md §0、§1 的 P4-④ 行、P4-3 审计表的“对象明文 / SHA 未校验”遗留
-2. docs/10-spec.md §4（加密格式/nonce/密钥）、§8.2（SFS_MASTER_KEY 必填）、§5.4（日志脱敏）
-3. docs/20-eval-cases.md TC-R23/R24/R25/R26 + TC-S07/S08/S13
-4. src/test/java/com/sfs/acceptance/CryptoAcceptanceTest.java（只读）
-5. .ai/skills/java-secure-file-system.md 红线 3（密钥不进配置）、4（nonce 不复用）
+1. docs/00-progress.md §0/§1 的 P4-⑤ 行、§2.3（8 条增强测试点）
+2. docs/10-spec.md §5（审计字段/脱敏）、§5.1（事件白名单）、§3.2（固定错误体）
+3. db/V1__create_core_tables.sql 的 audit_logs.action ENUM（**不得新造枚举值**）
+4. docs/20-eval-cases.md TC-R27 / R33 / R34 + TC-S10
+5. src/test/java/com/sfs/acceptance/AuditAcceptanceTest.java（只读）
+6. .ai/skills/java-secure-file-system.md 红线 6（日志不出现口令/Token/密钥/正文）
 
 允许改动：
-- src/main/java/com/sfs/{crypto,storage,service,controller,dto,config}/**
-- src/main/resources/application.yml（密钥缺失即启动失败）
-- src/test/resources/application-test.properties（**仅测试用一次性密钥**，注释写明不是机密）
-- tools/run-dev.ps1（仅增加 SFS_MASTER_KEY 读取/提示）
-- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-4-审计表.md（空表）
-禁止改动：db/**、pom.xml（用 JDK 自带 JCA）、docs/10-spec.md、docs/20-eval-cases.md、docs/00-intent.md、
-          docs/uml/**、其他模块、 src/test 的现有断言
+- src/main/java/com/sfs/{audit,service,controller,security,dto,config}/**
+- src/main/resources/mapper/AuditLogMapper.xml（新建）
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-5-审计表.md（空表）
+禁止改动：db/**（本卡不改 ENUM）、pom.xml、10-spec、20-eval、00-intent、uml、其他模块、现有测试断言
 
 执行：
-1. MasterKeyProvider：读 SFS_MASTER_KEY（Base64，解码后必须正好 32 字节）；
-   缺失/格式错 → 启动失败，错误信息 1 条且**不含密钥内容**
-2. 加密：AES/GCM/NoPadding；nonce 12 字节（每次 SecureRandom 新生成）、tag 16 字节；
-   落盘格式 nonce || ciphertext || tag
-3. StorageService：写前加密、读后解密；objects/ 下仍用随机名；开发期已有明文对象直接清空
-   （在交接块写明“已清空”，不要尝试迁移）
-4. SHA-256：上传时算明文摘要入库；下载前校验；解密失败/摘要不符 → 固定错误体、0 字节内容
-5. 日志与异常：不出现密钥；异常信息不含密文路径细节
-6. 跑测试
+1. 先对齐 ENUM 与 §5.1 白名单：缺事件就**停下问**（走 CR），不许新造
+2. 补齐调用点：
+   - AuthService：登出、改密（成功/失败）
+   - FileService：上传、下载、删除、以及 403/409/413/缺对象等拒绝
+   - PermissionService：授予、撤销、拒绝转授
+   - 管理端：审计查询本身（R-34，每次查询写一条）
+3. 字段：actor_id / actor_name / action / resource_type / resource_id / result / source_ip / user_agent / reason_code；
+   actor_name 截断 ≤32，user_agent 截断 ≤255
+4. 脱敏：口令、Token、密钥、文件正文 0 命中；日志里不打印请求体
+5. 查询接口：GET /api/audit?page&action&actorId&from&to（仅 ADMIN；普通用户 403）；每页 20、按时间倒序
+6. 审计写失败不阻断业务（保持 fail-open），warn 只记 action/result/class
+7. 跑测试
 
 验收（全绿才算完）：
-- CryptoAcceptanceTest 4/4 绿（nonce 唯一、无明文头、篡改失败、SHA 一致）
-- tools/mvn.cmd -q test → 34 条 = 30 绿 / 4 红 / 0 error（仅 Audit 4 红）
-- 缺少 SFS_MASTER_KEY 时启动失败，输出 1 条明确错误且不含密钥
-- 磁盘对象用 hex 打开无明文；明文关键词检索 0 命中
-- 篡改 1 字节 → 下载失败，返回内容 0 字节
-- 密钥字面量 0 处（仓库与配置）
+- AuditAcceptanceTest 4/4 绿
+- tools/mvn.cmd -q test → **34 绿 / 0 红 / 0 error**（首次全绿）
+- 20 次操作产生 20 条，5 要素 20/20；口令/令牌/密钥/正文 0 命中
+- 普通用户 GET /api/audit → 403；管理员 200 且新增 1 条查询审计
 - 无 DDL、无新依赖
 
-停下找人：
-- **生成 SFS_MASTER_KEY 只能人做**（PowerShell）：
-    $b = New-Object byte[] 32
-    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
-    [Convert]::ToBase64String($b)
-  然后 setx SFS_MASTER_KEY "<值>"（用户级；新开终端生效）。禁止写进仓库/配置/文档。
-- 清空 storage/objects 前跟用户确认
-- 任何 DDL、新依赖
+停下找人：ENUM 缺事件（要 CR/DDL）；改测试断言；加依赖
 
 收尾：
 - 更新台账 §0/§1/§2、ai-log、CHANGELOG
-- git commit -m "feat: P4-4 文件加密与完整性"
-- 输出【复核包】（审计表路径 docs/reviews/P4-4-审计表.md）
+- git commit -m "feat: P4-5 审计日志（事件覆盖/脱敏/查询）"
+- 输出【复核包】（审计表路径 docs/reviews/P4-5-审计表.md）
 ```
 
 #### 复核卡（同批下发；与复核包一起贴进复核窗口）
 
 ```text
-【复核卡】P4-4 文件安全
-卡号：P4-4
+【复核卡】P4-5 审计日志
+卡号：P4-5
 配套输入：下方原样贴施工的【复核包】
 被复核：<施工给出的 commit>
-审计表：docs/reviews/P4-4-审计表.md
+审计表：docs/reviews/P4-5-审计表.md
 必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q -Dtest=CryptoAcceptanceTest test → Tests run: 4, Failures: 0
-- .\tools\mvn.cmd -q test → 34 条 = 30 绿 / 4 红 / 0 error
-- 手工（命令见审计表）：hex 打开落盘文件无明文；改 1 字节后下载失败且 0 字节；缺 SFS_MASTER_KEY 启动失败
+- .\tools\mvn.cmd -q -Dtest=AuditAcceptanceTest test → Tests run: 4, Failures: 0
+- .\tools\mvn.cmd -q test → 34 绿 / 0 红 / 0 error
+- 手工（命令见审计表）：查库 20 条 5 要素；脱敏关键词 0 命中；普通用户 /api/audit 403；管理员查询后新增 1 条
 特别复核项：
-- **假绿检查**：P4-② 期间 CryptoAcceptanceTest 已有 1 条是绿的。逐条确认这 4 条现在是“因为实现了加密”才绿，
-  不是断言太弱或走了不校验的分支；在审计表里逐条写理由
+- **拒绝也要留痕**：403/409/413/缺对象 等失败路径是否有审计记录（S-10 的核心不是“成功有日志”）
+- **没有新造 ENUM**：逐条核对 action 值都在 db/V1 的 ENUM 内
 交付物（缺一不可）：
 1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
 2) 技术结论：建议通过 / 建议打回 / 证据不足
+3) 【增加可靠的测试点】≤8 条（没有写“无”）
 禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```

@@ -29,7 +29,7 @@ if ($type -eq 'packet') {
     $required = @('卡号：', 'commit：', '审计表：', '命令：', '变更摘要：', '风险自述：', '遗留：')
 }
 elseif ($type -eq 'receipt') {
-    $required = @('卡号：', '审计表：', '结论：', '签字：', '授权：', '落盘：', '证据：', '遗留：', '下一步：')
+    $required = @('卡号：', '审计表：', '结论：', '签字：', '授权：', '落盘：', '证据：', '遗留：', '【增加可靠的测试点】', '下一步：')
 }
 else { $required = @() }
 
@@ -92,6 +92,7 @@ function Get-SectionLines([string[]]$all, [string]$key) {
         $t = $l.Trim()
         if ($t -eq $key) { $inside = $true; continue }
         if ($inside) {
+            if ($t -match '^【') { break }
             if ($t -match '^[\p{IsCJKUnifiedIdeographs}A-Za-z]+：') { break }
             if ($t.Length -gt 0) { [void]$out.Add($t) }
         }
@@ -103,6 +104,11 @@ if ($text.Contains('变更摘要：')) {
     $n = (Get-SectionLines $lines '变更摘要：').Count
     if ($n -gt 10) { [void]$errors.Add("变更摘要 $n 行，上限 10") }
     if ($n -eq 0) { [void]$errors.Add('变更摘要为空') }
+}
+if ($text.Contains('【增加可靠的测试点】')) {
+    $n = (Get-SectionLines $lines '【增加可靠的测试点】').Count
+    if ($n -eq 0) { [void]$errors.Add('【增加可靠的测试点】为空；没有就写“无”') }
+    if ($n -gt 8) { [void]$errors.Add("增加可靠的测试点 $n 条，上限 8") }
 }
 if ($text.Contains('遗留：')) {
     $n = (Get-SectionLines $lines '遗留：').Count
