@@ -206,79 +206,76 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 | P4-② 文件 | ✅ 复核签字 | 29 = 16 绿 / 13 红 / 0 error；`docs/reviews/P4-2-审计表.md` |
 | P4-③ 访问控制 | ✅ 复核签字 | 34 = 27 绿 / 7 红 / 0 error；`docs/reviews/P4-3-审计表.md` |
 | P4-④ 文件安全 | ✅ 复核签字 | 34 = 30 绿 / 4 红 / 0 error；`docs/reviews/P4-4-审计表.md` |
+| P4-⑤ 审计日志 | ✅ 复核签字 | 36 = 36 绿 / 0 红；`docs/reviews/P4-5-审计表.md` |
 
 ---
 
-### 4.2 当前：P4-⑤ 审计日志
+### 4.2 当前：P5 安全渗透与性能基线
 
-#### 施工卡（贴进 `P4-5 审计` 会话）
+#### 施工卡（贴进 `P5 渗透` 会话）
 
 ```markdown
-【步骤卡】P4-⑤ 审计日志
-目标：AuditAcceptanceTest 4/4 绿；全量 34 绿 / 0 红；审计覆盖 10-spec §5.1 白名单；脱敏；管理员查询留痕。
+【步骤卡】P5 安全渗透与性能基线
+目标：S-01…S-13 每条都有"做法 + 结果 + 证据"；NFR-01/02 有实测数据；8 条加密测试点落地；
+      全量测试保持 36/36 不变。
 
 必读：
-1. docs/00-progress.md §0/§1 的 P4-⑤ 行、§2.3（8 条增强测试点）
-2. docs/10-spec.md §5（审计字段/脱敏）、§5.1（事件白名单）、§3.2（固定错误体）
-3. db/V1__create_core_tables.sql 的 audit_logs.action ENUM（**不得新造枚举值**）
-4. docs/20-eval-cases.md TC-R27 / R33 / R34 + TC-S10
-5. src/test/java/com/sfs/acceptance/AuditAcceptanceTest.java（只读）
-6. .ai/skills/java-secure-file-system.md 红线 6（日志不出现口令/Token/密钥/正文）
+1. docs/00-progress.md §2.3（加密 8 条）、§2.4（累积待办）
+2. docs/20-eval-cases.md 的 TC-S01…TC-S13、TC-R33/R34
+3. docs/10-spec.md §7（NFR-01 20 会话 = 5 上传 + 5 下载 + 10 浏览 / 600s；NFR-02 p95）
+4. 02-整体工作流程.md 的 P5 渗透清单
+5. 现有 docs/reviews/P4-*-审计表.md（里面有可复用的手工命令）
 
 允许改动：
-- src/main/java/com/sfs/{audit,service,controller,security,dto,config}/**
-- src/main/resources/mapper/AuditLogMapper.xml（新建）
-- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-5-审计表.md（空表）
-禁止改动：db/**（本卡不改 ENUM）、pom.xml、10-spec、20-eval、00-intent、uml、其他模块、现有测试断言
+- 新建 docs/evidence/**（每案一个 .md + 原始输出/截图说明）
+- src/test/**（**只许新增**：并发、篡改矩阵、密钥矩阵、失败矩阵）
+- tools/**（只新增探测脚本）
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P5-审计表.md（空表）
+禁止改动：业务代码（发现缺陷先登记，交中台开 fix 卡）、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言
 
 执行：
-1. 先对齐 ENUM 与 §5.1 白名单：缺事件就**停下问**（走 CR），不许新造
-2. 补齐调用点：
-   - AuthService：登出、改密（成功/失败）
-   - FileService：上传、下载、删除、以及 403/409/413/缺对象等拒绝
-   - PermissionService：授予、撤销、拒绝转授
-   - 管理端：审计查询本身（R-34，每次查询写一条）
-3. 字段：actor_id / actor_name / action / resource_type / resource_id / result / source_ip / user_agent / reason_code；
-   actor_name 截断 ≤32，user_agent 截断 ≤255
-4. 脱敏：口令、Token、密钥、文件正文 0 命中；日志里不打印请求体
-5. 查询接口：GET /api/audit?page&action&actorId&from&to（仅 ADMIN；普通用户 403）；每页 20、按时间倒序
-6. 审计写失败不阻断业务（保持 fail-open），warn 只记 action/result/class
-7. 跑测试
+1. 逐条跑 S-01…S-13：按 20-eval 的输入与判据，每条写 docs/evidence/S-xx.md：
+   攻击做法（命令原文）→ 实际响应 → 是否泄露 → 结论
+2. 性能：NFR-01 20 并发 10 分钟（5 上传 + 5 下载 + 10 浏览），记录 5xx 数、失败率；
+   NFR-02 取登录/列表/10MB 下载 p95
+3. 8 条加密测试点：能自动化的写成 JUnit，不能的写探测脚本（放 tools/）
+4. 发现缺陷：登记 docs/evidence/defects.md（编号/复现/影响/建议），**不改业务代码**
+5. 汇总：S 表 13 行 + 性能表 + 缺陷表
 
 验收（全绿才算完）：
-- AuditAcceptanceTest 4/4 绿
-- tools/mvn.cmd -q test → **34 绿 / 0 红 / 0 error**（首次全绿）
-- 20 次操作产生 20 条，5 要素 20/20；口令/令牌/密钥/正文 0 命中
-- 普通用户 GET /api/audit → 403；管理员 200 且新增 1 条查询审计
-- 无 DDL、无新依赖
+- 13 条 S 全有 evidence 文件，无“未测”
+- NFR-01：5xx = 0、失败率 ≤ 1%；NFR-02 达标（不达标必须在审计表写原因与数字）
+- 全量测试仍 36/36
+- 缺陷全部登记（0 条也要写“无”）
 
-停下找人：ENUM 缺事件（要 CR/DDL）；改测试断言；加依赖
+停下找人：改业务代码、DDL、新依赖、任何“为了过测试”的改动
 
 收尾：
 - 更新台账 §0/§1/§2、ai-log、CHANGELOG
-- git commit -m "feat: P4-5 审计日志（事件覆盖/脱敏/查询）"
-- 输出【复核包】（审计表路径 docs/reviews/P4-5-审计表.md）
+- git commit -m "test: P5 渗透与性能基线"
+- 输出【复核包】（审计表路径 docs/reviews/P5-审计表.md）
 ```
 
 #### 复核卡（同批下发；与复核包一起贴进复核窗口）
 
 ```text
-【复核卡】P4-5 审计日志
-卡号：P4-5
+【复核卡】P5 安全渗透与性能基线
+卡号：P5
 配套输入：下方原样贴施工的【复核包】
 被复核：<施工给出的 commit>
-审计表：docs/reviews/P4-5-审计表.md
+审计表：docs/reviews/P5-审计表.md
 必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q -Dtest=AuditAcceptanceTest test → Tests run: 4, Failures: 0
-- .\tools\mvn.cmd -q test → 34 绿 / 0 红 / 0 error
-- 手工（命令见审计表）：查库 20 条 5 要素；脱敏关键词 0 命中；普通用户 /api/audit 403；管理员查询后新增 1 条
+- .\tools\mvn.cmd -q test → 36 绿 / 0 红 / 0 error
+- 抽查 3 条 evidence：按文件里的命令亲自复现一次
+- 性能：复跑一次 20 并发（至少 60s 短跑）确认量级一致
 特别复核项：
-- **拒绝也要留痕**：403/409/413/缺对象 等失败路径是否有审计记录（S-10 的核心不是“成功有日志”）
-- **没有新造 ENUM**：逐条核对 action 值都在 db/V1 的 ENUM 内
+- **攻击真的做了**：evidence 里要有请求/响应原文或截图，不允许只写“已测试，通过”
+- **失败也要留痕**：403/409/413 等拒绝路径的审计记录
+- **数字对得上**：性能表与审计行数、测试通过数互相印证
 交付物（缺一不可）：
 1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
 2) 技术结论：建议通过 / 建议打回 / 证据不足
-3) 【增加可靠的测试点】≤8 条（没有写“无”）
+3) 【增加可靠的测试点】≤8 条
 禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```

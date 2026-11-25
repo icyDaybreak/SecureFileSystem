@@ -12,10 +12,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | **P5 安全渗透（P4-⑤ 已完成）** |
-| 当前步骤 | P4-⑤ 已完成（签字 2026-11-25，授权代录）；F-1/F-2 修复复验；下一步 P5 |
+| 当前步骤 | 开 P5：S-01…S-13 逐条攻击 + 性能基线 + 8 条加密测试点 |
 | 状态 | P4-④ 已完成（签字 ✅ 2026-11-25）；P4-⑤ **已完成（签字 ✅ 2026-11-25，授权代录；Audit 6/6、全量 36/36）** |
 | 阻塞 | 无；`SFS_MASTER_KEY` 已在用户环境变量（P5/P6 沿用） |
-| 今日目标 | ✅ 已达成：P4-⑤ 签字完成；Audit 6/6、全量 36/36；F-1/F-2 闭环 |
+| 今日目标 | 13 条 S 全有证据；NFR-01/02 有数据；全量测试保持 36/36 |
 
 ---
 
@@ -113,6 +113,23 @@
 
 ---
 
+### 2.4 累积待办（按阶段排期，P5 起逐项销账）
+
+| 项 | 内容 | 计划时点 |
+|---|---|---|
+| B1 | `Content-Disposition` 用 RFC 2047 编码词，非 ASCII 回退 | P5 |
+| B2 | zip 只读本地头，未校验中央目录 | P5 评估 |
+| B3 | 相对 `sfs.storage.root` 下 multipart location 落到容器 temp | P5 |
+| A1 | `USER_STATUS_CHANGE` 无调用点（缺“管理员启停账户”接口） | **P5 内补**（否则 R-07 记“部分达成”） |
+| A2 | `AuditLogMapper.java` 超出 P4-⑤ 卡面清单 | 流程追认（P5 记账时补白名单） |
+| A3 | `REQUIRES_NEW` 下 20 并发连接池 / 成功审计先于业务提交 | P5 实测/注入 |
+| A4 | 40 次 CSRF、DIGEST_MISMATCH、并发未自动化 | P5 |
+| A5 | 测试数据 824 files / 922 users 未隔离 | P5 开工前清理 |
+| A6 | `forkCount=0` 写死在 pom | **P7 前**迁到 tools/mvn 或 profile |
+| A7 | epoch / registry / throttle 均为进程内，仅单实例 | P7 报告写明边界 |
+
+---
+
 ## 3. 待你签字（不签不许往下走）
 
 | # | 事项 | 为什么必须人定 | 状态 |
@@ -137,8 +154,9 @@
 
 > P4-⑤ 已于 2026-11-25 签字（授权代录）；回执 `target/P4-5-复核回执.txt`。
 
-1. **P5 安全渗透**：S-01…S-13 + NFR-01 20 并发；重点验证 `REQUIRES_NEW` 审计在连接池压力下是否丢行、篡改 100 次 `INTEGRITY_FAILURE` 计数
-2. **P4-⑥ 页面 + 数据清理**：Thymeleaf `/login`、`/admin/audit`；P5 前隔离/清理测试用户与审计行
+1. **先清理/隔离测试数据**（824 files / 922 users），避免污染 P5 渗透证据
+2. 开 P5 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的施工卡
+3. P5 交回复核包后，把同批复核卡 + 复核包一起贴进复核窗口
 
 ---
 
@@ -211,3 +229,4 @@
 | 11-25 20:1x | **P4-⑤ 施工完成（待复核）**：新增 `AuditActions`（14 action 原样取自 V1 ENUM，0 新造）、`AuditService`（唯一写入/查询入口 + 宽度截断 + fail-open）、`AuditLogMapper`+XML（只 SELECT、`#{}`、固定倒序）、`AuditController`（`/api/admin/audit-logs` + 卡片别名 `/api/audit`，仅 ADMIN；默认 20、1–100）；`DbAuditWriter` 改 `REQUIRES_NEW`（拒绝回滚也留痕）；登出/改密、文件上传/下载/删除、授权/撤销/拒绝、容器 413 全部接线；**Audit 4/4、全量 34 = 34 绿 / 0 红 / 0 error（首次全绿）**；手工 20 步→20 条、5 要素 20/20、27/27 行齐全、脱敏 0 命中；无 DDL/新依赖/现有测试改动；提交 `feat: P4-5 审计日志（事件覆盖/脱敏/查询）` |
 | 11-25 20:2x | P4-⑤ 范围说明（写入审计表 §二/§四）：`USER_STATUS_CHANGE` 因无管理端状态接口暂无调用点（13/14 action 有真实触发，不伪造）；`mapper/AuditLogMapper.java` 按 10-spec §8.1 放 `mapper/`（卡面仅列 XML）；`/api/audit` 为施工卡点名的附加别名，规范路径仍 `/api/admin/audit-logs`；`REQUIRES_NEW` 在 NFR-01 20 并发下的连接池风险留 P5 |
 | 11-25 20:59 | **P4-⑤ 复核签字通过**（授权代录，修复提交 `e236bfc`）：F-1 CSRF 403 留痕、F-2 `NONCE_MISMATCH` 修复复验；Audit 6/6、全量 36/36；回执 `target/P4-5-复核回执.txt`；P4-⑤ 置已完成 |
+| 11-25 | **P4-⑤ 复核签字通过**（`e236bfc` / 记账 `0ea692f` / 说明 `755a8df`）：Audit 6/6、全量 36/36/0；F-1 CSRF 留痕、F-2 NONCE_MISMATCH 已修复；回执 8 条测试点入 §2.4/§2.3；校验器改为 Python 单一实现（PS 包装） |
