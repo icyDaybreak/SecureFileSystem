@@ -171,3 +171,4 @@
 | 11-25 | P4-② 首次实跑：4 条上传 500；根因是测试 `@BeforeEach` 删整个存储根后 `StorageService` 缓存的 `tmp/` 不存在；修复为写入前 `createDirectories(temp)`（不改测试）。随后 `FileAcceptanceTest` **6/6 绿** |
 | 11-25 | P4-② 全量：`tools/mvn -q test` → **29 = 16 绿 / 13 红 / 0 error**。卡面 26/12/14 为旧计数：P4-1-fix 增 3 条；`CryptoAcceptanceTest.downloadMatchesUploadedSha256` 因下载字节实现自然转绿。13 红 = Acl 6 + Audit 4 + Crypto 3（加密/篡改/nonce 仍红） |
 | 11-25 | P4-② 边界验证：10 MB 整通过（`target/` 内一次性探针，跑完删除，不改 `src/test/**`）、10 MB+1 → 413、被拒上传 `objects/` 不变、详情仅 6 字段；`FileMapper.xml` `${}` 0 处 |
+| 11-25 | **交接格式收紧**：复核包/回执改为固定键值（卡号/commit/命令/证据…），中台先跑 `tools/check-handoff.ps1` 再记账；缺字段、结论非枚举、卡号不符一律退回，不产生台账变更 |
