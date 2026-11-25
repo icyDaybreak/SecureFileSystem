@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-⑤ 审计日志** |
-| 当前步骤 | 施工完成：审计事件（登出/改密/文件/授权/拒绝）+ 脱敏 + 管理员查询（R-34）；等复核签字 |
-| 状态 | P4-④ 已完成（签字 ✅ 2026-11-25）；P4-⑤ **施工完成，待复核**（Audit 4/4、全量 34/34） |
+| 当前阶段 | **P5 安全渗透（P4-⑤ 已完成）** |
+| 当前步骤 | P4-⑤ 已完成（签字 2026-11-25，授权代录）；F-1/F-2 修复复验；下一步 P5 |
+| 状态 | P4-④ 已完成（签字 ✅ 2026-11-25）；P4-⑤ **已完成（签字 ✅ 2026-11-25，授权代录；Audit 6/6、全量 36/36）** |
 | 阻塞 | 无；`SFS_MASTER_KEY` 已在用户环境变量（P5/P6 沿用） |
-| 今日目标 | ✅ 已达成：Audit 4/4 绿；全量 34 绿 / 0 红 / 0 error（首次全绿） |
+| 今日目标 | ✅ 已达成：P4-⑤ 签字完成；Audit 6/6、全量 36/36；F-1/F-2 闭环 |
 
 ---
 
@@ -35,7 +35,7 @@
 | P4-② 文件管理 | `P4-2 文件` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `storage/StorageService`（`objects/ab/cd/<64hex>`、根内路径断言、tmp 原子移动）、`SafeFileName`、`ContentTypeDetector`（8 类魔数/内容）；`entity/FileRecord`、`mapper/FileMapper`+XML（`#{}` 绑定）、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413；`SecurityConfig` 改默认拒绝；修正 `.gitignore` 的 `storage/` 误伤 `com/sfs/storage`；复核修复：`application.yml` 加 `spring.servlet.multipart.resolve-lazily: true`（真实 413 正文） | **FileAcceptanceTest 6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**；10 MB 整通过、10 MB+1 → 413 + §3.2 固定正文（真实 HTTP 18080；MockMvc 仅覆盖服务层）；被拒上传 `objects/` 不变；详情仅 6 字段（无 storageKey/sha256/nonce/path）。**卡面 26 条/12 绿/14 红是 P4-1-fix 前的旧计数**：实际多出 3 条 P4-1-fix 测试，且 `CryptoAcceptanceTest.downloadMatchesUploadedSha256` 因 P4-② 下载字节而自然转绿；14 红口径 → 13 红 |
 | P4-③ 访问控制 | `P4-3 权限` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `CR-002`（未知路径 403/302 + API 404）；`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、不写日志/仓库）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 失效该用户全部会话；`PermissionService`/`PermissionController`/`PermissionMapper`+XML/`FilePermission`/`GrantPermissionRequest`/`PermissionView`（授予/撤销/过期/重复授予 upsert）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；未知 API 兜底 `ApiFallbackController`；新增 `UnknownPathAcceptanceTest`（3）与 `UserStatusAcceptanceTest`（1） | **AclAcceptanceTest 7/7 绿**（原 6/6 + 1 回归）；新增 A1 3/3、R-07 1/1 绿；全量 **34 = 27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3，P4-④/⑤ 未实现）；未知路径已登录 403 / 未登录 302 / API 404 JSON，正文无对象字节；禁用后下一请求 401 且 Session 已失效；撤销/过期后下一次访问 403；bootstrap admin 实测 `ADMIN/ACTIVE/$2a$10$/60`；修复 `06d140e`（owner 接收者 400）；复核签字 2026-11-25（授权代录）；回执 `target/P4-3-复核回执.txt` |
 | P4-④ 文件安全 | `P4-4 加密` | **已完成（签字 ✅ 2026-11-25，授权代录）** | AES-256-GCM 落盘（`nonce(12)‖ciphertext‖tag(16)`，AAD=`SFSv1`）、SHA-256 明文摘要、`MasterKeyProvider`（只读 `SFS_MASTER_KEY`，缺失/非法即启动失败）；`StorageService` 写前加密/读后解密；`FileService` 下载前 nonce+GCM+SHA+长度四重校验，失败 409 `INTEGRITY_FAILURE`、0 字节文件内容；`application.yml` multipart 10 MB 内存阈值；`tools/run-dev.ps1` 读用户级密钥 | Crypto 4/4 绿（nonce 唯一、无明文头、篡改失败、SHA 一致）；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；缺 key 启动 exit 1 且固定消息仅 1 次、无密钥值；手工 hex 无 `%PDF`/marker；篡改 1 字节 409 + 0 明文字节、恢复后 SHA 一致；仓库/配置密钥字面量 0；无 DDL/新依赖；复核签字 2026-11-25（授权代录）；回执 `target/P4-4-复核回执.txt` |
-| P4-⑤ 审计日志 | `P4-5 审计` | **待验收（施工完成，等复核签字）** | `audit/AuditActions`（14 action / 5 resource_type / 3 result / 19 reason 常量 + 闭合校验）、`service/AuditService`（唯一写入/查询入口、截断、fail-open）、`mapper/AuditLogMapper`+XML（只 SELECT）、`controller/AuditController`（`/api/admin/audit-logs` + 卡片别名 `/api/audit`，仅 ADMIN，默认 20、1–100、时间倒序）；`DbAuditWriter` 改 `REQUIRES_NEW`（拒绝回滚也留痕）；`AuthService` 登出/改密（成功/失败）、`FileService` 上传/下载/删除 + 403/404/409/413/缺对象、`PermissionService` 授予/撤销/拒绝转授、`GlobalExceptionHandler` 容器级 413 全部写审计 | **Audit 4/4 绿**；全量 **34 = 34 绿 / 0 红 / 0 error（首次全绿）**；手工 20 步 → 20 条，5 要素 20/20；新增 27 行 5 要素 27/27；普通用户 `/api/audit` 403 且 0 数据，管理员每次查询 +1 `AUDIT_QUERY`；口令/Token/密钥/正文/文件名 0 命中；无 DDL、无新依赖、现有测试 0 改动；审计表 `docs/reviews/P4-5-审计表.md`（签字栏留空） |
+| P4-⑤ 审计日志 | `P4-5 审计` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `audit/AuditActions`（14 action / 5 resource_type / 3 result / 19 reason 常量 + 闭合校验）、`service/AuditService`（唯一写入/查询入口、截断、fail-open）、`mapper/AuditLogMapper`+XML（只 SELECT）、`controller/AuditController`（`/api/admin/audit-logs` + 卡片别名 `/api/audit`，仅 ADMIN，默认 20、1–100、时间倒序）；`DbAuditWriter` 改 `REQUIRES_NEW`（拒绝回滚也留痕）；`AuthService` 登出/改密（成功/失败）、`FileService` 上传/下载/删除 + 403/404/409/413/缺对象、`PermissionService` 授予/撤销/拒绝转授、`GlobalExceptionHandler` 容器级 413 全部写审计 | **Audit 6/6、全量 36/36 绿**；手工 20 步→20 条，5 要素 20/20；F-1 CSRF 403 留痕（行 3273/3274）与 F-2 `NONCE_MISMATCH`（行 3278）已修复复验；普通用户 `/api/audit` 403 且 0 数据，管理员每次查询 +1；脱敏 0 命中；无 DDL、无新依赖；回执 `target/P4-5-复核回执.txt` |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
@@ -129,15 +129,16 @@
 | 10 | P4-② 文件管理签字 | 上传/下载/删除与存储路径是核心安全行为 | **已签通过（2026-11-25）**：[审计表](reviews/P4-2-审计表.md)；A1 定 **A**（保留默认拒绝，未知路由 403/302）；P4-③ 第一项以 CR 修订 10-spec §3.2、TC-R11、P3 验收并加测试 |
 | 11 | P4-③ 访问控制签字 | 授权/撤销/过期/管理员边界是核心安全判定 | **已签通过（2026-11-25，授权代录）**：[审计表](reviews/P4-3-审计表.md)；修复 `06d140e`；Acl 7/7、全量 34 = 27 绿 / 7 红 / 0 error |
 | 12 | P4-④ 文件安全签字 | 主密钥加载、nonce、落盘格式、篡改检测与 SHA-256 是核心安全判定 | **已签通过（2026-11-25，授权代录）**：[P4-4-审计表](reviews/P4-4-审计表.md)；回执 `target/P4-4-复核回执.txt`；Crypto 4/4、全量 34 = 30 绿 / 4 红 / 0 error；增加可靠的测试点见回执 |
-| 13 | P4-⑤ 审计日志签字 | 审计覆盖、脱敏、查询留痕是 R-27/R-33/R-34/TC-S10 的验收判定 | **待复核签字**：[P4-5-审计表](reviews/P4-5-审计表.md)；Audit 4/4、全量 34/34、手工 20/20 + 27/27；遗留 5 项见该表 §四 |
+| 13 | P4-⑤ 审计日志签字 | 审计覆盖、脱敏、查询留痕是 R-27/R-33/R-34/TC-S10 的验收判定 | **已签通过（2026-11-25，授权代录）**：[P4-5-审计表](reviews/P4-5-审计表.md)；Audit 6/6、全量 36/36；F-1/F-2 修复复验；回执 `target/P4-5-复核回执.txt` |
 
 ---
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. **P4-⑤ 复核签字**：按 [P4-5-审计表](reviews/P4-5-审计表.md) §三 10 项逐项判定；重点核 403/409/413/404 留痕、`USER_STATUS_CHANGE` 无调用点、`mapper/AuditLogMapper.java` 卡面范围
-2. **P5 安全渗透**：S-01…S-13 + NFR-01 20 并发；重点验证 `REQUIRES_NEW` 审计在连接池压力下是否丢行、篡改 100 次 `INTEGRITY_FAILURE` 计数
-3. **P4-⑥ 页面 + 数据清理**：Thymeleaf `/login`、`/admin/audit`；P5 前隔离/清理测试用户与审计行
+> P4-⑤ 已于 2026-11-25 签字（授权代录）；回执 `target/P4-5-复核回执.txt`。
+
+1. **P5 安全渗透**：S-01…S-13 + NFR-01 20 并发；重点验证 `REQUIRES_NEW` 审计在连接池压力下是否丢行、篡改 100 次 `INTEGRITY_FAILURE` 计数
+2. **P4-⑥ 页面 + 数据清理**：Thymeleaf `/login`、`/admin/audit`；P5 前隔离/清理测试用户与审计行
 
 ---
 
@@ -209,3 +210,4 @@
 | 11-25 | **P4-④ 复核签字通过**（`11b263c`）：Crypto 4/4、全量 34 = 30 绿 / 4 红 / 0 error；缺 key 启动失败、篡改 409、hex 无明文；回执新增 `【增加可靠的测试点】` 段（8 条）并入 §2.3 与格式规范 |
 | 11-25 20:1x | **P4-⑤ 施工完成（待复核）**：新增 `AuditActions`（14 action 原样取自 V1 ENUM，0 新造）、`AuditService`（唯一写入/查询入口 + 宽度截断 + fail-open）、`AuditLogMapper`+XML（只 SELECT、`#{}`、固定倒序）、`AuditController`（`/api/admin/audit-logs` + 卡片别名 `/api/audit`，仅 ADMIN；默认 20、1–100）；`DbAuditWriter` 改 `REQUIRES_NEW`（拒绝回滚也留痕）；登出/改密、文件上传/下载/删除、授权/撤销/拒绝、容器 413 全部接线；**Audit 4/4、全量 34 = 34 绿 / 0 红 / 0 error（首次全绿）**；手工 20 步→20 条、5 要素 20/20、27/27 行齐全、脱敏 0 命中；无 DDL/新依赖/现有测试改动；提交 `feat: P4-5 审计日志（事件覆盖/脱敏/查询）` |
 | 11-25 20:2x | P4-⑤ 范围说明（写入审计表 §二/§四）：`USER_STATUS_CHANGE` 因无管理端状态接口暂无调用点（13/14 action 有真实触发，不伪造）；`mapper/AuditLogMapper.java` 按 10-spec §8.1 放 `mapper/`（卡面仅列 XML）；`/api/audit` 为施工卡点名的附加别名，规范路径仍 `/api/admin/audit-logs`；`REQUIRES_NEW` 在 NFR-01 20 并发下的连接池风险留 P5 |
+| 11-25 20:59 | **P4-⑤ 复核签字通过**（授权代录，修复提交 `e236bfc`）：F-1 CSRF 403 留痕、F-2 `NONCE_MISMATCH` 修复复验；Audit 6/6、全量 36/36；回执 `target/P4-5-复核回执.txt`；P4-⑤ 置已完成 |
