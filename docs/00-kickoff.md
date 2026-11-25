@@ -210,7 +210,80 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 
 ---
 
-### 4.2 当前：P5 安全渗透与性能基线
+### 4.2 当前：P4-⑥ 管理端账户启停（补 R-07 缺口）
+
+#### 施工卡（贴进 `P4-6 管理端` 会话）
+
+```markdown
+【步骤卡】P4-⑥ 管理端账户启停
+目标：补上 R-07 的“管理员启用/禁用账户”接口；`USER_STATUS_CHANGE` 有调用点；
+      禁用后下一请求 401 且该用户会话被清理。**这是功能缺口，不是重构。**
+
+必读：
+1. docs/00-progress.md §2.4-A1（缺口说明）
+2. docs/10-spec.md §3.4（管理端接口）、§5.1（USER_STATUS_CHANGE 事件）、R-07
+3. src/main/java/com/sfs/security/ActiveSessionRegistry.java（invalidateAll）
+4. src/main/java/com/sfs/service/BootstrapAdminInitializer.java（管理员存在方式）
+
+允许改动：
+- src/main/java/com/sfs/controller/AdminUserController.java（新建）
+- src/main/java/com/sfs/service/AdminUserService.java（新建）或复用 AuthService
+- src/main/java/com/sfs/mapper/UserMapper.java + resources/mapper/UserMapper.xml（新增 updateStatus/findById 已有）
+- src/main/java/com/sfs/dto/UpdateUserStatusRequest.java（新建）
+- src/test/**（只许新增）
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-6-审计表.md（空表）
+禁止改动：db/**（users.status 已存在）、pom.xml、10-spec、20-eval、intent、uml、其他模块、现有测试断言
+
+执行：
+1. `PUT /api/admin/users/{id}/status`，body `{"status":"ACTIVE"|"DISABLED"}`；仅 ADMIN（普通用户 403）
+2. 更新 `users.status`；`DISABLED` 时立即用 `ActiveSessionRegistry.invalidateAll(userId)`
+3. 审计 `USER_STATUS_CHANGE`（resource_type=USER，result=SUCCESS/FAILURE，reason 用现有常量）
+4. 防自锁：不能禁用自己；不能禁用最后一个启用的 ADMIN（返回 400，文案进 10-spec 已有错误体）
+5. 测试新增 3 条：
+   - 管理员禁用 B → B 下一次请求 401；B 重新登录 401
+   - 普通用户调用 → 403
+   - 管理员禁用自己 / 禁用最后一个 ADMIN → 400
+6. 跑测试
+
+验收（全绿才算完）：
+- 新增 3 条绿；全量 **39 绿 / 0 红 / 0 error**（36 + 3）
+- 审计表能查到 USER_STATUS_CHANGE 行（含 actor/资源/结果）
+- 禁用后 B 的旧会话立即失效（401），启用后可正常登录
+- 无 DDL、无新依赖
+
+停下找人：需要新 ENUM/DDL；改现有测试断言
+
+收尾：
+- 更新台账 §0/§1/§2、ai-log、CHANGELOG
+- git commit -m "feat: P4-6 管理端账户启停（R-07 收口）"
+- 输出【复核包】（审计表路径 docs/reviews/P4-6-审计表.md）
+```
+
+#### 复核卡（同批下发）
+
+```text
+【复核卡】P4-6 管理端账户启停
+卡号：P4-6
+配套输入：下方原样贴施工的【复核包】
+被复核：<施工给出的 commit>
+审计表：docs/reviews/P4-6-审计表.md
+必跑命令（与施工卡验收段一致）：
+- .\tools\mvn.cmd -q test → 39 绿 / 0 红 / 0 error
+- 手工（命令见审计表）：管理员禁用 B → B 旧会话 401、重登 401；普通用户调用 403；禁用自己 400
+特别复核项：
+- **自锁保护**：禁用自己 / 最后一个 ADMIN 必须被拒（否则系统再也没人能管）
+- **审计真的写了**：USER_STATUS_CHANGE 行有 actor/资源/结果，不是只改库
+交付物（缺一不可）：
+1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
+2) 技术结论：建议通过 / 建议打回 / 证据不足
+3) 【增加可靠的测试点】≤8 条
+禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
+流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
+```
+
+---
+
+### 4.3 下一张：P5 安全渗透与性能基线（P4-⑥ 完成后）
 
 #### 施工卡（贴进 `P5 渗透` 会话）
 
@@ -280,7 +353,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```
 
-### 4.3 归档
+### 4.4 归档
 
 - 历史施工卡、复核卡（P4-1-fix、P4-② 等）全文在 git 历史：`git log -p docs/00-kickoff.md`
 - 对应审计表：`docs/reviews/` 下按卡号命名

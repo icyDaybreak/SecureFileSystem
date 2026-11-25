@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P5 安全渗透（P4-⑤ 已完成）** |
-| 当前步骤 | 开 P5：S-01…S-13 逐条攻击 + 性能基线 + 8 条加密测试点 |
+| 当前阶段 | **P4-⑥ 管理端账户启停**（补 R-07 缺口，之后进 P5） |
+| 当前步骤 | ① 你跑 `tools/demo-tour.cmd` 看系统 ② 开 P4-⑥ 施工会话 ③ 复核后进 P5 |
 | 状态 | P4-④ 已完成（签字 ✅ 2026-11-25）；P4-⑤ **已完成（签字 ✅ 2026-11-25，授权代录；Audit 6/6、全量 36/36）** |
 | 阻塞 | 无；`SFS_MASTER_KEY` 已在用户环境变量（P5/P6 沿用） |
-| 今日目标 | 13 条 S 全有证据；NFR-01/02 有数据；全量测试保持 36/36 |
+| 今日目标 | R-07 接口补齐；全量 39/0/0；用户完成一次系统巡览 |
 
 ---
 
@@ -36,6 +36,7 @@
 | P4-③ 访问控制 | `P4-3 权限` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `CR-002`（未知路径 403/302 + API 404）；`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、不写日志/仓库）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 失效该用户全部会话；`PermissionService`/`PermissionController`/`PermissionMapper`+XML/`FilePermission`/`GrantPermissionRequest`/`PermissionView`（授予/撤销/过期/重复授予 upsert）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；未知 API 兜底 `ApiFallbackController`；新增 `UnknownPathAcceptanceTest`（3）与 `UserStatusAcceptanceTest`（1） | **AclAcceptanceTest 7/7 绿**（原 6/6 + 1 回归）；新增 A1 3/3、R-07 1/1 绿；全量 **34 = 27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3，P4-④/⑤ 未实现）；未知路径已登录 403 / 未登录 302 / API 404 JSON，正文无对象字节；禁用后下一请求 401 且 Session 已失效；撤销/过期后下一次访问 403；bootstrap admin 实测 `ADMIN/ACTIVE/$2a$10$/60`；修复 `06d140e`（owner 接收者 400）；复核签字 2026-11-25（授权代录）；回执 `target/P4-3-复核回执.txt` |
 | P4-④ 文件安全 | `P4-4 加密` | **已完成（签字 ✅ 2026-11-25，授权代录）** | AES-256-GCM 落盘（`nonce(12)‖ciphertext‖tag(16)`，AAD=`SFSv1`）、SHA-256 明文摘要、`MasterKeyProvider`（只读 `SFS_MASTER_KEY`，缺失/非法即启动失败）；`StorageService` 写前加密/读后解密；`FileService` 下载前 nonce+GCM+SHA+长度四重校验，失败 409 `INTEGRITY_FAILURE`、0 字节文件内容；`application.yml` multipart 10 MB 内存阈值；`tools/run-dev.ps1` 读用户级密钥 | Crypto 4/4 绿（nonce 唯一、无明文头、篡改失败、SHA 一致）；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；缺 key 启动 exit 1 且固定消息仅 1 次、无密钥值；手工 hex 无 `%PDF`/marker；篡改 1 字节 409 + 0 明文字节、恢复后 SHA 一致；仓库/配置密钥字面量 0；无 DDL/新依赖；复核签字 2026-11-25（授权代录）；回执 `target/P4-4-复核回执.txt` |
 | P4-⑤ 审计日志 | `P4-5 审计` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `audit/AuditActions`（14 action / 5 resource_type / 3 result / 19 reason 常量 + 闭合校验）、`service/AuditService`（唯一写入/查询入口、截断、fail-open）、`mapper/AuditLogMapper`+XML（只 SELECT）、`controller/AuditController`（`/api/admin/audit-logs` + 卡片别名 `/api/audit`，仅 ADMIN，默认 20、1–100、时间倒序）；`DbAuditWriter` 改 `REQUIRES_NEW`（拒绝回滚也留痕）；`AuthService` 登出/改密（成功/失败）、`FileService` 上传/下载/删除 + 403/404/409/413/缺对象、`PermissionService` 授予/撤销/拒绝转授、`GlobalExceptionHandler` 容器级 413 全部写审计 | **Audit 6/6、全量 36/36 绿**；手工 20 步→20 条，5 要素 20/20；F-1 CSRF 403 留痕（行 3273/3274）与 F-2 `NONCE_MISMATCH`（行 3278）已修复复验；普通用户 `/api/audit` 403 且 0 数据，管理员每次查询 +1；脱敏 0 命中；无 DDL、无新依赖；回执 `target/P4-5-复核回执.txt` |
+| P4-⑥ 管理端账户启停 | `P4-6 管理端` | 未开始 | 补 R-07 接口 + USER_STATUS_CHANGE 审计 + 自锁保护 | 39 绿 / 0 红；禁用即时生效 |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
@@ -154,9 +155,9 @@
 
 > P4-⑤ 已于 2026-11-25 签字（授权代录）；回执 `target/P4-5-复核回执.txt`。
 
-1. **先清理/隔离测试数据**（824 files / 922 users），避免污染 P5 渗透证据
-2. 开 P5 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的施工卡
-3. P5 交回复核包后，把同批复核卡 + 复核包一起贴进复核窗口
+1. **跑一次巡览**：窗口 A `.	oolsun-dev.cmd`；窗口 B `.	ools\demo-tour.cmd`
+2. 开 P4-⑥ 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的施工卡
+3. P4-⑥ 复核后进 P5（双卡已在 §4.3）
 
 ---
 
