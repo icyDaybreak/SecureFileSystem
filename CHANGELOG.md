@@ -42,6 +42,7 @@
 - **P4-③ R-07**：`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`；禁用后下一请求 401，并 `invalidateAll` 该用户全部会话
 - **P4-③ 授权**：`POST /api/files/{id}/permissions`（仅 owner/ADMIN；接收者必须 ACTIVE；禁止转授/自授；`(file_id,grantee_id)` 重复授予 upsert）、`DELETE /api/files/{id}/permissions/{granteeId}`（只置 `revoked_at`）；owner / 有效 VIEW / 有效 DOWNLOAD / ADMIN 边界；列表只含本人 + 有效授权；过期/撤销后下一次访问即 403
 - **P4-③ 测试**：`AclAcceptanceTest` **6/6 绿**；新增 `UnknownPathAcceptanceTest` 3/3、`UserStatusAcceptanceTest` 1/1；全量 **33 = 26 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3）；bootstrap 行实测 `ADMIN/ACTIVE/$2a$10$/60`；撤销/过期后下一次 403；无 DDL、无新依赖、现有测试断言 0 改动
+- **P4-③ 修复（所有者接收者）**：`PermissionService.grant` 在“不能授权给自己”之后补“不能授权给文件所有者”（10-spec §3.7.1）；§3.2.1 补对应 400 文案；新增 `AclAcceptanceTest.adminCannotGrantToFileOwner`（ADMIN 授权给文件所有者 → 400 固定正文）。**无 DDL、无新依赖**
 
 ### 变更
 - P4-1-fix 只改认证链路：`AuthService`（epoch 读取/不截断查库/改密后 bump）、`SessionAuthManager`（`signIn(AuthResult)` 锁内比对）、`ActiveSessionRegistry`（同锁 register/invalidateAll、先失效后移除）、`AuthController`（仅传参）；新增 `SessionEpochRegistry`、`dto/AuthResult` 与 3 条测试。**无 DDL、无新依赖、无新状态码**，`SecurityConfig` 授权规则未动

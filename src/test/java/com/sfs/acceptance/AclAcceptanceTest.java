@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -155,6 +156,29 @@ class AclAcceptanceTest extends AcceptanceTestSupport {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/files/{id}", fileId).session(adminSession))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCannotGrantToFileOwner() throws Exception {
+        String owner = uniqueUsername("owner");
+        String password = generatedPassword();
+        register(owner, password);
+        MockHttpSession ownerSession = login(owner, password);
+        long fileId = upload(ownerSession, "owner-receiver.pdf", "application/pdf",
+                samplePdf(256, "owner-receiver"));
+        MockHttpSession adminSession = adminSession();
+
+        MvcResult result = mockMvc.perform(post("/api/files/{id}/permissions", fileId)
+                        .session(adminSession)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of(
+                                "granteeUsername", owner,
+                                "permission", "VIEW"))))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertEquals("{\"code\":\"VALIDATION_ERROR\",\"message\":\"不能授权给文件所有者\"}",
+                text(result.getResponse().getContentAsByteArray()));
     }
 
     private void assertGrantRejected(MockHttpSession session, long fileId, String grantee) throws Exception {

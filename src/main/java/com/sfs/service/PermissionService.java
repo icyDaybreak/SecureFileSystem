@@ -49,6 +49,7 @@ public class PermissionService {
     private static final String PERMISSION_INVALID = "权限类型不合法";
     private static final String EXPIRY_INVALID = "过期时间不合法";
     private static final String SELF_GRANT = "不能授权给自己";
+    private static final String OWNER_RECEIVER = "不能授权给文件所有者";
 
     private final PermissionMapper permissionMapper;
     private final FileMapper fileMapper;
@@ -79,6 +80,9 @@ public class PermissionService {
         User grantee = findActiveGrantee(request.granteeUsername());
         if (grantee.getId().equals(actor.id())) {
             throw ApiException.badRequest(SELF_GRANT);
+        }
+        if (grantee.getId().equals(file.getOwnerId())) {
+            throw ApiException.badRequest(OWNER_RECEIVER);
         }
         String permission = parsePermission(request.permission());
         LocalDateTime expiresAt = parseExpiry(request.expiresAt());
