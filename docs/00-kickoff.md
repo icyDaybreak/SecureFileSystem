@@ -275,7 +275,66 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 完成后输出【复核回执】（00-kickoff §3.4）
 ```
 
-### P4-② 复核卡（施工交回后再用）
+### 下一张：P4-③ 访问控制（施工卡）
+
+```markdown
+【步骤卡】P4-③ 访问控制
+目标：AclAcceptanceTest 6 条转绿；补 bootstrap admin 与 R-07 禁用即时生效；按 A1=A 完成 CR-002。
+      先改文档（CR）再改代码；现有测试一条断言都不许动。
+
+必读：
+1. docs/00-progress.md §0、§1 的 P4-③ 行、§2.2-D（会话快照问题）、§3 第 10 项
+2. docs/reviews/P4-2-审计表.md §4.6（A1 决策）与 §4.7（B1/B2/B3 非阻断，不在本卡）
+3. docs/10-spec.md §3.2（错误码/未知路由）、§3.4（授权接口）、§8.3（bootstrap admin）
+4. docs/20-eval-cases.md TC-R07 / R11 / R18 / R19 / R20 / R21 / R22
+5. src/test/java/com/sfs/acceptance/AclAcceptanceTest.java（只读）
+6. docs/templates/变更管理与发布检查单.md、docs/changes/CR-001-数据库脚本分层.md（格式示例）
+
+允许改动：
+- 新建 docs/changes/CR-002-未知路径口径.md、docs/reviews/P4-3-审计表.md（施工只建空表，结论由复核窗口写）
+- docs/10-spec.md：仅 §3.2 未知路由一行 + 对应附录行
+- docs/20-eval-cases.md：仅 TC-R11
+- docs/00-progress.md：仅 §1 的 P3 验收行
+- src/main/java/com/sfs/{security,service,mapper,controller,entity,dto}/**
+- src/main/resources/mapper/PermissionMapper.xml（新建）、application.yml（bootstrap admin 两个键）
+- src/test/**（**只许新增**）
+- docs/30-ai-log.md、CHANGELOG.md
+禁止改动：db/**（本卡无 DDL）、pom.xml、01/02/03、docs/00-intent.md、docs/uml/**、其他模块
+
+执行（先 1 后其余，每步编译 + 相关测试）：
+1. CR-002（决策 A，已由签字人于 11-25 定）：
+   - 非 API 未知路径：已登录 → 403；未登录 → 302 /login
+   - API 未知路径：仍 404 JSON（保持现状）
+   - 改 10-spec §3.2、TC-R11 判据（“不含对象字节；403/302/404 均可”）、台账 P3 验收行
+   - 新增测试：已登录 GET /objects/xxx → 403；未登录 → 302；已登录 GET /api/no-such → 404 JSON
+2. bootstrap admin（10-spec §8.3）：启动时若 sfs.bootstrap-admin.username/password 均非空且用户不存在 → 建 ADMIN（BCrypt cost 10）；不写日志；
+   口令只从环境变量/配置读，禁止写入仓库
+3. R-07 禁用即时生效：每请求校验 users.status（可短 TTL 缓存，默认直查）；禁用后下一请求 → 401，并清理该用户会话
+4. 授权接口：
+   - POST /api/files/{id}/permissions（granteeUsername, permission, expiresAt?）
+   - DELETE /api/files/{id}/permissions/{granteeId}
+   - 仅所有者可授予；接收者必须存在且启用；接收者不可转授；同一接收者重复授予按 spec 处理
+5. 权限判定：owner / 有效 VIEW / 有效 DOWNLOAD；admin 不可读取文件内容（403），但可管理
+6. 列表与详情：仅本人 + 被授权；过期/撤销后下一次访问即 403
+7. 跑测试
+
+验收（全绿才算完）：
+- AclAcceptanceTest 6/6 绿
+- 新增 A1 与 R-07 测试绿
+- tools/mvn.cmd -q test → 0 error；剩余红仅 Audit 4 + Crypto 3（P4-④/⑤ 未实现）
+- 禁用账号后下一请求 401；撤销/过期后下一次访问 403
+- 未知路径：已登录 403、未登录 302、API 404 JSON，响应不含对象字节
+- 无 DDL、无新依赖
+
+停下找人：任何 DDL；改 10-spec 超出 CR-002 范围；bootstrap 口令进仓库；改现有测试断言
+
+收尾：
+- 更新台账 §0/§1/§2、ai-log、CHANGELOG
+- git commit -m "feat: P4-3 访问控制（授权/撤销/过期/管理员边界）"
+- 按 00-kickoff §3.3 输出【复核包】（审计表路径 docs/reviews/P4-3-审计表.md）
+```
+
+### 已用完：P4-② 复核卡（留档）
 
 ```text
 【复核卡】P4-2 文件管理
@@ -292,7 +351,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```
 
-### 下一张：P4-② 文件管理
+### 已完成：P4-② 文件管理 ✅（11-25 复核签字）
 
 
 ```markdown

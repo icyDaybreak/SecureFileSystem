@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-② 文件管理**（复核修复完成，待签字） |
-| 当前步骤 | 复核修复：真实 413 正文已修（`resolve-lazily`）；`FileAcceptanceTest` 6/6；全量 29 = 16 绿 / 13 红 / 0 error |
-| 状态 | P4-② 复核修复完成（2026-11-25），待签字；P4-1-fix、P4-① 已签字；P4-③ 未开始 |
-| 阻塞 | 无 |
-| 今日目标 | 文件模块 6 绿；拒绝的上传不落盘；10 MB 整通过 / +1 返回 413 + §3.2 固定正文（复核修复后达成） |
+| 当前阶段 | **P4-③ 访问控制**（P4-② 已复核签字） |
+| 当前步骤 | ① CR-002 统一未知路径口径 ② bootstrap admin ③ R-07 禁用即时生效 ④ 资源级授权/撤销/过期 |
+| 状态 | P4-② 已完成（签字 ✅ 2026-11-25）；P4-③ 未开始（卡已就绪） |
+| 阻塞 | 无（CR-002 已由签字人定 A） |
+| 今日目标 | Acl 6 条转绿；禁用后下一请求即 401；未知路径 403/302 有测试 |
 
 ---
 
@@ -32,7 +32,7 @@
 | P3 骨架与架构评审 | `P3 骨架` | **已完成（总会话复核 ✅）** | 可启动工程（`target/secure-file-system-0.1.0-SNAPSHOT.jar`，Main-Class 已设）；9 个分层包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`/`application-dev.yml`/`logback-spring.xml`；`/health`、统一错误页/JSON、P3 临时 SecurityConfig；架构评审（§2.1）；复核后 `web/` 拆为 `controller/`+`dto/` | 8080 `/health` → 200 `{"status":"UP"}`；`-DskipTests package` BUILD SUCCESS 且 jar 含 Main-Class；`test` 26/26 红、0 error；`/no-such-page` 404 正文无堆栈；mybatis 单版本无冲突；密钥/口令字面量 0 |
 | P4-① 用户与认证 | `P4-1 认证` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `AuthController`/`AuthService`/`UserMapper`+XML/`User`；BCrypt cost 10；`SecurityConfig` 真实会话+CSRF 链；`LoginThrottle`（LRU 10000/TTL 10min）；登录 `changeSessionId()`；改密失效全部会话；`AuditWriter`+`DbAuditWriter`（仅登录事件）；`ApiAuthenticationFilter`（未登录 API 401 / 页面 302）；数据源三项必填 | 认证 6/6 绿；全量 26 = 6 绿 / 20 红 / **0 error**；TC-S11 两类失败 401 与 429 逐字节相同；登录前后 Session id 变化；`/health` 200；口令/密钥字面量 0。**认证判定见 `docs/reviews/P4-1-认证审计表.md`** |
 | P4-①-fix 竞态与截断修复 | `P4-1-fix` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `security/SessionEpochRegistry`、`dto/AuthResult`；改 `AuthService`（先读 epoch、查库不截断、改密后 bump）、`SessionAuthManager`（锁内比对 epoch，失败 401）、`ActiveSessionRegistry`（register/invalidateAll 同锁，先失效后移除）、`AuthController`（仅传参）；新增 3 条测试：TC-R06b/R02b/R02c；审计表 `docs/reviews/P4-1-fix-审计表.md` | 29 条 = **9 绿 / 20 红 / 0 error**（原 26 条结果不变）；3 条新测试先红后绿；手工 200 次旧口令并发登录 → 改密后 152 个会话全部 401（`max_start=0.130s`，0 个改密后会话）；33 字符别名 401、32 字符本人 200；无 DDL / 新依赖 / 新状态码 |
-| P4-② 文件管理 | `P4-2 文件` | **复核修复完成（待签字）** | 新增 `storage/StorageService`（`objects/ab/cd/<64hex>`、根内路径断言、tmp 原子移动）、`SafeFileName`、`ContentTypeDetector`（8 类魔数/内容）；`entity/FileRecord`、`mapper/FileMapper`+XML（`#{}` 绑定）、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413；`SecurityConfig` 改默认拒绝；修正 `.gitignore` 的 `storage/` 误伤 `com/sfs/storage`；复核修复：`application.yml` 加 `spring.servlet.multipart.resolve-lazily: true`（真实 413 正文） | **FileAcceptanceTest 6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**；10 MB 整通过、10 MB+1 → 413 + §3.2 固定正文（真实 HTTP 18080；MockMvc 仅覆盖服务层）；被拒上传 `objects/` 不变；详情仅 6 字段（无 storageKey/sha256/nonce/path）。**卡面 26 条/12 绿/14 红是 P4-1-fix 前的旧计数**：实际多出 3 条 P4-1-fix 测试，且 `CryptoAcceptanceTest.downloadMatchesUploadedSha256` 因 P4-② 下载字节而自然转绿；14 红口径 → 13 红 |
+| P4-② 文件管理 | `P4-2 文件` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `storage/StorageService`（`objects/ab/cd/<64hex>`、根内路径断言、tmp 原子移动）、`SafeFileName`、`ContentTypeDetector`（8 类魔数/内容）；`entity/FileRecord`、`mapper/FileMapper`+XML（`#{}` 绑定）、`service/FileService`、`dto/FileMetadata`/`FileDownload`；替换 `FileController` 空列表占位；`GlobalExceptionHandler` 补 413；`SecurityConfig` 改默认拒绝；修正 `.gitignore` 的 `storage/` 误伤 `com/sfs/storage`；复核修复：`application.yml` 加 `spring.servlet.multipart.resolve-lazily: true`（真实 413 正文） | **FileAcceptanceTest 6/6 绿**；全量 **29 = 16 绿 / 13 红 / 0 error**；10 MB 整通过、10 MB+1 → 413 + §3.2 固定正文（真实 HTTP 18080；MockMvc 仅覆盖服务层）；被拒上传 `objects/` 不变；详情仅 6 字段（无 storageKey/sha256/nonce/path）。**卡面 26 条/12 绿/14 红是 P4-1-fix 前的旧计数**：实际多出 3 条 P4-1-fix 测试，且 `CryptoAcceptanceTest.downloadMatchesUploadedSha256` 因 P4-② 下载字节而自然转绿；14 红口径 → 13 红 |
 | P4-③ 访问控制 | `P4-3 权限` | 未开始 | RBAC + 资源级授权、共享授权 | 越权被拒（403，不泄露存在性） |
 | P4-④ 文件安全 | `P4-4 加密` | 未开始 | AES-GCM 加解密、SHA-256 校验、密钥注入 | 磁盘密文不可读；篡改可检出 |
 | P4-⑤ 审计日志 | `P4-5 审计` | 未开始 | 事件记录、脱敏、查询 | 日志含操作者/动作/资源/结果，不含口令与 Token |
@@ -111,8 +111,8 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 看 [P4-2 审计表](reviews/P4-2-审计表.md) 并签字（真实 HTTP 10 MB/10 MB+1 已复验通过）
-2. 签字后开 P4-③；第一项先定 A1：未知路由 404 还是 403，并统一文件级 403/404 口径
+1. 开 P4-③ 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡（第一项是 CR-002 文档修订）
+2. P4-③ 交回后走复核窗口（新流程，不经过中台）
 3. `SFS_MASTER_KEY` 仍等 P4-④
 
 ---
@@ -175,3 +175,4 @@
 | 11-25 | **交接格式收紧**：复核包/回执改为固定键值（卡号/commit/命令/证据…），中台先跑 `tools/check-handoff.ps1` 再记账；缺字段、结论非枚举、卡号不符一律退回，不产生台账变更 |
 | 11-25 10:12 | **P4-② 复核修复**：真实 HTTP 18080 发现 10 MB+1 的 413 正文为空（`DefaultHandlerExceptionResolver` 绕过 `@RestControllerAdvice`）；`application.yml` 加 `spring.servlet.multipart.resolve-lazily: true`。真实 HTTP 复验：10 MB → 201；10 MB+1 → 413 + `{"code":"PAYLOAD_TOO_LARGE","message":"文件超过 10 MB 限制"}` + `Content-Type: application/json;charset=UTF-8`；`objects/` 1→1；下载 SHA 一致；File 6/6；全量 29 = 16 绿 / 13 红 / 0 error。证据：`target/review-fix-app.log`、`target/review-fix-file-test.log`、`target/review-fix-full-test.log` |
 | 11-25 | **复核强制出文档 + 禁止自签**：复核卡必须产出 `docs/reviews/<卡号>-审计表.md`（签字栏留空 + 技术结论）；回执新增 `审计表：`/`授权：` 字段；`check-handoff.ps1` 校验“审计表已勾 ☑ 通过、签字人非 AI、授权逐字引用” |
+| 11-25 | **P4-② 复核签字通过**（`ad48232`）：File 6/6、全量 29 = 16 绿 / 13 红 / 0 error；413 正文由 `93b983f` 修复；A1 定 A（未知路径保留默认拒绝，403/302），转 P4-③ 以 CR-002 修订 spec/eval/P3 验收 |
