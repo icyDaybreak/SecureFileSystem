@@ -1,8 +1,10 @@
 package com.sfs.controller;
 
+import com.sfs.audit.AuditActions;
 import com.sfs.dto.ApiError;
 import com.sfs.dto.ApiErrors;
 import com.sfs.dto.ApiException;
+import com.sfs.service.AuditService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +27,12 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final AuditService auditService;
+
+    public GlobalExceptionHandler(AuditService auditService) {
+        this.auditService = auditService;
+    }
 
     /** Expected business/auth outcome: status + frozen body, nothing else. */
     @ExceptionHandler(ApiException.class)
@@ -51,10 +59,13 @@ public class GlobalExceptionHandler {
     /**
      * Container-level multipart cap (10-spec §3.6.2): the servlet container can
      * reject the request before the controller reads the bytes. It must still
-     * be a §3.2 413 body, never a 500.
+     * be a §3.2 413 body, never a 500. The rejection is audited because the
+     * service-level oversize branch never runs on this path.
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiError> handleUploadTooLarge(MaxUploadSizeExceededException exception) {
+        auditService.recordCurrentActor(AuditActions.FILE_UPLOAD, AuditActions.FILE,
+                null, AuditActions.DENIED, AuditActions.OVERSIZE);
         return ApiErrors.json(413, ApiErrors.PAYLOAD_TOO_LARGE);
     }
 

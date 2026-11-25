@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  AuditLogMapper (P4-⑤).
+
+  Rules:
+    * audit_logs is append-only; this file contains SELECT statements only (I-8).
+    * #{...} bind parameters only; no ${} interpolation (skill red line 1).
+    * The ordering is server-fixed: created_at DESC, id DESC (10-spec §3.8.3).
+    * No request body, file name, path or credential column exists in the table.
+-->
+<mapper namespace="com.sfs.mapper.AuditLogMapper">
+
+    <resultMap id="AuditLogEntryMap" type="com.sfs.audit.AuditLogEntry">
+        <id column="id" property="id"/>
+        <result column="actor_name" property="actorName"/>
+        <result column="action" property="action"/>
+        <result column="resource_type" property="resourceType"/>
+        <result column="resource_id" property="resourceId"/>
+        <result column="result" property="result"/>
+        <result column="source_ip" property="sourceIp"/>
+        <result column="user_agent" property="userAgent"/>
+        <result column="reason_code" property="reasonCode"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="AuditLogFilters">
+        <where>
+            <if test="action != null">
+                AND action = #{action}
+            </if>
+            <if test="actorName != null">
+                AND actor_name = #{actorName}
+            </if>
+            <if test="actorId != null">
+                AND actor_id = #{actorId}
+            </if>
+            <if test="from != null">
+                AND created_at &gt;= #{from}
+            </if>
+            <if test="to != null">
+                AND created_at &lt;= #{to}
+            </if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM audit_logs
+        <include refid="AuditLogFilters"/>
+    </select>
+
+    <select id="findPage" resultMap="AuditLogEntryMap">
+        SELECT id, actor_name, action, resource_type, resource_id,
+               result, source_ip, user_agent, reason_code, created_at
+        FROM audit_logs
+        <include refid="AuditLogFilters"/>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

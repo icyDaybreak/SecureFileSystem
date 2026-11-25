@@ -1,5 +1,6 @@
 package com.sfs.service;
 
+import com.sfs.audit.AuditActions;
 import com.sfs.audit.AuditEvent;
 import com.sfs.audit.AuditWriter;
 import com.sfs.dto.ApiException;
@@ -185,24 +186,63 @@ public class AuthService {
     /**
      * Verifies the old password and stores the new BCrypt hash. Session
      * invalidation is triggered by the controller after this returns.
+     *
+     * <p>Audit (10-spec §5.1): success {@code PASSWORD_CHANGE/SUCCESS}; a wrong
+     * old password {@code FAILURE/BAD_OLD_PASSWORD}; an invalid new password
+     * {@code FAILURE} without a reason code. No password value is ever written.</p>
      */
-    public void changePassword(PasswordChangeRequest request, AuthenticatedUser currentUser) {
+    public void changePassword(PasswordChangeRequest request, AuthenticatedUser currentUser,
+                               String sourceIp, String userAgent) {
         if (request == null || request.oldPassword() == null || request.newPassword() == null) {
+            auditPasswordChange(currentUser, AuditActions.FAILURE, null, sourceIp, userAgent);
             throw ApiException.badRequest(INVALID_BODY_MESSAGE);
         }
         User user = userMapper.findById(currentUser.id());
         if (user == null) {
+            auditPasswordChange(currentUser, AuditActions.FAILURE, AuditActions.SESSION_EXPIRED,
+                    sourceIp, userAgent);
             throw ApiException.unauthenticated();
         }
         if (!passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
+            auditPasswordChange(currentUser, AuditActions.FAILURE, AuditActions.BAD_OLD_PASSWORD,
+                    sourceIp, userAgent);
             throw ApiException.badRequest(BAD_OLD_PASSWORD_MESSAGE);
         }
-        validatePassword(request.newPassword());
+        try {
+            validatePassword(request.newPassword());
+        } catch (ApiException invalidPassword) {
+            auditPasswordChange(currentUser, AuditActions.FAILURE, null, sourceIp, userAgent);
+            throw invalidPassword;
+        }
         userMapper.updatePasswordHash(user.getId(), passwordEncoder.encode(request.newPassword()));
         // R-1: advance the credential generation only AFTER the new hash is
         // stored. Any login that verified the old hash before this point can
         // no longer register a session during signIn.
         sessionEpochRegistry.bumpEpoch(user.getUsername());
+        auditPasswordChange(currentUser, AuditActions.SUCCESS, null, sourceIp, userAgent);
+    }
+
+    /**
+     * Compatibility overload for callers that do not have a request context
+     * (the P4-1-fix epoch test calls the service directly). IP/UA fall back to
+     * the audit defaults; the password-change decision is unchanged.
+     */
+    public void changePassword(PasswordChangeRequest request, AuthenticatedUser currentUser) {
+        changePassword(request, currentUser, null, null);
+    }
+
+    /** Records the logout event before the controller invalidates the session. */
+    public void logout(AuthenticatedUser currentUser, String sourceIp, String userAgent) {
+        auditWriter.write(new AuditEvent(
+                currentUser.id(),
+                auditActorName(currentUser.username()),
+                AuditActions.LOGOUT,
+                AuditActions.SESSION,
+                null,
+                AuditActions.SUCCESS,
+                safeSourceIp(sourceIp),
+                safeUserAgent(userAgent),
+                null));
     }
 
     public SessionUserView currentUserView(AuthenticatedUser user) {
@@ -257,19 +297,37 @@ public class AuthService {
     }
 
     private void auditSuccess(Long actorId, String actorName, String sourceIp, String userAgent) {
-        auditWriter.write(new AuditEvent(actorId, auditActorName(actorName), "LOGIN_SUCCESS",
-                "SESSION", null, "SUCCESS", safeSourceIp(sourceIp), safeUserAgent(userAgent), null));
+        auditWriter.write(new AuditEvent(actorId, auditActorName(actorName), AuditActions.LOGIN_SUCCESS,
+                AuditActions.SESSION, null, AuditActions.SUCCESS,
+                safeSourceIp(sourceIp), safeUserAgent(userAgent), null));
     }
 
     private void auditFailure(Long actorId, String actorName, String sourceIp, String userAgent,
                               String reasonCode) {
-        auditWriter.write(new AuditEvent(actorId, actorName, "LOGIN_FAILURE",
-                "SESSION", null, "FAILURE", safeSourceIp(sourceIp), safeUserAgent(userAgent), reasonCode));
+        auditWriter.write(new AuditEvent(actorId, actorName, AuditActions.LOGIN_FAILURE,
+                AuditActions.SESSION, null, AuditActions.FAILURE,
+                safeSourceIp(sourceIp), safeUserAgent(userAgent), reasonCode));
     }
 
     private void auditLocked(Long actorId, String actorName, String sourceIp, String userAgent) {
-        auditWriter.write(new AuditEvent(actorId, actorName, "LOGIN_LOCKED",
-                "SESSION", null, "DENIED", safeSourceIp(sourceIp), safeUserAgent(userAgent), "LOCKED"));
+        auditWriter.write(new AuditEvent(actorId, actorName, AuditActions.LOGIN_LOCKED,
+                AuditActions.SESSION, null, AuditActions.DENIED,
+                safeSourceIp(sourceIp), safeUserAgent(userAgent), AuditActions.LOCKED));
+    }
+
+    /** Password change event; the resource is the account, never the password value. */
+    private void auditPasswordChange(AuthenticatedUser actor, String result, String reasonCode,
+                                     String sourceIp, String userAgent) {
+        auditWriter.write(new AuditEvent(
+                actor.id(),
+                auditActorName(actor.username()),
+                AuditActions.PASSWORD_CHANGE,
+                AuditActions.USER,
+                String.valueOf(actor.id()),
+                result,
+                safeSourceIp(sourceIp),
+                safeUserAgent(userAgent),
+                reasonCode));
     }
 
     /** Lowercase, CR/LF stripped, truncated to the column width, never empty. */

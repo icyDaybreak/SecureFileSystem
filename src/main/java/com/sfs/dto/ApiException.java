@@ -38,6 +38,11 @@ public final class ApiException extends RuntimeException {
         return new ApiException(403, ApiErrors.FILE_FORBIDDEN);
     }
 
+    /** Management-endpoint denial (10-spec §3.2: 403 {@code 拒绝访问}). */
+    public static ApiException forbidden() {
+        return new ApiException(403, ApiErrors.FORBIDDEN);
+    }
+
     public static ApiException notFound() {
         return new ApiException(404, ApiErrors.NOT_FOUND);
     }

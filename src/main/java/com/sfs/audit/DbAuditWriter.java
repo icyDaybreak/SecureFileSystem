@@ -5,19 +5,26 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Database implementation of {@link AuditWriter} (P4-① minimum).
+ * Database implementation of {@link AuditWriter} (P4-① minimum, broadened in
+ * P4-⑤).
  *
- * <p>Only the login actions defined in 10-spec §5.1 are written here:
- * {@code LOGIN_SUCCESS}, {@code LOGIN_FAILURE}, {@code LOGIN_LOCKED}. The task
- * card also names {@code LOGIN_DENIED}, which does not exist in the §5.1 action
- * whitelist or in the {@code audit_logs.action} ENUM, so locked attempts use
- * {@code LOGIN_LOCKED} / {@code result=DENIED} / {@code reason_code=LOCKED}
- * instead of inventing a new enum value.</p>
+ * <p>Writes the nine whitelisted columns of 10-spec §5.2 only. The caller
+ * ({@code AuditService} or {@code AuthService}) is responsible for the §5.1
+ * action vocabulary and for column-width truncation; this class never reads the
+ * request body, Cookie, Authorization header or file content.</p>
  *
- * <p>Audit failure never changes the auth outcome and never writes user input,
- * SQL or stack traces to the application log.</p>
+ * <p><b>REQUIRES_NEW</b>: audit must survive the rollback of the business
+ * transaction that produced a denial. Without it a 403/413 thrown inside an
+ * {@code @Transactional} service would also roll back its own audit row, which
+ * would silently defeat "拒绝也要留痕".</p>
+ *
+ * <p>Audit failure never changes the business outcome and never writes user
+ * input, SQL or stack traces to the application log: only
+ * {@code action/result/class}.</p>
  */
 @Component
 public class DbAuditWriter implements AuditWriter {
@@ -38,6 +45,7 @@ public class DbAuditWriter implements AuditWriter {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void write(AuditEvent event) {
         try {
             jdbcTemplate.update(INSERT_SQL,

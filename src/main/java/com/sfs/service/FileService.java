@@ -1,5 +1,6 @@
 package com.sfs.service;
 
+import com.sfs.audit.AuditActions;
 import com.sfs.crypto.Sha256;
 import com.sfs.dto.ApiException;
 import com.sfs.dto.FileDownload;
@@ -29,6 +30,12 @@ import java.util.List;
  * trusts a client-supplied owner. Owner, effective VIEW/DOWNLOAD grants and the
  * ADMIN boundary are evaluated on every request; nothing is cached, so a
  * revoked or expired grant is denied on the very next access.</p>
+ *
+ * <p>Audit (P4-⑤): success and denial paths both write one §5.1 event. The
+ * event carries ids/enums only — never the original file name, storage key,
+ * hash, path or any byte of the file. Writes go through {@link AuditService}
+ * with {@code REQUIRES_NEW}, so a 403/409 that rolls back the business
+ * transaction still leaves its audit row behind.</p>
  */
 @Service
 public class FileService {
@@ -46,29 +53,40 @@ public class FileService {
     private final StorageService storageService;
     private final SafeFileName safeFileName;
     private final ContentTypeDetector contentTypeDetector;
+    private final AuditService auditService;
 
     public FileService(FileMapper fileMapper,
                        PermissionMapper permissionMapper,
                        DeletedFileRegistry deletedFileRegistry,
                        StorageService storageService,
                        SafeFileName safeFileName,
-                       ContentTypeDetector contentTypeDetector) {
+                       ContentTypeDetector contentTypeDetector,
+                       AuditService auditService) {
         this.fileMapper = fileMapper;
         this.permissionMapper = permissionMapper;
         this.deletedFileRegistry = deletedFileRegistry;
         this.storageService = storageService;
         this.safeFileName = safeFileName;
         this.contentTypeDetector = contentTypeDetector;
+        this.auditService = auditService;
     }
 
     /**
      * Validates name, content and size before any object or row is created
      * (10-spec §3.6.2). A failed validation therefore leaves the storage
-     * directory byte-for-byte unchanged.
+     * directory byte-for-byte unchanged. Each rejection is audited with the
+     * §5.1/{@code reason_code} vocabulary: {@code BAD_NAME}, {@code BAD_TYPE},
+     * {@code OVERSIZE}.
      */
     @Transactional
     public FileMetadata upload(AuthenticatedUser owner, MultipartFile upload) {
-        String originalName = safeFileName.validate(upload.getOriginalFilename());
+        String originalName;
+        try {
+            originalName = safeFileName.validate(upload.getOriginalFilename());
+        } catch (ApiException invalidName) {
+            auditDenied(owner, AuditActions.FILE_UPLOAD, null, AuditActions.BAD_NAME);
+            throw invalidName;
+        }
 
         byte[] content;
         try {
@@ -77,10 +95,20 @@ public class FileService {
             throw ApiException.internalError();
         }
         if (content.length == 0) {
+            // "文件内容为空" has no reason_code in the §5.5 whitelist; the
+            // action/result pair still records the rejection.
+            auditDenied(owner, AuditActions.FILE_UPLOAD, null, null);
             throw ApiException.badRequest("文件内容为空");
         }
-        ContentTypeDetector.DetectedType type = contentTypeDetector.detect(originalName, content);
+        ContentTypeDetector.DetectedType type;
+        try {
+            type = contentTypeDetector.detect(originalName, content);
+        } catch (ApiException invalidType) {
+            auditDenied(owner, AuditActions.FILE_UPLOAD, null, AuditActions.BAD_TYPE);
+            throw invalidType;
+        }
         if (content.length > MAX_FILE_SIZE) {
+            auditDenied(owner, AuditActions.FILE_UPLOAD, null, AuditActions.OVERSIZE);
             throw ApiException.payloadTooLarge();
         }
 
@@ -103,7 +131,9 @@ public class FileService {
                 throw ApiException.internalError();
             }
             FileRecord stored = fileMapper.findById(record.getId());
-            return FileMetadata.from(stored);
+            FileMetadata metadata = FileMetadata.from(stored);
+            auditSuccess(owner, AuditActions.FILE_UPLOAD, metadata.id());
+            return metadata;
         } catch (RuntimeException failure) {
             // 10-spec §3.6.2 step 8: a failed insert must not leave an orphan object.
             storageService.delete(storageKey);
@@ -125,28 +155,72 @@ public class FileService {
     }
 
     public FileMetadata detail(AuthenticatedUser user, long id) {
-        return FileMetadata.from(readable(user, id, false));
+        try {
+            return FileMetadata.from(readable(user, id, false));
+        } catch (ApiException denied) {
+            auditReadDenied(user, id, denied);
+            throw denied;
+        }
     }
 
     public FileDownload download(AuthenticatedUser user, long id) {
-        FileRecord record = readable(user, id, true);
+        FileRecord record;
+        try {
+            record = readable(user, id, true);
+        } catch (ApiException denied) {
+            auditReadDenied(user, id, denied);
+            throw denied;
+        }
+
         // 10-spec §4.6: nonce check + GCM tag are enforced before any plaintext
-        // is returned; the digest and length are checked afterwards.
-        byte[] content = storageService.read(record.getStorageKey(), record.getNonce());
-        if (content.length != record.getSizeBytes() || !Sha256.matches(content, record.getSha256())) {
+        // is returned; the digest and length are checked afterwards. A missing
+        // object is a server-side inconsistency (fixed 500), but it is still a
+        // recorded integrity failure.
+        if (!storageService.exists(record.getStorageKey())) {
+            auditIntegrityFailure(user, id, AuditActions.OBJECT_MISSING);
+            throw ApiException.internalError();
+        }
+        byte[] content;
+        try {
+            content = storageService.read(record.getStorageKey(), record.getNonce());
+        } catch (ApiException failure) {
+            if (failure.status() == 409) {
+                // Nonce header mismatch and GCM tag failure both surface as the
+                // same frozen 409; the storage layer deliberately does not
+                // distinguish them, so neither does the audit reason.
+                auditIntegrityFailure(user, id, AuditActions.TAMPERED);
+            }
+            throw failure;
+        }
+        if (content.length != record.getSizeBytes()) {
+            auditIntegrityFailure(user, id, AuditActions.DIGEST_MISMATCH);
             throw ApiException.integrityFailure();
         }
+        if (!Sha256.matches(content, record.getSha256())) {
+            auditIntegrityFailure(user, id, AuditActions.DIGEST_MISMATCH);
+            throw ApiException.integrityFailure();
+        }
+        auditSuccess(user, AuditActions.FILE_DOWNLOAD, id);
         return new FileDownload(FileMetadata.from(record), content);
     }
 
     @Transactional
     public void delete(AuthenticatedUser owner, long id) {
-        FileRecord record = mustFindForUser(owner, id);
+        FileRecord record;
+        try {
+            record = mustFindForUser(owner, id);
+        } catch (ApiException missing) {
+            auditDeleteRejected(owner, id, missing);
+            throw missing;
+        }
         if (!record.getOwnerId().equals(owner.id())) {
             // ADMIN is not an exception: 10-spec §3.9 keeps delete owner-only.
+            auditDenied(owner, AuditActions.FILE_DELETE, Long.toString(id), AuditActions.NOT_OWNER);
             throw ApiException.fileForbidden();
         }
         if (fileMapper.deleteByIdAndOwner(id, owner.id()) != 1) {
+            auditService.record(owner, AuditActions.FILE_DELETE, AuditActions.FILE,
+                    Long.toString(id), AuditActions.FAILURE, AuditActions.OBJECT_MISSING);
             throw ApiException.notFound();
         }
         // Metadata is gone first, so a failed object delete cannot leave a
@@ -154,6 +228,7 @@ public class FileService {
         storageService.delete(record.getStorageKey());
         // §3.3: the owner's next access to this id must be 404, not 403.
         deletedFileRegistry.record(id, owner.id());
+        auditSuccess(owner, AuditActions.FILE_DELETE, id);
     }
 
     /**
@@ -194,5 +269,42 @@ public class FileService {
             throw ApiException.fileForbidden();
         }
         return record;
+    }
+
+    private void auditSuccess(AuthenticatedUser actor, String action, long fileId) {
+        auditService.record(actor, action, AuditActions.FILE,
+                Long.toString(fileId), AuditActions.SUCCESS, null);
+    }
+
+    private void auditDenied(AuthenticatedUser actor, String action, String resourceId, String reason) {
+        auditService.record(actor, action, AuditActions.FILE, resourceId, AuditActions.DENIED, reason);
+    }
+
+    /**
+     * 403 vs 404: a missing id stays indistinguishable on the wire, but the
+     * audit reason records whether the caller was an ADMIN (ROLE_DENIED) or
+     * simply had no grant (NO_GRANT); a tombstoned id is OBJECT_MISSING.
+     */
+    private void auditReadDenied(AuthenticatedUser actor, long id, ApiException failure) {
+        String reason;
+        if (failure.status() == 404) {
+            reason = AuditActions.OBJECT_MISSING;
+        } else {
+            reason = ROLE_ADMIN.equals(actor.role()) ? AuditActions.ROLE_DENIED : AuditActions.NO_GRANT;
+        }
+        auditService.record(actor, AuditActions.ACCESS_DENIED, AuditActions.FILE,
+                Long.toString(id), AuditActions.DENIED, reason);
+    }
+
+    private void auditDeleteRejected(AuthenticatedUser actor, long id, ApiException failure) {
+        String result = failure.status() == 404 ? AuditActions.FAILURE : AuditActions.DENIED;
+        String reason = failure.status() == 404 ? AuditActions.OBJECT_MISSING : AuditActions.NOT_OWNER;
+        auditService.record(actor, AuditActions.FILE_DELETE, AuditActions.FILE,
+                Long.toString(id), result, reason);
+    }
+
+    private void auditIntegrityFailure(AuthenticatedUser actor, long id, String reason) {
+        auditService.record(actor, AuditActions.INTEGRITY_FAILURE, AuditActions.FILE,
+                Long.toString(id), AuditActions.FAILURE, reason);
     }
 }

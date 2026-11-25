@@ -61,15 +61,21 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        // Read the principal before signOut clears the SecurityContext so the
+        // LOGOUT event carries the real actor (10-spec §3.5.4).
+        AuthenticatedUser currentUser = sessionAuthManager.requireCurrentUser();
+        authService.logout(currentUser, request.getRemoteAddr(), request.getHeader("User-Agent"));
         sessionAuthManager.signOut(request, response);
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/password")
     public ResponseEntity<Void> changePassword(@RequestBody PasswordChangeRequest request,
+                                               HttpServletRequest httpRequest,
                                                HttpServletResponse response) {
         AuthenticatedUser currentUser = sessionAuthManager.requireCurrentUser();
-        authService.changePassword(request, currentUser);
+        authService.changePassword(request, currentUser,
+                httpRequest.getRemoteAddr(), httpRequest.getHeader("User-Agent"));
         // Password change invalidates every session of the user, including this one.
         sessionAuthManager.invalidateAllSessions(currentUser.id(), response);
         return ResponseEntity.noContent().build();

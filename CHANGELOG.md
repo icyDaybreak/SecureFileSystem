@@ -46,6 +46,10 @@
 - **P4-④ 文件安全（加密与完整性）**：新增 `crypto/MasterKeyProvider`（只读 `SFS_MASTER_KEY`；缺失/空白/非法 Base64/长度≠32 → 启动失败，固定消息不含值）、`crypto/AesGcmObjectCipher`（`AES/GCM/NoPadding`、256 位、12 字节 `SecureRandom` nonce、128 位 tag、AAD=`SFSv1`、落盘 `nonce‖ciphertext‖tag`）、`crypto/EncryptedObject`、`crypto/Sha256`（明文 64 位小写 hex，`MessageDigest.isEqual` 比较）；`StorageService` 写前加密/读后解密；`FileService` 上传算明文 SHA-256、下载先验 nonce + GCM tag + SHA-256 + 长度，失败统一 409 `INTEGRITY_FAILURE`、不返回任何明文文件字节
 - **P4-④ 配置/工具**：`application.yml` 增加密钥只读说明与 multipart `file-size-threshold: 10MB`（被接受的 10 MB 内上传不落明文 temp）；`tools/run-dev.ps1` 从进程/用户级环境读 `SFS_MASTER_KEY`，缺失时一条提示并退出；**密钥字面量 0、无 DDL、无新依赖、无新状态码**
 - **P4-④ 测试**：`CryptoAcceptanceTest` **4/4 绿**（nonce 唯一、无明文头/标记、篡改失败、下载 SHA 一致）；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；真实 HTTP 4145B → 落盘 4173B（+28），hex 无 `%PDF`/marker；篡改 1 字节 409 + 0 明文字节，恢复后 SHA 一致；缺 key 启动 exit 1、固定消息 1 次、无密钥值
+- **P4-⑤ 审计日志**：新增 `AuditActions`（14 个 action 原样取自 V1 ENUM、5 个 resource_type、3 个 result、19 个 §5.5 reason，闭合校验，**0 新造**）、`AuditService`（唯一写入/查询入口：宽度截断、CR/LF 去除、`resource_id` 只允许十进制、fail-open）、`AuditLogMapper` + `resources/mapper/AuditLogMapper.xml`（只 SELECT、只 `#{}`、固定 `created_at DESC, id DESC`）、`AuditController`（`GET /api/admin/audit-logs` 规范路径 + 施工卡别名 `GET /api/audit`，仅 ADMIN，默认 20、1–100）；`DbAuditWriter` 改 `REQUIRES_NEW`，使 403/409/413 拒绝在业务事务回滚后仍留痕
+- **P4-⑤ 事件接线**：`AuthService` 登出/改密（成功、`BAD_OLD_PASSWORD`、非法新口令）；`FileService` 上传成功 + `BAD_NAME`/`BAD_TYPE`/`OVERSIZE`，下载成功 + 403 `ACCESS_DENIED` + 409 `INTEGRITY_FAILURE`（`TAMPERED`/`DIGEST_MISMATCH`/`OBJECT_MISSING`），删除成功 + `NOT_OWNER`；`PermissionService` 授予/撤销成功 + 拒绝转授 `NOT_OWNER` + `BAD_GRANTEE`；`GlobalExceptionHandler` 容器级 413 写 `FILE_UPLOAD/DENIED/OVERSIZE`；每次管理员查询新增 1 条 `AUDIT_QUERY`
+- **P4-⑤ 脱敏与查询**：审计只写 §5.2 九列，`actor_name` ≤32、`user_agent` ≤255、`source_ip` 取 `getRemoteAddr()`；口令/Token/密钥/文件正文/原始文件名在审计、查询响应、应用日志 0 命中；普通用户查审计 403 `拒绝访问` 且无数据，同时写 `ACCESS_DENIED/ROLE_DENIED`；普通用户查询不产生 `AUDIT_QUERY`
+- **P4-⑤ 测试**：`AuditAcceptanceTest` **4/4 绿**；全量 **34 = 34 绿 / 0 红 / 0 error（首次全绿）**；真实 HTTP 20 步 → 20 条、5 要素 20/20，新增 27 行 27/27；管理员 4 次查询逐次 `AUDIT_QUERY` delta=1；普通用户查审计 403（含非法参数仍 403）；无 DDL、无新依赖、现有测试断言 0 改动
 
 ### 变更
 - P4-1-fix 只改认证链路：`AuthService`（epoch 读取/不截断查库/改密后 bump）、`SessionAuthManager`（`signIn(AuthResult)` 锁内比对）、`ActiveSessionRegistry`（同锁 register/invalidateAll、先失效后移除）、`AuthController`（仅传参）；新增 `SessionEpochRegistry`、`dto/AuthResult` 与 3 条测试。**无 DDL、无新依赖、无新状态码**，`SecurityConfig` 授权规则未动
@@ -57,6 +61,9 @@
 - P4-③ 删除文件后写入进程内墓碑，使“所有者访问已删除 id → 404”与“非所有者随机 id → 403”同时成立；未知 `/api/**` 由 `ApiFallbackController` 兜底为统一 404 JSON
 - P4-④ 新增 `crypto/MasterKeyProvider`、`crypto/AesGcmObjectCipher`、`crypto/EncryptedObject`、`crypto/Sha256`；改 `StorageService`（写前加密/读后解密）、`FileService`（上传明文摘要 + 下载四重校验）、`dto/ApiException`（`integrityFailure()` 复用 409 `INTEGRITY_FAILURE`）、`application.yml`、`tools/run-dev.ps1`。**无 DDL、无新依赖、无现有测试断言改动**
 - P4-④ 的 `files.nonce` 现在与对象头前 12 字节完全一致；`files.sha256` 始终是明文摘要；旧行若仍指向 P4-② 的明文对象，下载会因 GCM/tag 失败返回 409（按卡面不做迁移）
+- P4-⑤ 新增 `audit/AuditActions`、`audit/AuditLogEntry`、`service/AuditService`、`controller/AuditController`、`mapper/AuditLogMapper` + `resources/mapper/AuditLogMapper.xml`、`dto/AuditLogView`/`AuditLogPageView`；改 `audit/DbAuditWriter`（`REQUIRES_NEW`）、`service/AuthService`（LOGOUT/PASSWORD_CHANGE，保留两参兼容重载）、`service/FileService`、`service/PermissionService`、`controller/AuthController`、`controller/GlobalExceptionHandler`、`dto/ApiException`（`forbidden()`）。**无 DDL、无新依赖、无新状态码、无现有测试断言改动**
+- P4-⑤ 的审计查询 SQL 只有 `SELECT`，`DbAuditWriter` 只有 `INSERT`；全仓无 `UPDATE/DELETE audit_logs`，满足 I-8“审计只追加”
+- P4-⑤ 的 `GET /api/audit` 是施工卡点名的附加别名；10-spec §3.4 规范路径仍为 `/api/admin/audit-logs`，两者权限与自审计行为一致
 - P4-① 新增 `entity/User`、`mapper/UserMapper` + `resources/mapper/UserMapper.xml`、`service/AuthService`、`controller/AuthController`、`security/`（会话/CSRF 入口/限速/会话注册）、`audit/`（`AuditWriter` + DB 实现）、`dto/`（请求/响应/统一错误）；`ApiErrors` 从 `controller` 迁至 `dto`
 - P4-① `SecurityConfig` 由 P3 临时链换成真实链：会话 + CSRF + 401/302 入口 + `Cache-Control: no-store`，保留 P3 安全响应头
 - P4-① 数据源 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 三项改为**必填无默认**（10-spec §8.2）
@@ -81,7 +88,7 @@
 - **对象仍为明文**；`sha256`/`nonce` 已按 DDL 写入但下载不做 tag/SHA 校验。P4-④ 改为 `nonce(12) || ciphertext || tag(16)` 并加完整性校验
 - 列表/详情/下载/删除目前只允许所有者；VIEW/DOWNLOAD 授权、ADMIN 例外与 §3.3 的 403 统一在 P4-③
 - 缺失 id 暂统一返回 404（先满足“所有者删除后下载 404”）；P4-③ 需用墓碑/审计判定让“非所有者随机 id”回到 403，并与“存在但无权”响应逐字节一致
-- 上传/下载/删除审计事件未写；P4-⑤ 统一补
+- 上传/下载/删除审计事件未写；**已由 P4-⑤ 补齐**
 - 上传把 ≤10 MB 明文读入内存（MockMvc 与单文件上限下可接受）；P4-④ 未改流式，改用 multipart `file-size-threshold: 10MB` 避免被接受上传落明文 temp（见 P4-④ 限制）
 - MockMvc 的 `FileAcceptanceTest` 不经过容器 multipart 解析，不能验证真实 413 正文；该路径由真实 HTTP 探针覆盖（`target/review-fix-app.log`，gitignore）。P6 的 TC-R09 应保留真实 HTTP/`RANDOM_PORT` 断言
 
@@ -89,20 +96,28 @@
 - “所有者访问自己已删除文件 → 404”用进程内有界 TTL 墓碑（`DeletedFileRegistry`）实现，无 DDL；多实例/重启后降级为 403
 - R-07 的每请求状态校验落在 `SessionAuthManager.requireCurrentUser`（所有业务接口），未改 `SecurityConfig`（本卡允许清单不含 `config`）；不经过 controller 的安全链拒绝路径不额外查库
 - `PATCH /api/admin/users/{id}/status` 等管理端入口不在本卡；R-07 用测试直接改 `users.status` 验证“禁用后下一请求 401”
-- 授权列表 `GET /api/files/{id}/permissions` 未实现（卡面只列 POST/DELETE）；审计事件 `PERMISSION_GRANT`/`PERMISSION_REVOKE`/`ACCESS_DENIED` 仍待 P4-⑤
+- 授权列表 `GET /api/files/{id}/permissions` 未实现（卡面只列 POST/DELETE）；审计事件 `PERMISSION_GRANT`/`PERMISSION_REVOKE`/`ACCESS_DENIED` **已由 P4-⑤ 补齐**
 - 重复授予 upsert、ADMIN 可管理、VIEW 不能下载由代码审查 + Acl 用例覆盖；未新增专门用例
 
 ### 已知限制（P4-④）
 - 上传仍为“先读入内存（≤10 MB）再加密”，未改成流式 `CipherOutputStream`；已把 multipart `file-size-threshold` 设为 10 MB，使被接受的 10 MB 内上传不落明文 temp。超限请求可能被容器临时 spool 后 413
 - 下载在内存解密/校验（≤10 MB），符合 10-spec §4.6；不创建明文临时文件
-- `INTEGRITY_FAILURE` 审计事件尚未写库（`TAMPERED`/`NONCE_MISMATCH`/`DIGEST_MISMATCH`/`OBJECT_MISSING`），P4-⑤ 统一补；Audit 4 条仍红
+- `INTEGRITY_FAILURE` 审计事件 **已由 P4-⑤ 补齐**（`TAMPERED`/`DIGEST_MISMATCH`/`OBJECT_MISSING`；`NONCE_MISMATCH` 由存储层同一 409 路径覆盖，当前归入 `TAMPERED`）；Audit 4 条已转绿
 - “对象缺失 → 500”只有代码审查，没有独立自动化用例；TC-R26 只覆盖篡改
 - 测试依赖 `SFS_MASTER_KEY` 环境变量（用户级 `setx`），未在测试资源写密钥字面量；新终端需先注入
 - 旧 P4-② 明文对象不做迁移；本机施工时 `storage/` 不存在（0 对象），无需清空。若旧库行仍指向明文对象，下载会 409
 - Java `SecretKeySpec` 无法保证内存清零；报告不声称“密钥内存绝对不可提取”
 
+### 已知限制（P4-⑤）
+- `USER_STATUS_CHANGE` 仍无调用点：管理端 `PATCH /api/admin/users/{id}/status` 不在 P4-③/P4-⑤ 范围；14 个 action 中 13 个有真实触发，不伪造审计行
+- 拒绝审计用 `REQUIRES_NEW` 保证回滚后仍留痕，但在 NFR-01 的 20 并发写路径下可能等待 Hikari 连接（3 s）后 fail-open，丢失该条审计；P5 并发实测时重点观察
+- 成功审计行在业务事务提交前（独立事务）落库；若极晚提交失败，可能出现一行 SUCCESS 而接口 500（窗口很窄，P5 可注入验证）
+- `GET /api/audit` 别名未写入 10-spec §3.4（仅施工卡点名）；是否长期保留待复核
+- `mapper/AuditLogMapper.java` 按 10-spec §8.1 放在 `mapper/`，施工卡“允许改动”只列了对应 XML；未改任何既有 mapper
+- 手工探针与审计表证据在 `target/`（gitignore）；`mvn clean` 后需重新生成
+
 ### 计划中（P4 起）
-- P4 五模块：认证（已完成）→ 文件（已签字）→ 权限（已签字）→ 加密（施工完成，待复核）→ 审计
+- P4 五模块：认证（已完成）→ 文件（已签字）→ 权限（已签字）→ 加密（已签字）→ 审计（施工完成，待复核）
 
 ---
 
