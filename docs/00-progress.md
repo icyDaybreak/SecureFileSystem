@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-1-fix：施工完成，待复核窗口签字** |
-| 当前步骤 | 复核窗口跑审计表 §一 的 3 条命令 → 签字 → 回中台 |
-| 状态 | P4-1-fix 待验收；P4-① 签字仍挂起；P4-② 等 fix 复核通过后再开 |
-| 阻塞 | 无（只等复核签字） |
-| 今日目标 | 复核 3 条命令全过，P4-1-fix 关闭，P4-② 开工 |
+| 当前阶段 | **P4-② 文件管理**（P4-1-fix 已复核签字） |
+| 当前步骤 | 开 P4-② 施工会话：上传/列表/详情/下载/删除 → FileAcceptanceTest 6 条转绿 |
+| 状态 | P4-1-fix 已完成（签字 ✅ 2026-11-25）；P4-① 签字仍挂起；P4-② 未开始 |
+| 阻塞 | 无（P4-① 审计表需在 P4-② 进复核窗口前签好） |
+| 今日目标 | 文件模块 6 绿 → 累计 15 绿 / 14 红；拒绝的上传不落盘 |
 
 ---
 
@@ -31,7 +31,7 @@
 | P2.5 UML 设计图 | （无子会话，用户补做） | 已完成 | 6 张：用例 / 部署 / 类 / 包(架构) / 登录时序 / 下载时序，`docs/uml/` + `out/*.png` | 6 张渲染通过、中文无乱码、与 R 表一致 |
 | P3 骨架与架构评审 | `P3 骨架` | **已完成（总会话复核 ✅）** | 可启动工程（`target/secure-file-system-0.1.0-SNAPSHOT.jar`，Main-Class 已设）；9 个分层包（config/web/service/mapper/entity/security/crypto/storage/audit）；`application.yml`/`application-dev.yml`/`logback-spring.xml`；`/health`、统一错误页/JSON、P3 临时 SecurityConfig；架构评审（§2.1）；复核后 `web/` 拆为 `controller/`+`dto/` | 8080 `/health` → 200 `{"status":"UP"}`；`-DskipTests package` BUILD SUCCESS 且 jar 含 Main-Class；`test` 26/26 红、0 error；`/no-such-page` 404 正文无堆栈；mybatis 单版本无冲突；密钥/口令字面量 0 |
 | P4-① 用户与认证 | `P4-1 认证` | **待你签字**（AI 预审 ✅） | `AuthController`/`AuthService`/`UserMapper`+XML/`User`；BCrypt cost 10；`SecurityConfig` 真实会话+CSRF 链；`LoginThrottle`（LRU 10000/TTL 10min）；登录 `changeSessionId()`；改密失效全部会话；`AuditWriter`+`DbAuditWriter`（仅登录事件）；`ApiAuthenticationFilter`（未登录 API 401 / 页面 302）；数据源三项必填 | 认证 6/6 绿；全量 26 = 6 绿 / 20 红 / **0 error**；TC-S11 两类失败 401 与 429 逐字节相同；登录前后 Session id 变化；`/health` 200；口令/密钥字面量 0。**认证判定见 `docs/reviews/P4-1-认证审计表.md`** |
-| P4-①-fix 竞态与截断修复 | `P4-1-fix` | **施工完成，待复核签字** | 新增 `security/SessionEpochRegistry`、`dto/AuthResult`；改 `AuthService`（先读 epoch、查库不截断、改密后 bump）、`SessionAuthManager`（锁内比对 epoch，失败 401）、`ActiveSessionRegistry`（register/invalidateAll 同锁，先失效后移除）、`AuthController`（仅传参）；新增 3 条测试：TC-R06b/R02b/R02c；审计表 `docs/reviews/P4-1-fix-审计表.md` | 29 条 = **9 绿 / 20 红 / 0 error**（原 26 条结果不变）；3 条新测试先红后绿；手工 200 次旧口令并发登录 → 改密后 152 个会话全部 401（`max_start=0.130s`，0 个改密后会话）；33 字符别名 401、32 字符本人 200；无 DDL / 新依赖 / 新状态码 |
+| P4-①-fix 竞态与截断修复 | `P4-1-fix` | **已完成（复核签字 ✅ 2026-11-25）** | 新增 `security/SessionEpochRegistry`、`dto/AuthResult`；改 `AuthService`（先读 epoch、查库不截断、改密后 bump）、`SessionAuthManager`（锁内比对 epoch，失败 401）、`ActiveSessionRegistry`（register/invalidateAll 同锁，先失效后移除）、`AuthController`（仅传参）；新增 3 条测试：TC-R06b/R02b/R02c；审计表 `docs/reviews/P4-1-fix-审计表.md` | 29 条 = **9 绿 / 20 红 / 0 error**（原 26 条结果不变）；3 条新测试先红后绿；手工 200 次旧口令并发登录 → 改密后 152 个会话全部 401（`max_start=0.130s`，0 个改密后会话）；33 字符别名 401、32 字符本人 200；无 DDL / 新依赖 / 新状态码 |
 | P4-② 文件管理 | `P4-2 文件` | 未开始 | 上传/列表/下载/删除、元数据、存储层 | 同上 |
 | P4-③ 访问控制 | `P4-3 权限` | 未开始 | RBAC + 资源级授权、共享授权 | 越权被拒（403，不泄露存在性） |
 | P4-④ 文件安全 | `P4-4 加密` | 未开始 | AES-GCM 加解密、SHA-256 校验、密钥注入 | 磁盘密文不可读；篡改可检出 |
@@ -109,8 +109,8 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-1. 复核窗口贴「再下一张」的复核卡，按 [reviews/P4-1-fix-审计表.md](reviews/P4-1-fix-审计表.md) §一 跑 3 条命令并签字
-2. 复核回执回中台；中台收到后发 P4-② 卡
+1. 开 P4-② 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4「下一张」的卡
+2. **P4-② 进复核窗口前**，先签 [P4-1 认证审计表](reviews/P4-1-认证审计表.md)（§3 第 4 项，仍未签）
 3. `SFS_MASTER_KEY` 仍等 P4-④
 
 ---
@@ -164,3 +164,4 @@
 | 11-24 21:4x | P4-1-fix 测试：3 条新测试 3/3 绿；全量 29 = **9 绿 / 20 红 / 0 error**，原 26 条结果不变 |
 | 11-24 21:4x | P4-1-fix 手工：200 次旧口令并发登录 × 同时改密 → 152 个会话全部 401（`max_start=0.130s`、`max_latency=0.047s`、0 个改密后会话）；33 字符别名 401、32 字符本人 200；无 DDL / 新依赖 / 新状态码 |
 | 11-24 21:5x | P4-1-fix 收尾：新建审计表、更新台账 §0/§1/§2、ai-log、CHANGELOG；提交 `fix: P4-1 认证竞态与用户名截断`；等复核窗口签字 |
+| 11-25 | **P4-1-fix 复核签字通过**（commit `7062278`）：29 条 = 9 绿 / 20 红 / 0 error；并发 150 个旧口令会话改密后全 401、改密后新建 0；32 字符 200 / 33+ 401；无 DDL/新依赖/新状态码。P4-② 开工 |
