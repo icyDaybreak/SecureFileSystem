@@ -161,3 +161,4 @@
 | 11-25 20:53 | P4-5 复核修复 | F-1 CSRF 403 无审计、F-2 nonce 误记 `TAMPERED`；改 `JsonAccessDeniedHandler`/`AuditService.recordDenied`、新增 `NonceMismatchException`、`FileService` 区分原因；补 2 条回归 | Audit 6/6、全量 36/36；CSRF 2 次 403→2 行；nonce 409→`NONCE_MISMATCH` | 修复只动审计接线/原因码；未改 spec/db | `docs/reviews/P4-5-审计表.md` §九；`target/review-p4-5/*` |
 | 11-25 20:59 | P4-5 复核签字 | 用户原话“ok，签字签字”；审计表 §六 ☑ 通过，签字人 Daybreak（授权代录） | 通过；P4-⑤ 置已完成；Audit 6/6、全量 36/36；F-1/F-2 闭环 | 未改 spec/db；修复+签字提交 `e236bfc` | `docs/reviews/P4-5-审计表.md`；`target/P4-5-复核回执.txt` |
 | 11-25 22:10 | process | 复盘：整个 P4 没有任何一张卡拥有 `templates/` 页面；“前端”只存在于 03 的技术栈表与 02 的隐含描述里，阶段表 P4-①…⑤ 也没有“页面”一行 | 到 P5 前才发现 | 记 A8 并插 P4-⑦；教训：**技术栈里写了 ≠ 计划里有**；验收标准要从演示脚本反推 | 用户质疑 |
+| 11-25 21:20 | process | 中台越界：用户只要求开 P4-⑥ 卡，中台却把管理端接口与测试全写了 | 用户指出 | 已全部回滚（5 个新文件删除、2 个文件还原），工作区干净；补规则 §3.6-9“中台不写业务代码” | 用户纠正 |
