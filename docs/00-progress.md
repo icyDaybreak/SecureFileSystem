@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-⑥ 管理端账户启停**（补 R-07 缺口，之后进 P5） |
-| 当前步骤 | ① P4-⑥ 施工完成（新增 3 条绿、全量 39/0/0） ② 复核窗口签字 ③ 进 P5 |
-| 状态 | P4-④ 已完成（签字 ✅ 2026-11-25）；P4-⑤ **已完成（签字 ✅ 2026-11-25，授权代录；Audit 6/6、全量 36/36）**；P4-⑥ **施工完成，待复核签字**（3 条新测试绿，全量 39/0/0） |
-| 阻塞 | 无；`SFS_MASTER_KEY` 已在用户环境变量（P5/P6 沿用） |
-| 今日目标 | P4-⑥ 复核签字；随后进 P5（R-07 接口已补齐，`USER_STATUS_CHANGE` 已有调用点） |
+| 当前阶段 | **P4-⑦ 页面层**（Thymeleaf；P4-⑥ 已签字） |
+| 当前步骤 | ① 页面与路由（login/register/files/detail/admin-audit/admin-users） ② 表单 CSRF ③ 浏览器走通 P8 演示脚本 |
+| 状态 | P4-⑥ 已完成（签字 ✅ 2026-11-26，全量 40/0/0）；P4-⑦ 未开始（双卡已就绪） |
+| 阻塞 | 无 |
+| 今日目标 | 浏览器能完整走完演示脚本 7 步；全量测试保持 40+ 绿 |
 
 ---
 
@@ -36,7 +36,8 @@
 | P4-③ 访问控制 | `P4-3 权限` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `CR-002`（未知路径 403/302 + API 404）；`BootstrapAdminInitializer`（两键非空且用户不存在 → ADMIN/ACTIVE、BCrypt 10、不写日志/仓库）；`SessionAuthManager.requireCurrentUser` 每请求查 `users.status`，禁用即 401 + 失效该用户全部会话；`PermissionService`/`PermissionController`/`PermissionMapper`+XML/`FilePermission`/`GrantPermissionRequest`/`PermissionView`（授予/撤销/过期/重复授予 upsert）；`FileService` 的 owner/VIEW/DOWNLOAD/ADMIN 判定、列表 `EXISTS` 可见性、删除墓碑；未知 API 兜底 `ApiFallbackController`；新增 `UnknownPathAcceptanceTest`（3）与 `UserStatusAcceptanceTest`（1） | **AclAcceptanceTest 7/7 绿**（原 6/6 + 1 回归）；新增 A1 3/3、R-07 1/1 绿；全量 **34 = 27 绿 / 7 红 / 0 error**（红仅 Audit 4 + Crypto 3，P4-④/⑤ 未实现）；未知路径已登录 403 / 未登录 302 / API 404 JSON，正文无对象字节；禁用后下一请求 401 且 Session 已失效；撤销/过期后下一次访问 403；bootstrap admin 实测 `ADMIN/ACTIVE/$2a$10$/60`；修复 `06d140e`（owner 接收者 400）；复核签字 2026-11-25（授权代录）；回执 `target/P4-3-复核回执.txt` |
 | P4-④ 文件安全 | `P4-4 加密` | **已完成（签字 ✅ 2026-11-25，授权代录）** | AES-256-GCM 落盘（`nonce(12)‖ciphertext‖tag(16)`，AAD=`SFSv1`）、SHA-256 明文摘要、`MasterKeyProvider`（只读 `SFS_MASTER_KEY`，缺失/非法即启动失败）；`StorageService` 写前加密/读后解密；`FileService` 下载前 nonce+GCM+SHA+长度四重校验，失败 409 `INTEGRITY_FAILURE`、0 字节文件内容；`application.yml` multipart 10 MB 内存阈值；`tools/run-dev.ps1` 读用户级密钥 | Crypto 4/4 绿（nonce 唯一、无明文头、篡改失败、SHA 一致）；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；缺 key 启动 exit 1 且固定消息仅 1 次、无密钥值；手工 hex 无 `%PDF`/marker；篡改 1 字节 409 + 0 明文字节、恢复后 SHA 一致；仓库/配置密钥字面量 0；无 DDL/新依赖；复核签字 2026-11-25（授权代录）；回执 `target/P4-4-复核回执.txt` |
 | P4-⑤ 审计日志 | `P4-5 审计` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `audit/AuditActions`（14 action / 5 resource_type / 3 result / 19 reason 常量 + 闭合校验）、`service/AuditService`（唯一写入/查询入口、截断、fail-open）、`mapper/AuditLogMapper`+XML（只 SELECT）、`controller/AuditController`（`/api/admin/audit-logs` + 卡片别名 `/api/audit`，仅 ADMIN，默认 20、1–100、时间倒序）；`DbAuditWriter` 改 `REQUIRES_NEW`（拒绝回滚也留痕）；`AuthService` 登出/改密（成功/失败）、`FileService` 上传/下载/删除 + 403/404/409/413/缺对象、`PermissionService` 授予/撤销/拒绝转授、`GlobalExceptionHandler` 容器级 413 全部写审计 | **Audit 6/6、全量 36/36 绿**；手工 20 步→20 条，5 要素 20/20；F-1 CSRF 403 留痕（行 3273/3274）与 F-2 `NONCE_MISMATCH`（行 3278）已修复复验；普通用户 `/api/audit` 403 且 0 数据，管理员每次查询 +1；脱敏 0 命中；无 DDL、无新依赖；回执 `target/P4-5-复核回执.txt` |
-| P4-⑥ 管理端账户启停 | `P4-6 管理端` | **待验收** | 新增 `AdminUserController`（`PUT`/`PATCH /api/admin/users/{id}/status`，仅 ADMIN）、`AdminUserService`（状态校验、自锁保护、`USER_STATUS_CHANGE` 审计、禁用即 `invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins`；新增 `AdminUserStatusAcceptanceTest` 3 条；建 `docs/reviews/P4-6-审计表.md`（签字栏留空） | **3/3 绿；全量 39/0/0**；禁用后旧会话立即 401、重登 401；启用后可正常登录；审计行含 actor/资源/结果；普通用户 403；禁用自己/最后一个 ADMIN 400；无 DDL、无新依赖 |
+| P4-⑥ 管理端账户启停 | `P4-6 管理端` | **已完成（签字 ✅ 2026-11-26，授权代录）** | 新增 `AdminUserController`（`PUT`/`PATCH /api/admin/users/{id}/status`，仅 ADMIN）、`AdminUserService`（状态校验、自锁保护、`USER_STATUS_CHANGE` 审计、禁用即 `invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins`；新增 `AdminUserStatusAcceptanceTest` 3 条；建 `docs/reviews/P4-6-审计表.md`（签字栏留空） | **3/3 绿；全量 39/0/0**；禁用后旧会话立即 401、重登 401；启用后可正常登录；审计行含 actor/资源/结果；普通用户 403；禁用自己/最后一个 ADMIN 400；无 DDL、无新依赖 |
+| P4-⑦ 页面层 | `P4-7 页面` | 未开始 | Thymeleaf 6 页 + PageController + 表单 CSRF + 管理端用户列表 | 浏览器走通演示脚本 7 步；全量测试不回归 |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
@@ -158,9 +159,9 @@
 
 > P4-⑤ 已于 2026-11-25 签字（授权代录）；P4-⑥ 施工已完成，等复核窗口签字。
 
-1. 复核 P4-⑥：读 [P4-6-审计表](reviews/P4-6-审计表.md)，跑 `.\tools\mvn.cmd -q test`（期望 39/0/0）
-2. 复核签字后进 P5（[00-kickoff.md](00-kickoff.md) §4.3 双卡）
-3. 若还没跑巡览：窗口 A `.\tools\run-dev.cmd`；窗口 B `.\tools\demo-tour.cmd`（页面卡 P4-⑦ 另排）
+1. 开 P4-⑦ 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的施工卡（页面层）
+2. 交回复核包后，把同批复核卡 + 复核包一起贴进复核窗口
+3. P4-⑦ 签字后进 P5（§4.3 双卡已就绪）
 
 ---
 
@@ -235,3 +236,4 @@
 | 11-25 20:59 | **P4-⑤ 复核签字通过**（授权代录，修复提交 `e236bfc`）：F-1 CSRF 403 留痕、F-2 `NONCE_MISMATCH` 修复复验；Audit 6/6、全量 36/36；回执 `target/P4-5-复核回执.txt`；P4-⑤ 置已完成 |
 | 11-25 | **P4-⑤ 复核签字通过**（`e236bfc` / 记账 `0ea692f` / 说明 `755a8df`）：Audit 6/6、全量 36/36/0；F-1 CSRF 留痕、F-2 NONCE_MISMATCH 已修复；回执 8 条测试点入 §2.4/§2.3；校验器改为 Python 单一实现（PS 包装） |
 | 11-25 21:2x | **P4-⑥ 施工完成（待复核）**：新增 `AdminUserController`（卡面 `PUT` + 10-spec `PATCH` 同一 handler，均 ADMIN/CSRF）、`AdminUserService`（ADMIN 判定、自锁保护、`USER_STATUS_CHANGE` 成功/失败审计、禁用即 `ActiveSessionRegistry.invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins`。新增 `AdminUserStatusAcceptanceTest` 3 条；全量 **39/39 绿 / 0 红 / 0 error**。A1 闭环。无 DDL、无新依赖、现有测试断言 0 改动 |
+| 11-26 | **P4-⑥ 复核签字通过**（`8b202bb`）：全量 40/0/0；AdminUser 3/3、last-admin 单测 1/1；禁用即时生效、自锁保护、`USER_STATUS_CHANGE` 审计落地；L4–L7 已排期 |

@@ -208,72 +208,90 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 | P4-③ 访问控制 | ✅ 复核签字 | 34 = 27 绿 / 7 红 / 0 error；`docs/reviews/P4-3-审计表.md` |
 | P4-④ 文件安全 | ✅ 复核签字 | 34 = 30 绿 / 4 红 / 0 error；`docs/reviews/P4-4-审计表.md` |
 | P4-⑤ 审计日志 | ✅ 复核签字 | 36 = 36 绿 / 0 红；`docs/reviews/P4-5-审计表.md` |
+| P4-⑥ 管理端启停 | ✅ 复核签字 | 40 = 40 绿 / 0 红；`docs/reviews/P4-6-审计表.md` |
 
 ---
 
-### 4.2 当前：P4-⑥ 管理端账户启停（补 R-07 缺口）
+### 4.2 当前：P4-⑦ 页面层（Thymeleaf）
 
-#### 施工卡（贴进 `P4-6 管理端` 会话）
+#### 施工卡（贴进 `P4-7 页面` 会话）
 
 ```markdown
-【步骤卡】P4-⑥ 管理端账户启停
-目标：补上 R-07 的“管理员启用/禁用账户”接口；`USER_STATUS_CHANGE` 有调用点；
-      禁用后下一请求 401 且该用户会话被清理。**这是功能缺口，不是重构。**
+【步骤卡】P4-⑦ 页面层
+目标：浏览器能完整走完 P8 演示脚本 7 步。页面只做展示与表单，不改任何后端判定语义。
+      禁止 `th:utext`；表单必须带 CSRF。
 
 必读：
-1. docs/00-progress.md §2.4-A1（缺口说明）
-2. docs/10-spec.md §3.4（管理端接口）、§5.1（USER_STATUS_CHANGE 事件）、R-07
-3. src/main/java/com/sfs/security/ActiveSessionRegistry.java（invalidateAll）
-4. src/main/java/com/sfs/service/BootstrapAdminInitializer.java（管理员存在方式）
+1. docs/10-spec.md §3（页面 base path `/`、未登录 302 到 `/login`）、§6.6（CSP/安全头）
+2. 02-整体工作流程.md 的 P8 演示脚本（7 步）——**页面清单就是按这 7 步反推的**
+3. P4-⑥ 回执 L7：`GET /api/admin/users` + `/admin/users` 页面
+4. 现有 error 处理：`AppErrorController`（HTML 错误页已存在）
+5. 可选：如需更完整的视觉规范，加载 `deepseek-frontend-design` skill（不强求，别为美观牺牲验收）
 
 允许改动：
-- src/main/java/com/sfs/controller/AdminUserController.java（新建）
-- src/main/java/com/sfs/service/AdminUserService.java（新建）或复用 AuthService
-- src/main/java/com/sfs/mapper/UserMapper.java + resources/mapper/UserMapper.xml（新增 updateStatus/findById 已有）
-- src/main/java/com/sfs/dto/UpdateUserStatusRequest.java（新建）
+- src/main/resources/templates/**（新建）
+- src/main/resources/static/css/app.css（可选，单个文件；禁止第三方资源）
+- src/main/java/com/sfs/controller/PageController.java（新建）
+- src/main/java/com/sfs/controller/AdminUserController.java（仅新增 GET 列表）
+- src/main/java/com/sfs/service/AdminUserService.java（仅新增 list）
+- src/main/resources/application.yml（thymeleaf check-template-location: true）
 - src/test/**（只许新增）
-- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-6-审计表.md（空表）
-禁止改动：db/**（users.status 已存在）、pom.xml、10-spec、20-eval、intent、uml、其他模块、现有测试断言
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-7-审计表.md（空表）
+禁止改动：认证/授权判定、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言
 
-执行：
-1. `PUT /api/admin/users/{id}/status`，body `{"status":"ACTIVE"|"DISABLED"}`；仅 ADMIN（普通用户 403）
-2. 更新 `users.status`；`DISABLED` 时立即用 `ActiveSessionRegistry.invalidateAll(userId)`
-3. 审计 `USER_STATUS_CHANGE`（resource_type=USER，result=SUCCESS/FAILURE，reason 用现有常量）
-4. 防自锁：不能禁用自己；不能禁用最后一个启用的 ADMIN（返回 400，文案进 10-spec 已有错误体）
-5. 测试新增 3 条：
-   - 管理员禁用 B → B 下一次请求 401；B 重新登录 401
-   - 普通用户调用 → 403
-   - 管理员禁用自己 / 禁用最后一个 ADMIN → 400
-6. 跑测试
+页面清单（与 P8 演示脚本 1:1）：
+1. `GET /login`：用户名/口令表单；失败提示统一“用户名或口令错误”
+2. `GET /register`
+3. `GET /files`：分页列表（20/页）+ 上传表单 + 每行 下载/删除/共享入口
+4. `GET /files/{id}`：详情 5 项 + 共享表单（接收者/权限/过期）+ 当前授权列表
+5. `GET /admin/audit`：审计表（分页 + action/actor 过滤）
+6. `GET /admin/users`：用户列表 + 启用/禁用按钮（L7）；另需 `GET /api/admin/users` 返回列表
+7. 403/404 复用现有错误页
+
+硬约束：
+- 只用 `th:text`/`th:attr`；**`th:utext` 0 处**（验收会 grep）
+- 表单用 `th:action`，由 Spring Security 自动注入 CSRF 隐藏域；不许手写 token
+- 不引第三方 JS/CSS；CSP 保持 `default-src 'self'`
+- 未登录访问 `/files` → 302 `/login`；普通用户访问 `/admin/**` → 403
+- 文件名/备注等用户输入必须转义显示（S-03 的证据）
+
+测试（新增，不改现有）：
+- `/login` 200 且含 form
+- 未登录 `/files` → 302
+- 普通用户 `/admin/audit` → 403
+- 管理员 `/admin/users` → 200 且含“禁用”
+- **XSS 渲染**：文件名含 `<img src=x onerror=alert(1)>`，列表页含转义后的文本、不含原始 `<img`
 
 验收（全绿才算完）：
-- 新增 3 条绿；全量 **39 绿 / 0 红 / 0 error**（36 + 3）
-- 审计表能查到 USER_STATUS_CHANGE 行（含 actor/资源/结果）
-- 禁用后 B 的旧会话立即失效（401），启用后可正常登录
-- 无 DDL、无新依赖
+- 浏览器（Chrome）完整走完演示脚本 7 步，记录 URL 与结果
+- 新增测试全绿；全量 = 40 + N，0 error
+- `grep -rn "th:utext" src/main/resources/templates` → 0
+- NFR-04：Chrome / Edge / Firefox 各走一遍 6 条核心流程（手动，记录版本号）
 
-停下找人：需要新 ENUM/DDL；改现有测试断言
+停下找人：任何后端判定改动、改测试断言、引入第三方静态资源
 
 收尾：
 - 更新台账 §0/§1/§2、ai-log、CHANGELOG
-- git commit -m "feat: P4-6 管理端账户启停（R-07 收口）"
-- 输出【复核包】（审计表路径 docs/reviews/P4-6-审计表.md）
+- git commit -m "feat: P4-7 页面层（Thymeleaf）"
+- 输出【复核包】（审计表路径 docs/reviews/P4-7-审计表.md）
 ```
 
 #### 复核卡（同批下发）
 
 ```text
-【复核卡】P4-6 管理端账户启停
-卡号：P4-6
+【复核卡】P4-7 页面层
+卡号：P4-7
 配套输入：下方原样贴施工的【复核包】
 被复核：<施工给出的 commit>
-审计表：docs/reviews/P4-6-审计表.md
+审计表：docs/reviews/P4-7-审计表.md
 必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q test → 39 绿 / 0 红 / 0 error
-- 手工（命令见审计表）：管理员禁用 B → B 旧会话 401、重登 401；普通用户调用 403；禁用自己 400
+- .\tools\mvn.cmd -q test → 全量绿、0 error
+- 浏览器走 P8 演示脚本 7 步（登录→上传→磁盘密文→换账号改 URL→SQLi→XSS→审计页）
+- Select-String -Path src\main\resources\templates\* -Pattern 'th:utext' → 无结果
 特别复核项：
-- **自锁保护**：禁用自己 / 最后一个 ADMIN 必须被拒（否则系统再也没人能管）
-- **审计真的写了**：USER_STATUS_CHANGE 行有 actor/资源/结果，不是只改库
+- **XSS 真的被转义**：文件名填 `<script>`/`<img onerror>`，页面必须原样显示文本（S-03 的证据）
+- **表单带 CSRF**：查看页面源码，隐藏域存在；无 token 提交应 403
+- **未登录/越权**：未登录 /files 302，普通用户 /admin/** 403
 交付物（缺一不可）：
 1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
 2) 技术结论：建议通过 / 建议打回 / 证据不足
@@ -284,7 +302,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 
 ---
 
-### 4.3 下一张：P5 安全渗透与性能基线（P4-⑥ 完成后）
+### 4.3 再下一张：P5 安全渗透与性能基线（P4-⑦ 签字后）
 
 #### 施工卡（贴进 `P5 渗透` 会话）
 
