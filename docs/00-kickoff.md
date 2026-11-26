@@ -241,6 +241,8 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 - docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-7-审计表.md（空表）
 禁止改动：认证/授权判定、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言
 
+**先做第 0 步**：加载 `deepseek-frontend-design` skill，产出 `docs/ui-design.md`（tokens + 6 页布局），再动模板。
+
 页面清单（与 P8 演示脚本 1:1）：
 1. `GET /login`：用户名/口令表单；失败提示统一“用户名或口令错误”
 2. `GET /register`
