@@ -226,9 +226,11 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 2. 02-整体工作流程.md 的 P8 演示脚本（7 步）——**页面清单就是按这 7 步反推的**
 3. P4-⑥ 回执 L7：`GET /api/admin/users` + `/admin/users` 页面
 4. 现有 error 处理：`AppErrorController`（HTML 错误页已存在）
-5. 可选：如需更完整的视觉规范，加载 `deepseek-frontend-design` skill（不强求，别为美观牺牲验收）
+5. **必须**加载 `deepseek-frontend-design` skill（本机新增，即 dsh-frontend-design-skill），按其“先设计计划、再代码”的顺序做页面；
+   视觉可以朴素，但不许直接套默认模板样式。验收仍以功能（XSS/CSRF/权限）为准，不得为美观牺牲验收
 
 允许改动：
+- 新建 docs/ui-design.md（≤1 页：色板/字号/间距/组件规范 + 6 页布局说明；由 skill 的流程产出）
 - src/main/resources/templates/**（新建）
 - src/main/resources/static/css/app.css（可选，单个文件；禁止第三方资源）
 - src/main/java/com/sfs/controller/PageController.java（新建）
@@ -251,7 +253,8 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 硬约束：
 - 只用 `th:text`/`th:attr`；**`th:utext` 0 处**（验收会 grep）
 - 表单用 `th:action`，由 Spring Security 自动注入 CSRF 隐藏域；不许手写 token
-- 不引第三方 JS/CSS；CSP 保持 `default-src 'self'`
+- 不引第三方 JS/CSS/字体；CSP 保持 `default-src 'self'`；中文用系统字体栈
+- 6 个页面共用一套 CSS 变量（tokens），不各写各的
 - 未登录访问 `/files` → 302 `/login`；普通用户访问 `/admin/**` → 403
 - 文件名/备注等用户输入必须转义显示（S-03 的证据）
 
@@ -266,6 +269,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 - 浏览器（Chrome）完整走完演示脚本 7 步，记录 URL 与结果
 - 新增测试全绿；全量 = 40 + N，0 error
 - `grep -rn "th:utext" src/main/resources/templates` → 0
+- docs/ui-design.md 存在，模板实际使用了其中的 tokens（抽查 2 个页面）
 - NFR-04：Chrome / Edge / Firefox 各走一遍 6 条核心流程（手动，记录版本号）
 
 停下找人：任何后端判定改动、改测试断言、引入第三方静态资源
@@ -292,6 +296,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 - **XSS 真的被转义**：文件名填 `<script>`/`<img onerror>`，页面必须原样显示文本（S-03 的证据）
 - **表单带 CSRF**：查看页面源码，隐藏域存在；无 token 提交应 403
 - **未登录/越权**：未登录 /files 302，普通用户 /admin/** 403
+- **视觉规范落地**：6 页共用 tokens，无第三方资源（非阻断，但审计表要记）
 交付物（缺一不可）：
 1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
 2) 技术结论：建议通过 / 建议打回 / 证据不足
