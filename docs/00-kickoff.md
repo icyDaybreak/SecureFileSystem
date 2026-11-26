@@ -209,114 +209,18 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 | P4-④ 文件安全 | ✅ 复核签字 | 34 = 30 绿 / 4 红 / 0 error；`docs/reviews/P4-4-审计表.md` |
 | P4-⑤ 审计日志 | ✅ 复核签字 | 36 = 36 绿 / 0 红；`docs/reviews/P4-5-审计表.md` |
 | P4-⑥ 管理端启停 | ✅ 复核签字 | 40 = 40 绿 / 0 红；`docs/reviews/P4-6-审计表.md` |
+| P4-⑦ 页面层 | ✅ 复核签字 | 49 = 49 绿 / 0 红；Edge 64/64；`docs/reviews/P4-7-审计表.md` |
 
 ---
 
-### 4.2 当前：P4-⑦ 页面层（Thymeleaf）
-
-#### 施工卡（贴进 `P4-7 页面` 会话）
-
-```markdown
-【步骤卡】P4-⑦ 页面层
-目标：浏览器能完整走完 P8 演示脚本 7 步。页面只做展示与表单，不改任何后端判定语义。
-      禁止 `th:utext`；表单必须带 CSRF。
-
-必读：
-1. docs/10-spec.md §3（页面 base path `/`、未登录 302 到 `/login`）、§6.6（CSP/安全头）
-2. 02-整体工作流程.md 的 P8 演示脚本（7 步）——**页面清单就是按这 7 步反推的**
-3. P4-⑥ 回执 L7：`GET /api/admin/users` + `/admin/users` 页面
-4. 现有 error 处理：`AppErrorController`（HTML 错误页已存在）
-5. **必须**加载 `deepseek-frontend-design` skill（本机新增，即 dsh-frontend-design-skill），按其“先设计计划、再代码”的顺序做页面；
-   视觉可以朴素，但不许直接套默认模板样式。验收仍以功能（XSS/CSRF/权限）为准，不得为美观牺牲验收
-
-允许改动：
-- 新建 docs/ui-design.md（≤1 页：色板/字号/间距/组件规范 + 6 页布局说明；由 skill 的流程产出）
-- src/main/resources/templates/**（新建）
-- src/main/resources/static/css/app.css（可选，单个文件；禁止第三方资源）
-- src/main/java/com/sfs/controller/PageController.java（新建）
-- src/main/java/com/sfs/controller/AdminUserController.java（仅新增 GET 列表）
-- src/main/java/com/sfs/service/AdminUserService.java（仅新增 list）
-- src/main/resources/application.yml（thymeleaf check-template-location: true）
-- src/test/**（只许新增）
-- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-7-审计表.md（空表）
-禁止改动：认证/授权判定、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言
-
-**先做第 0 步**：加载 `deepseek-frontend-design` skill，产出 `docs/ui-design.md`（tokens + 6 页布局），再动模板。
-
-页面清单（与 P8 演示脚本 1:1）：
-1. `GET /login`：用户名/口令表单；失败提示统一“用户名或口令错误”
-2. `GET /register`
-3. `GET /files`：分页列表（20/页）+ 上传表单 + 每行 下载/删除/共享入口
-4. `GET /files/{id}`：详情 5 项 + 共享表单（接收者/权限/过期）+ 当前授权列表
-5. `GET /admin/audit`：审计表（分页 + action/actor 过滤）
-6. `GET /admin/users`：用户列表 + 启用/禁用按钮（L7）；另需 `GET /api/admin/users` 返回列表
-7. 403/404 复用现有错误页
-
-硬约束：
-- 只用 `th:text`/`th:attr`；**`th:utext` 0 处**（验收会 grep）
-- 表单用 `th:action`，由 Spring Security 自动注入 CSRF 隐藏域；不许手写 token
-- 不引第三方 JS/CSS/字体；CSP 保持 `default-src 'self'`；中文用系统字体栈
-- 6 个页面共用一套 CSS 变量（tokens），不各写各的
-- 未登录访问 `/files` → 302 `/login`；普通用户访问 `/admin/**` → 403
-- 文件名/备注等用户输入必须转义显示（S-03 的证据）
-
-测试（新增，不改现有）：
-- `/login` 200 且含 form
-- 未登录 `/files` → 302
-- 普通用户 `/admin/audit` → 403
-- 管理员 `/admin/users` → 200 且含“禁用”
-- **XSS 渲染**：文件名含 `<img src=x onerror=alert(1)>`，列表页含转义后的文本、不含原始 `<img`
-
-验收（全绿才算完）：
-- 浏览器（Chrome）完整走完演示脚本 7 步，记录 URL 与结果
-- 新增测试全绿；全量 = 40 + N，0 error
-- `grep -rn "th:utext" src/main/resources/templates` → 0
-- docs/ui-design.md 存在，模板实际使用了其中的 tokens（抽查 2 个页面）
-- NFR-04：Chrome / Edge / Firefox 各走一遍 6 条核心流程（手动，记录版本号）
-
-停下找人：任何后端判定改动、改测试断言、引入第三方静态资源
-
-收尾：
-- 更新台账 §0/§1/§2、ai-log、CHANGELOG
-- git commit -m "feat: P4-7 页面层（Thymeleaf）"
-- 输出【复核包】（审计表路径 docs/reviews/P4-7-审计表.md）
-```
-
-#### 复核卡（同批下发）
-
-```text
-【复核卡】P4-7 页面层
-卡号：P4-7
-配套输入：下方原样贴施工的【复核包】
-被复核：<施工给出的 commit>
-审计表：docs/reviews/P4-7-审计表.md
-必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q test → 全量绿、0 error
-- 浏览器走 P8 演示脚本 7 步（登录→上传→磁盘密文→换账号改 URL→SQLi→XSS→审计页）
-- Select-String -Path src\main\resources\templates\* -Pattern 'th:utext' → 无结果
-特别复核项：
-- **XSS 真的被转义**：文件名填 `<script>`/`<img onerror>`，页面必须原样显示文本（S-03 的证据）
-- **表单带 CSRF**：查看页面源码，隐藏域存在；无 token 提交应 403
-- **未登录/越权**：未登录 /files 302，普通用户 /admin/** 403
-- **视觉规范落地**：6 页共用 tokens，无第三方资源（非阻断，但审计表要记）
-交付物（缺一不可）：
-1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
-2) 技术结论：建议通过 / 建议打回 / 证据不足
-3) 【增加可靠的测试点】≤8 条
-禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
-流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
-```
-
----
-
-### 4.3 再下一张：P5 安全渗透与性能基线（P4-⑦ 签字后）
+### 4.2 当前：P5 安全渗透与性能基线
 
 #### 施工卡（贴进 `P5 渗透` 会话）
 
 ```markdown
 【步骤卡】P5 安全渗透与性能基线
 目标：S-01…S-13 每条都有"做法 + 结果 + 证据"；NFR-01/02 有实测数据；8 条加密测试点落地；
-      全量测试保持 36/36 不变。
+      全量测试全绿（当前 49，允许新增）。
 
 必读：
 1. docs/00-progress.md §2.3（加密 8 条）、§2.4（累积待办）
@@ -333,18 +237,21 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 禁止改动：业务代码（发现缺陷先登记，交中台开 fix 卡）、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言
 
 执行：
+0. **开工先做两件账**：按 A5 清理共享库测试数据（F-5，2026-11-28 18:00 前）；
+   把 P4-⑦ 复核文档 §8 的 8 条测试点落地（F-6，2026-11-27 18:00 前）。
 1. 逐条跑 S-01…S-13：按 20-eval 的输入与判据，每条写 docs/evidence/S-xx.md：
    攻击做法（命令原文）→ 实际响应 → 是否泄露 → 结论
 2. 性能：NFR-01 20 并发 10 分钟（5 上传 + 5 下载 + 10 浏览），记录 5xx 数、失败率；
    NFR-02 取登录/列表/10MB 下载 p95
 3. 8 条加密测试点：能自动化的写成 JUnit，不能的写探测脚本（放 tools/）
 4. 发现缺陷：登记 docs/evidence/defects.md（编号/复现/影响/建议），**不改业务代码**
+4b. 审计写失败注入（P4-⑥ 回执 L6）：让 AuditWriter 抛异常，确认 fail-open 取舍与提交顺序，结果入 evidence
 5. 汇总：S 表 13 行 + 性能表 + 缺陷表
 
 验收（全绿才算完）：
 - 13 条 S 全有 evidence 文件，无“未测”
 - NFR-01：5xx = 0、失败率 ≤ 1%；NFR-02 达标（不达标必须在审计表写原因与数字）
-- 全量测试仍 36/36
+- 全量测试全绿（当前 49，允许新增）
 - 缺陷全部登记（0 条也要写“无”）
 
 停下找人：改业务代码、DDL、新依赖、任何“为了过测试”的改动
@@ -364,7 +271,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 被复核：<施工给出的 commit>
 审计表：docs/reviews/P5-审计表.md
 必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q test → 36 绿 / 0 红 / 0 error
+- .\tools\mvn.cmd -q test → 全量绿（当前 49，允许新增）/ 0 error
 - 抽查 3 条 evidence：按文件里的命令亲自复现一次
 - 性能：复跑一次 20 并发（至少 60s 短跑）确认量级一致
 特别复核项：
@@ -379,7 +286,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```
 
-### 4.4 归档
+### 4.3 归档
 
 - 历史施工卡、复核卡（P4-1-fix、P4-② 等）全文在 git 历史：`git log -p docs/00-kickoff.md`
 - 对应审计表：`docs/reviews/` 下按卡号命名
