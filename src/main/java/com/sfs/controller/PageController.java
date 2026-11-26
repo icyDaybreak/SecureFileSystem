@@ -189,7 +189,7 @@ public class PageController {
     }
 
     @PostMapping("/files")
-    public String upload(@RequestParam(value = "file", required = false) MultipartFile file,
+    public Object upload(@RequestParam(value = "file", required = false) MultipartFile file,
                          RedirectAttributes redirect) {
         AuthenticatedUser user = sessionAuthManager.requireCurrentUser();
         if (file == null) {
@@ -200,6 +200,13 @@ public class PageController {
             fileService.upload(user, file);
             redirect.addFlashAttribute("flashNotice", "文件已上传");
         } catch (ApiException failure) {
+            if (failure.status() == HttpStatus.PAYLOAD_TOO_LARGE.value()) {
+                // CR-003: with the container cap above 10 MB, a browser
+                // 10 MB + 1 upload reaches this branch. A real 413 page keeps
+                // the status the API also returns; the message is unchanged
+                // and FileService already wrote the OVERSIZE audit row.
+                return AppErrorController.html(413, failure.error().message());
+            }
             redirect.addFlashAttribute("flashError", failure.error().message());
         }
         return "redirect:/files";
@@ -467,14 +474,18 @@ public class PageController {
     }
 
     /**
-     * Container-level multipart cap (10-spec §3.6.2). The service-level cap is
-     * an {@link ApiException} caught by {@link #upload}, but Tomcat rejects an
-     * over-limit part before the service runs. Unlike the JSON API this stays a
-     * page: redirect back to the list with the same frozen message, so the list
-     * (and the upload form) remains usable instead of becoming a dead-end 413.
+     * Container-level multipart cap (10-spec §3.6.2, CR-003). The service-level
+     * 10 MB cap is an {@link ApiException} caught by {@link #upload}, but a
+     * part between 12 MB and 13 MB is rejected by the container before the
+     * service runs. Unlike the JSON API this stays a page: redirect back to the
+     * list with the same frozen message, so the list (and the upload form)
+     * remains usable instead of becoming a dead-end 413 event. This path never
+     * reaches {@link FileService}, so it writes its own OVERSIZE audit row.
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public String uploadTooLarge(RedirectAttributes redirect) {
+        auditService.recordCurrentActor(AuditActions.FILE_UPLOAD, AuditActions.FILE,
+                null, AuditActions.DENIED, AuditActions.OVERSIZE);
         redirect.addFlashAttribute("flashError", ApiErrors.PAYLOAD_TOO_LARGE.message());
         return "redirect:/files";
     }

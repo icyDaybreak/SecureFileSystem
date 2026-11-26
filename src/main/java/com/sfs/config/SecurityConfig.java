@@ -1,8 +1,11 @@
 package com.sfs.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sfs.security.ApiAuthenticationFilter;
 import com.sfs.security.JsonAccessDeniedHandler;
 import com.sfs.security.JsonAuthenticationEntryPoint;
+import com.sfs.security.UploadSizeGuardFilter;
+import com.sfs.service.AuditService;
 import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -71,7 +74,9 @@ public class SecurityConfig {
                                                    SecurityContextRepository securityContextRepository,
                                                    CsrfTokenRepository csrfTokenRepository,
                                                    JsonAuthenticationEntryPoint authenticationEntryPoint,
-                                                   JsonAccessDeniedHandler accessDeniedHandler) throws Exception {
+                                                   JsonAccessDeniedHandler accessDeniedHandler,
+                                                   AuditService auditService,
+                                                   ObjectMapper objectMapper) throws Exception {
         http
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokenRepository))
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -90,6 +95,10 @@ public class SecurityConfig {
                 // R-08: unauthenticated API calls must be 401 even for
                 // state-changing methods that would otherwise fail CSRF first.
                 .addFilterBefore(new ApiAuthenticationFilter(authenticationEntryPoint), CsrfFilter.class)
+                // CR-003: reject a multipart body above the container request
+                // cap before CSRF triggers parsing. Authenticated only; the
+                // anonymous 401/302 answer still comes from the chain.
+                .addFilterBefore(new UploadSizeGuardFilter(auditService, objectMapper), CsrfFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/health", "/api/auth/csrf",
                                 "/api/auth/register", "/api/auth/login",

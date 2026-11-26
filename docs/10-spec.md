@@ -937,6 +937,9 @@ GET /api/files/{id}/content
 - 获取：`GET /api/auth/csrf`；页面由 Thymeleaf 自动注入隐藏域。
 - 失败：403 `{"code":"FORBIDDEN","message":"拒绝访问"}`；不执行业务逻辑；数据 0 变化。
 - Cookie `SameSite=Lax` 作为第二道防线。
+- **超限上传的读取顺序（CR-003）**：容器 `max-file-size/max-request-size` 为 12 MB/13 MB，仅用于让
+  `CsrfFilter` 读完 multipart 中的 `_csrf`；业务上限仍是 10,485,760 字节，由 `FileService` 判定。
+  `Content-Length > 13 MB` 的请求由 `UploadSizeGuardFilter` 在解析前 413 拒绝。本备注不改变上述任何 CSRF 语义。
 
 ### 6.5 授权判定位置
 
@@ -1017,6 +1020,13 @@ GET /api/files/{id}/content
 - 文件名、备注、共享说明按不可信文本处理；页面显示时转义。
 - CSP 禁止内联脚本；禁止 `eval`。
 
+#### 6.7.7 上传上限与 413 审计（CR-003）
+
+- 业务上限不变：`1..10,485,760` 字节，超限 413 `文件超过 10 MB 限制`，判定在 `FileService`。
+- 容器上限 `max-file-size: 12MB` / `max-request-size: 13MB` 只用于让 CSRF 读取 multipart token；
+  `Content-Length > 13 MB` 的 multipart 请求由 guard 在解析前 413（浏览器 HTML / 程序 JSON）。
+- 页面级 413（应用层、容器 `uploadTooLarge`、guard）均写 `FILE_UPLOAD / FILE / DENIED / OVERSIZE`。
+
 ---
 
 ## 7. 非功能需求与并发模型（NFR-01 可执行参数）
@@ -1066,8 +1076,8 @@ server:
 spring:
   servlet:
     multipart:
-      max-file-size: 10MB      # = 10485760
-      max-request-size: 11MB
+      max-file-size: 12MB      # 容器上限（CR-003）；业务上限 10,485,760 见 §6.7.7
+      max-request-size: 13MB
       location: ${SFS_STORAGE_ROOT:./storage}/tmp
   datasource:
     hikari:
