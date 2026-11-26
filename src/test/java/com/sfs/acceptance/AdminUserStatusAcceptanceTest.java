@@ -10,12 +10,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,8 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Only HTTP/DB behaviour is asserted: the response fields, the immediate
  * death of the target's old session, the disabled-login 401, the
- * {@code USER_STATUS_CHANGE} audit row and the anti-lockout 400s. No internal
- * class or method name is referenced.</p>
+ * {@code USER_STATUS_CHANGE} audit row and the self-disable 400. The dedicated
+ * last-ACTIVE-admin guard is covered by {@code AdminUserServiceLockoutUnitTest},
+ * so this class never disables the other admins in the shared dev database.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -124,14 +122,13 @@ class AdminUserStatusAcceptanceTest extends AcceptanceTestSupport {
     }
 
     @Test
-    void adminCannotDisableSelfEvenWhenItIsTheLastActiveAdmin() throws Exception {
-        String username = uniqueUsername("lastadmin");
+    void adminCannotDisableSelf() throws Exception {
+        String username = uniqueUsername("selfadmin");
         String password = generatedPassword();
         long userId = register(username, password);
         jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", userId);
         MockHttpSession admin = login(username, password);
 
-        // Ordinary self-disable: rejected with the frozen §3.8.2 message.
         MvcResult self = changeStatus(admin, userId, "DISABLED");
         assertEquals(400, self.getResponse().getStatus());
         assertEquals("VALIDATION_ERROR", json(self).get("code").asText());
@@ -151,44 +148,12 @@ class AdminUserStatusAcceptanceTest extends AcceptanceTestSupport {
         assertEquals(Long.toString(userId), failureAudit.get("resource_id"));
         assertEquals("FAILURE", failureAudit.get("result"));
 
-        // Isolate this admin as the only ACTIVE ADMIN, then try again: the
-        // last-admin guard must also answer 400 and leave the account usable.
-        List<Map<String, Object>> otherAdmins = jdbcTemplate.queryForList(
-                "SELECT id, status FROM users WHERE role = 'ADMIN' AND id <> ?", userId);
-        try {
-            jdbcTemplate.update(
-                    "UPDATE users SET status = 'DISABLED' WHERE role = 'ADMIN' AND id <> ?", userId);
-            jdbcTemplate.update("UPDATE users SET status = 'ACTIVE' WHERE id = ?", userId);
-            Long activeAdmins = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE'",
-                    Long.class);
-            assertNotNull(activeAdmins);
-            assertEquals(1L, activeAdmins.longValue(),
-                    "test precondition: the caller must be the last ACTIVE ADMIN");
-
-            MvcResult last = changeStatus(admin, userId, "DISABLED");
-            assertEquals(400, last.getResponse().getStatus());
-            assertEquals("VALIDATION_ERROR", json(last).get("code").asText());
-            assertEquals("不能禁用当前管理员账户", json(last).get("message").asText());
-            assertEquals("ACTIVE", statusOf(userId),
-                    "the last active admin must remain ACTIVE (no lockout)");
-            assertFalse(admin.isInvalid(), "a rejected self-disable must not kill the caller's session");
-            mockMvc.perform(get("/api/auth/me").session(admin))
-                    .andExpect(status().isOk());
-
-            Long failureRows = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM audit_logs WHERE action='USER_STATUS_CHANGE' "
-                            + "AND result='FAILURE' AND resource_id=?",
-                    Long.class, Long.toString(userId));
-            assertNotNull(failureRows);
-            assertTrue(failureRows.longValue() >= 2,
-                    "both rejected attempts must be audited as USER_STATUS_CHANGE/FAILURE");
-        } finally {
-            for (Map<String, Object> row : otherAdmins) {
-                jdbcTemplate.update("UPDATE users SET status = ? WHERE id = ?",
-                        row.get("status"), row.get("id"));
-            }
-        }
+        Long failureRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_logs WHERE action='USER_STATUS_CHANGE' "
+                        + "AND result='FAILURE' AND resource_id=?",
+                Long.class, Long.toString(userId));
+        assertEquals(1L, failureRows.longValue(),
+                "the rejected self-disable must be audited exactly once");
     }
 
     private MvcResult changeStatus(MockHttpSession session, long userId, String status)
