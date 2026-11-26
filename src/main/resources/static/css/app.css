@@ -223,6 +223,20 @@ ul {
     margin-top: var(--space-2);
 }
 
+/* Standalone HTML error page (server-rendered, no JavaScript). */
+.error-page {
+    max-width: 560px;
+    padding-top: var(--space-7);
+}
+
+.error-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    margin-top: var(--space-5);
+}
+
 .page-meta {
     font-size: var(--text-sm);
     color: var(--muted);
@@ -449,6 +463,14 @@ select:focus {
     flex: 0 0 330px;
     width: 330px;
     max-width: 100%;
+}
+
+.upload-form .upload-hint {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
 }
 
 .upload-form input[type="file"] {

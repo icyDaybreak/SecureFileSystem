@@ -5,6 +5,7 @@ import com.sfs.dto.ApiError;
 import com.sfs.dto.ApiErrors;
 import com.sfs.dto.ApiException;
 import com.sfs.service.AuditService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,12 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  * Translates exceptions thrown by REST controllers into the fixed 10-spec §3.2
  * body. Page controllers are intentionally excluded so HTML pages keep the HTML
  * error page.
+ *
+ * <p>Response negotiation (P4-⑦-fix): when a browser-style request
+ * ({@code Accept} contains {@code text/html}) hits an API 403/404/409/413, the
+ * answer is the same small HTML page as {@link AppErrorController}; 401
+ * redirects to {@code /login}. Requests sending a wildcard or JSON keep the
+ * frozen JSON body byte-for-byte.</p>
  */
 @RestControllerAdvice(annotations = RestController.class)
 public class GlobalExceptionHandler {
@@ -36,7 +43,15 @@ public class GlobalExceptionHandler {
 
     /** Expected business/auth outcome: status + frozen body, nothing else. */
     @ExceptionHandler(ApiException.class)
-    public ResponseEntity<ApiError> handleApiException(ApiException exception) {
+    public ResponseEntity<?> handleApiException(ApiException exception, HttpServletRequest request) {
+        if (AppErrorController.wantsHtml(request)) {
+            if (exception.status() == 401) {
+                return AppErrorController.redirectToLogin();
+            }
+            if (isHtmlStatus(exception.status())) {
+                return AppErrorController.html(exception.status(), exception.error().message());
+            }
+        }
         return ApiErrors.json(exception.status(), exception.error());
     }
 
@@ -63,9 +78,13 @@ public class GlobalExceptionHandler {
      * service-level oversize branch never runs on this path.
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiError> handleUploadTooLarge(MaxUploadSizeExceededException exception) {
+    public ResponseEntity<?> handleUploadTooLarge(MaxUploadSizeExceededException exception,
+                                                  HttpServletRequest request) {
         auditService.recordCurrentActor(AuditActions.FILE_UPLOAD, AuditActions.FILE,
                 null, AuditActions.DENIED, AuditActions.OVERSIZE);
+        if (AppErrorController.wantsHtml(request)) {
+            return AppErrorController.html(413, ApiErrors.PAYLOAD_TOO_LARGE.message());
+        }
         return ApiErrors.json(413, ApiErrors.PAYLOAD_TOO_LARGE);
     }
 
@@ -77,5 +96,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleUnexpected(Exception exception) {
         log.error("Unhandled REST exception class={}", exception.getClass().getName());
         return ApiErrors.json(500, ApiErrors.INTERNAL_ERROR);
+    }
+
+    /** Statuses the card renders as HTML for browser-style API requests. */
+    private static boolean isHtmlStatus(int status) {
+        return status == 403 || status == 404 || status == 409 || status == 413;
     }
 }

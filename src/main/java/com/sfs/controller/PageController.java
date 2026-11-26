@@ -1,6 +1,7 @@
 package com.sfs.controller;
 
 import com.sfs.audit.AuditActions;
+import com.sfs.dto.ApiErrors;
 import com.sfs.dto.ApiException;
 import com.sfs.dto.AuditLogPageView;
 import com.sfs.dto.AuthResult;
@@ -34,7 +35,6 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -442,7 +442,13 @@ public class PageController {
 
     private static ResponseStatusException pageError(ApiException failure) {
         HttpStatus status = HttpStatus.resolve(failure.status());
-        return new ResponseStatusException(status == null ? HttpStatus.INTERNAL_SERVER_ERROR : status);
+        // Keep the frozen ApiError reason so the HTML error page can show the
+        // precise sentence (e.g. "文件不存在或无权访问") instead of a generic
+        // status label. AppErrorController only renders reasons it recognizes
+        // as ApiError constants, never arbitrary exception text.
+        return new ResponseStatusException(
+                status == null ? HttpStatus.INTERNAL_SERVER_ERROR : status,
+                failure.error().message());
     }
 
     private static void addChrome(Model model) {
@@ -460,10 +466,17 @@ public class PageController {
         model.addAttribute("isAdmin", "ADMIN".equals(user.role()));
     }
 
-    /** Container-level multipart cap (10-spec §3.6.2): HTML 413, not 500. */
+    /**
+     * Container-level multipart cap (10-spec §3.6.2). The service-level cap is
+     * an {@link ApiException} caught by {@link #upload}, but Tomcat rejects an
+     * over-limit part before the service runs. Unlike the JSON API this stays a
+     * page: redirect back to the list with the same frozen message, so the list
+     * (and the upload form) remains usable instead of becoming a dead-end 413.
+     */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public void uploadTooLarge(HttpServletResponse response) throws IOException {
-        response.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+    public String uploadTooLarge(RedirectAttributes redirect) {
+        redirect.addFlashAttribute("flashError", ApiErrors.PAYLOAD_TOO_LARGE.message());
+        return "redirect:/files";
     }
 
     /** Display-only label for the audit action filter. */
