@@ -213,7 +213,79 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 
 ---
 
-### 4.2 当前：P5 安全渗透与性能基线
+### 4.2 当前：P4-⑦-fix 上传提示与拒绝回显
+
+#### 施工卡（贴进 `P4-7-fix 上传提示` 会话）
+
+```markdown
+【步骤卡】P4-⑦-fix 上传提示
+目标：上传前就告诉用户“能传什么、多大”；被拒时在页面上说清原因。
+      **只改展示层，不动 ContentTypeDetector 的判定逻辑。**
+
+必读：
+1. docs/10-spec.md §6.7.2（8 类白名单 + 魔数）、R-09/R-10
+2. src/main/resources/templates/files.html（上传区只有裸 input，无提示）
+3. src/main/java/com/sfs/controller/PageController.java（POST /files 的现状）
+4. src/main/java/com/sfs/storage/ContentTypeDetector.java:194（唯一提示语只有“不支持的文件类型”）
+
+允许改动：
+- src/main/resources/templates/files.html（上传区文案 + accept 属性）
+- src/main/resources/static/css/app.css（仅样式）
+- src/main/java/com/sfs/controller/PageController.java（捕获 ApiException 回显到 model，**不改 JSON 通道**）
+- src/test/**（只许新增）
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-7-fix-审计表.md（空表）
+禁止改动：ContentTypeDetector / FileService / SecurityConfig / db / pom / 10-spec / 20-eval / 现有断言
+
+执行：
+1. 上传区加静态提示，与 R-10 一字不差：
+   “支持 PDF / DOCX / TXT / PNG / JPG / JPEG / CSV / ZIP；单文件 ≤ 10 MB”
+   （10 MB 写死会与配置漂移——从配置读，或至少加注释指向 10-spec）
+2. `<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.csv,.zip">`
+   ——客户端过滤只是提示，**服务端校验一条都不能少**
+3. POST /files 捕获 ApiException（400/413），把 message 回显到页面（保留用户已填信息不必要，文件本来就不会保留）
+   注意：不能改成“只返回错误页”，列表要能继续用
+4. 拒绝时的文案保持服务端来源（“不支持的文件类型”/“文件超过 10 MB 限制”），不要在前端另编一套
+5. 测试：页面含 8 类文案；accept 属性存在；上传 .exe 后页面/响应包含“不支持的文件类型”
+
+验收（全绿才算完）：
+- 新增测试绿；全量 49 + N 绿 / 0 error
+- 手动：选文件对话框默认只显示 8 类；强行拖一个 .exe 上传，页面提示原因且列表正常
+- ContentTypeDetector 判定逻辑 0 改动（diff 可证）
+
+停下找人：要放宽白名单（那是改需求，走 CR + 改 R-10/spec/测试）
+
+收尾：
+- 更新台账 §0/§1/§2、ai-log、CHANGELOG
+- git commit -m "fix: P4-7-fix 上传提示与拒绝回显"
+- 输出【复核包】（审计表路径 docs/reviews/P4-7-fix-审计表.md）
+```
+
+#### 复核卡（同批下发）
+
+```text
+【复核卡】P4-7-fix 上传提示
+卡号：P4-7-fix
+配套输入：下方原样贴施工的【复核包】
+被复核：<施工给出的 commit>
+审计表：docs/reviews/P4-7-fix-审计表.md
+必跑命令（与施工卡验收段一致）：
+- .\tools\mvn.cmd -q test → 全量绿（当前 49，允许新增）
+- 浏览器打开 /files：提示文案与 accept 属性可见
+- 选择一个 .exe 上传 → 页面给出原因，列表仍可用
+特别复核项：
+- **提示与校验一致**：页面写的 8 类 / 10 MB 必须与服务端判定完全一致（改一处就两边一起改）
+- **没有放宽白名单**：ContentTypeDetector diff 为 0
+交付物（缺一不可）：
+1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
+2) 技术结论：建议通过 / 建议打回 / 证据不足
+3) 【增加可靠的测试点】≤8 条
+禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
+流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
+```
+
+---
+
+### 4.3 再下一张：P5 安全渗透与性能基线（P4-⑦-fix 之后）
 
 #### 施工卡（贴进 `P5 渗透` 会话）
 
@@ -286,7 +358,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```
 
-### 4.3 归档
+### 4.4 归档
 
 - 历史施工卡、复核卡（P4-1-fix、P4-② 等）全文在 git 历史：`git log -p docs/00-kickoff.md`
 - 对应审计表：`docs/reviews/` 下按卡号命名

@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P5 渗透与验证**（P4-⑦ 已签字；待 P5 双卡开工） |
-| 当前步骤 | P4-⑦ 已完成（F-1 整改 `de94adb`；全量 49/49）；下一步 P5 双卡 |
-| 状态 | P4-⑦ **已签通过（2026-11-26，授权代录）**；全量 49/49；Chrome 按用户决定暂缓；F-5/F-6 定时 |
-| 阻塞 | 无（Chrome 用户决定暂缓，不作阻塞；F-5 2026-11-28 18:00 / F-6 2026-11-27 18:00 按期） |
-| 今日目标 | P4-⑦ 签字完成；F-6 2026-11-27 18:00、F-5 2026-11-28 18:00 前完成 |
+| 当前阶段 | **P4-⑦-fix 上传提示**（P5 之前的小修） |
+| 当前步骤 | 上传页写明白名单与 10 MB 上限；被拒时页面回显原因 |
+| 状态 | P4-⑦ 已签（49/49）；P4-⑦-fix 未开始（双卡已就绪）；P5 排在其后 |
+| 阻塞 | 无；F-6 截止 11-27 18:00、F-5 截止 11-28 18:00 |
+| 今日目标 | 固定“先提示、后校验”；全量测试不回归 |
 
 ---
 
@@ -38,6 +38,7 @@
 | P4-⑤ 审计日志 | `P4-5 审计` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `audit/AuditActions`（14 action / 5 resource_type / 3 result / 19 reason 常量 + 闭合校验）、`service/AuditService`（唯一写入/查询入口、截断、fail-open）、`mapper/AuditLogMapper`+XML（只 SELECT）、`controller/AuditController`（`/api/admin/audit-logs` + 卡片别名 `/api/audit`，仅 ADMIN，默认 20、1–100、时间倒序）；`DbAuditWriter` 改 `REQUIRES_NEW`（拒绝回滚也留痕）；`AuthService` 登出/改密（成功/失败）、`FileService` 上传/下载/删除 + 403/404/409/413/缺对象、`PermissionService` 授予/撤销/拒绝转授、`GlobalExceptionHandler` 容器级 413 全部写审计 | **Audit 6/6、全量 36/36 绿**；手工 20 步→20 条，5 要素 20/20；F-1 CSRF 403 留痕（行 3273/3274）与 F-2 `NONCE_MISMATCH`（行 3278）已修复复验；普通用户 `/api/audit` 403 且 0 数据，管理员每次查询 +1；脱敏 0 命中；无 DDL、无新依赖；回执 `target/P4-5-复核回执.txt` |
 | P4-⑥ 管理端账户启停 | `P4-6 管理端` | **已完成（签字 ✅ 2026-11-26，授权代录）** | 新增 `AdminUserController`（`PUT`/`PATCH /api/admin/users/{id}/status`，仅 ADMIN）、`AdminUserService`（状态校验、自锁保护、`USER_STATUS_CHANGE` 审计、禁用即 `invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins`；新增 `AdminUserStatusAcceptanceTest` 3 条；建 `docs/reviews/P4-6-审计表.md`（签字栏留空） | **3/3 绿；全量 39/0/0**；禁用后旧会话立即 401、重登 401；启用后可正常登录；审计行含 actor/资源/结果；普通用户 403；禁用自己/最后一个 ADMIN 400；无 DDL、无新依赖 |
 | P4-⑦ 页面层 | `P4-7 页面` | **已完成（签字 ✅ 2026-11-26，授权代录）** | `templates/` 6 页 + `static/css/app.css`（tokens）+ `PageController`（页面表单/详情/审计/用户/退出）；`AdminUserController` 新增 `GET /api/admin/users`、`AdminUserService.list`；`UserMapper`/`PermissionMapper` 只读分页/授权列表；`docs/ui-design.md`；`PageAcceptanceTest` 9 条（含 F-1 回归）；F-1 整改 `de94adb` | 全量 **49/49**；XSS 文件名转义、CSRF 隐藏域、未登录 302、普通用户 403（含 `?page=abc`）全绿；Edge 158 独立 64/64，P8 7 步 + NFR-04 六流程；Firefox 施工侧 40/40；Chrome 按用户 2026-11-26 决定暂缓；F-5/F-6 定时 |
+| P4-⑦-fix 上传提示 | `P4-7-fix 上传提示` | 未开始 | 上传区文案 + accept + 拒绝回显（不动白名单） | 提示与服务端一致；全量不回归 |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
@@ -161,9 +162,9 @@
 
 > P4-⑥/P4-⑦ 均已签字（2026-11-26，授权代录）；Chrome 按用户决定暂缓；F-5/F-6 为签字后定时点。
 
-1. F-6 测试点：2026-11-27 18:00 前把复核文档 §8 的 8 条落地（test-only）。
-2. F-5 共享库清理：2026-11-28 18:00 前按 P5 A5 完成；P5 开工前确认窗口。
-3. 进入 P5 双卡（[00-kickoff.md](00-kickoff.md) §4.2 已就绪）；P4-⑦ 证据见 `target/review-p4-7/` 与 `target/P4-7-复核回执.txt`。
+1. 开 P4-⑦-fix 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的卡（上传提示，只改展示层）
+2. 复核签字后进 P5；**F-6 11-27 18:00、F-5 11-28 18:00** 两个定时点不变
+3. P4-⑦ 证据仍在 `target/review-p4-7/` 与 `target/P4-7-复核回执.txt`
 
 ---
 
@@ -242,3 +243,4 @@
 | 11-26 | **P4-⑦ 页面层施工完成（待复核）**：加载 `deepseek-frontend-design` skill，先产出 `docs/ui-design.md`（tokens + 6 页布局）再写模板；新增 6 页 + `static/css/app.css` + `PageController`；`AdminUserController` 补 `GET /api/admin/users`、`AdminUserService.list`；只读扩展 `UserMapper.findPage/countAll`、`PermissionMapper.findActiveByFile`、`PermissionService.listActive`（复用既有 owner/ADMIN 判定，未改判定语义）；`check-template-location: true`；新增 `PageAcceptanceTest` 8 条，全量 **48/48 绿 / 0 error** |
 | 11-26 | **P4-⑦ 浏览器自测**：Edge 158 走完 P8 演示 7 步（登录→上传→磁盘密文→换账号改 URL 403→SQLi 失败→XSS 转义→审计页）；Edge/Firefox 160 各走完 NFR-04 六条核心流程（注册/登录/上传/列表/下载/授权）；`th:utext` 0；Chrome 本机未安装，§0 记为待补 |
 | 11-26 | **P4-⑦ 复核签字通过（授权代录）**：F-1 `/admin/users?page=abc` 400 已由 `de94adb` 整改（`requireListAccess` 先于 `parsePage`，新增回归测试）；全量 **49/49**、`PageAcceptanceTest` 9/9；Edge 158 独立 64/64；Chrome 按用户原话「啊Chrome我没有 就先算了」暂缓；F-5 2026-11-28 18:00、F-6 2026-11-27 18:00 定时；回执 `target/P4-7-复核回执.txt` |
+| 11-26 | **插 P4-⑦-fix**：用户反馈“上传前没提示文件类型”——白名单只在服务端，用户被拒后才知道；开小卡补上传提示 + accept + 拒绝回显，限定只改展示层 |
