@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-⑦-fix 已完成；P5 安全渗透与性能基线（待开）** |
-| 当前步骤 | P4-⑦-fix 已按用户原话签字（2026-11-26，授权代录）；遗留 L1–L6 已全部写入回执；P5 开工前先处理/登记 L1 CSRF 先手 CR |
-| 状态 | P4-⑦ 已签（49/49）；P4-⑦-fix 已签（56/56）；P5 未开始 |
-| 阻塞 | 无；L1 浏览器 multipart `10 MB+1` 先被 CSRF 过滤（需单开 CR）；L3 真实浏览器 UI 未实测；F-6 截止 11-27 18:00、F-5 截止 11-28 18:00 |
-| 今日目标 | P4-⑦-fix 签字收口；回执落盘；P5 开工前确认 L1 处理方式 |
+| 当前阶段 | **P4-cleanup-A（L1/L2/L5）**：浏览器超限 413 + 审计 + 换行符 |
+| 当前步骤 | ① CR-003 ② 容器 12/13 MB + UploadSizeGuardFilter ③ 页面 413 写 OVERSIZE ④ AppErrorController 还原 CRLF |
+| 状态 | P4-⑦-fix 已签（56/56）；cleanup-A/B 双卡已开；P5 排在其后 |
+| 阻塞 | 无（L1 已定方案1；设计要点：抬容器上限让解析完成，业务仍限 10 MB） |
+| 今日目标 | 浏览器 10 MB+1 → 413 页面；全量 59 绿 |
 
 ---
 
@@ -39,6 +39,8 @@
 | P4-⑥ 管理端账户启停 | `P4-6 管理端` | **已完成（签字 ✅ 2026-11-26，授权代录）** | 新增 `AdminUserController`（`PUT`/`PATCH /api/admin/users/{id}/status`，仅 ADMIN）、`AdminUserService`（状态校验、自锁保护、`USER_STATUS_CHANGE` 审计、禁用即 `invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins`；新增 `AdminUserStatusAcceptanceTest` 3 条；建 `docs/reviews/P4-6-审计表.md`（签字栏留空） | **3/3 绿；全量 39/0/0**；禁用后旧会话立即 401、重登 401；启用后可正常登录；审计行含 actor/资源/结果；普通用户 403；禁用自己/最后一个 ADMIN 400；无 DDL、无新依赖 |
 | P4-⑦ 页面层 | `P4-7 页面` | **已完成（签字 ✅ 2026-11-26，授权代录）** | `templates/` 6 页 + `static/css/app.css`（tokens）+ `PageController`（页面表单/详情/审计/用户/退出）；`AdminUserController` 新增 `GET /api/admin/users`、`AdminUserService.list`；`UserMapper`/`PermissionMapper` 只读分页/授权列表；`docs/ui-design.md`；`PageAcceptanceTest` 9 条（含 F-1 回归）；F-1 整改 `de94adb` | 全量 **49/49**；XSS 文件名转义、CSRF 隐藏域、未登录 302、普通用户 403（含 `?page=abc`）全绿；Edge 158 独立 64/64，P8 7 步 + NFR-04 六流程；Firefox 施工侧 40/40；Chrome 按用户 2026-11-26 决定暂缓；F-5/F-6 定时 |
 | P4-⑦-fix 上传提示与错误页 | `P4-7-fix 上传提示` | **已完成（2026-11-26 签字，授权代录）** | `templates/files.html`（R-10 原文提示 + 8 类 `accept`）、`static/css/app.css`（`.upload-hint`/`.error-page`）、`PageController`（`pageError` 保留 reason；容器 413 回 `/files` + 固定文案）、`AppErrorController`（HTML 错误页：冻结文案 + `/files`、`/login` 链接）、`GlobalExceptionHandler`（403/404/409/413 按 `Accept` 协商；401 HTML→302）、`JsonAuthenticationEntryPoint`（HTML 未登录→302）；新增 `UploadHintAndErrorNegotiationAcceptanceTest` 7 条；审计表 `docs/reviews/P4-7-fix-审计表.md`；复核文档 `docs/reviews/P4-7-fix-复核.md`；回执 `target/P4-7-fix-复核回执.txt` | 新增 **7/7 绿**；全量 **56 = 49 + 7 绿 / 0 error**；独立 HTTP **34 PASS / 0 FAIL / 1 NOTE**；`ContentTypeDetector`/`FileService`/`SecurityConfig` 0 diff；现有 49 条断言 0 改动。遗留 L1–L6 已全部入回执：L1 浏览器 `10 MB+1` 的 CSRF 先手需 CR，L2 页面 413 审计，L3 真实浏览器 UI，L4 409 HTML，L5 EOL 噪声，L6 Chrome 暂缓 |
+| P4-cleanup-A 超限 413 | `P4-cleanup-A` | 未开始 | CR-003 + 容器 12/13MB + guard + 页面 413 审计 + CRLF | 浏览器 413 页面；API 仍 JSON；全量 59 绿 |
+| P4-cleanup-B 测试补强 | `P4-cleanup-B` | 未开始 | 17 条增强测试（B-01…C-09），产品代码 0 改动 | 全量 ≥76 绿；src/main diff 0 |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
@@ -163,9 +165,9 @@
 
 > P4-⑥/P4-⑦ 均已签字（2026-11-26，授权代录）；Chrome 按用户决定暂缓；F-5/F-6 为签字后定时点。
 
-1. 开 P4-⑦-fix 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的卡（上传提示，只改展示层）
-2. 复核签字后进 P5；**F-6 11-27 18:00、F-5 11-28 18:00** 两个定时点不变
-3. P4-⑦ 证据仍在 `target/review-p4-7/` 与 `target/P4-7-复核回执.txt`
+1. 开 P4-cleanup-A 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的卡（L1 方案1：CR-003 + guard + 容器上限）
+2. 复核签字后开 P4-cleanup-B（§4.3，test-only，17 条）
+3. A/B 都签字后进 P5；**F-5 11-28 18:00** 清理仍在 P5 首日做
 
 ---
 
@@ -247,3 +249,4 @@
 | 11-26 | **插 P4-⑦-fix**：用户反馈“上传前没提示文件类型”——白名单只在服务端，用户被拒后才知道；开小卡补上传提示 + accept + 拒绝回显，限定只改展示层 |
 | 11-26 | **P4-⑦-fix 施工完成（待复核）**：`files.html` 增加 R-10 原文提示（8 类 + ≤10 MB）与 `accept`；`PageController` 保留 `pageError` 的 ApiError reason、容器 413 回 `/files`；`GlobalExceptionHandler` 对 `Accept: text/html` 的 403/404/409/413 渲染 HTML、401→302，`*/*`/JSON 保持原样；`AppErrorController` HTML 页只显示冻结文案 + `/files`、`/login` 链接（`HtmlUtils` 转义、无异常/路径/堆栈）；`JsonAuthenticationEntryPoint` 浏览器未登录→302。新增 7 条测试，全量 **56/56/0**；真实 HTTP 19 PASS / 1 NOTE；`ContentTypeDetector`/`FileService`/`SecurityConfig` 0 diff。遗留：浏览器 `10 MB+1` 先被 CSRF 过滤 403（审计表 §4.2） |
 | 11-26 21:17 | **P4-⑦-fix 复核签字通过（授权代录）**：按用户原话「签字，但是所有的遗留项要写到回执里」代录；全量 **56/56**、新增 7/7、独立 HTTP **34 PASS / 0 FAIL / 1 NOTE**；`ContentTypeDetector`/`FileService`/`SecurityConfig` 0 diff；L1–L6 全部入回执；P4-⑦-fix 置已完成；回执 `target/P4-7-fix-复核回执.txt` |
+| 11-26 | **P5 前清遗留**：拆两张卡——cleanup-A（L1 浏览器超限 413 + L2 审计 + L5 换行符）与 cleanup-B（两份回执共 16 条增强测试 + L4）；L1 定方案1，设计要点为“容器上限 12/13 MB 让解析完成、业务仍限 10 MB、guard 只兜 >13 MB” |

@@ -213,79 +213,87 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 
 ---
 
-### 4.2 当前：P4-⑦-fix 上传提示与错误页（含内容协商）
+### 4.2 当前：P4-cleanup-A（L1/L2/L5）
 
-#### 施工卡（贴进 `P4-7-fix 上传提示` 会话）
+#### 施工卡（贴进 `P4-cleanup-A` 会话）
 
 ```markdown
-【步骤卡】P4-⑦-fix 上传提示与错误页
-目标：① 上传前就告诉用户“能传什么、多大”；② 被拒时页面说清原因；
-      ③ 浏览器打开无权限的下载链接时，返回 **HTML 拒绝页** 而不是 JSON（程序调用仍是 JSON）。
-      **只改展示与响应协商，不动 ContentTypeDetector / 权限判定逻辑。**
+【步骤卡】P4-cleanup-A：浏览器超限 413 + 审计 + 换行符
+目标：① 浏览器上传 10 MB+1 时走到页面 413，而不是 CSRF 403 JSON；
+      ② 页面级 413 写 OVERSIZE 审计；③ 还原 AppErrorController 换行符。
+      **不改 CSRF 语义、不改 FileService 的 10 MB 判定。**
 
 必读：
-1. docs/10-spec.md §6.7.2（8 类白名单 + 魔数）、R-09/R-10
-2. src/main/resources/templates/files.html（上传区只有裸 input，无提示）
-3. src/main/java/com/sfs/controller/PageController.java（POST /files 的现状）
-4. src/main/java/com/sfs/storage/ContentTypeDetector.java:194（唯一提示语只有“不支持的文件类型”）
+1. P4-⑦-fix 回执的 L1 / L2 / L5
+2. docs/10-spec.md §6.3（CSRF）、§6.7（上传）、§3.2（错误体）
+3. src/main/resources/application.yml:58-59（当前 10MB/11MB）
+4. src/main/java/com/sfs/service/FileService.java:111（应用层 10 MB 判定，已存在）
+5. src/main/java/com/sfs/controller/PageController.java 的 uploadTooLarge
+6. docs/changes/CR-002-未知路径口径.md（CR 格式）
+
+**设计（方案1的正确形态，已定，别再改）**：
+纯 Content-Length 的 guard 抓不到“10 MB+1”——multipart 有边界/头开销，文件大小无法由长度精确反推。
+所以：**把容器上限抬到 12 MB / 13 MB，让 multipart 解析能完成**，CSRF 能读到 token，
+再由应用层已有的 10 MB 判定返回 413；guard 只兜 >13 MB 的超大请求（不解析、早拒绝）。
 
 允许改动：
-- src/main/resources/templates/files.html（上传区文案 + accept 属性）
-- src/main/resources/static/css/app.css（仅样式）
-- src/main/java/com/sfs/controller/PageController.java（pageError 保留 reason，**不改 JSON 通道**）
-- src/main/java/com/sfs/controller/AppErrorController.java（HTML 错误页：具体文案 + 返回链接）
-- src/main/java/com/sfs/controller/GlobalExceptionHandler.java（按 Accept 协商 HTML/JSON）
-- src/main/java/com/sfs/security/JsonAuthenticationEntryPoint.java（HTML 请求未登录 → 302 /login）
+- 新建 docs/changes/CR-003-CSRF先手超限.md
+- docs/10-spec.md：仅 §6.7 上传上限与 413 审计一行、以及 §6.3 备注
+- docs/20-eval-cases.md：仅 TC-R09 备注（页面 413 路径）
+- src/main/resources/application.yml（max-file-size: 12MB、max-request-size: 13MB，注释写明业务上限仍是 10 MB）
+- 新建 src/main/java/com/sfs/security/UploadSizeGuardFilter.java
+- src/main/java/com/sfs/config/SecurityConfig.java（仅 addFilterBefore(guard, CsrfFilter.class)）
+- src/main/java/com/sfs/controller/PageController.java（uploadTooLarge 写 OVERSIZE 审计）
+- src/main/java/com/sfs/controller/AppErrorController.java（**仅还原 CRLF，不改逻辑**）
 - src/test/**（只许新增）
-- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-7-fix-审计表.md（空表）
-禁止改动：ContentTypeDetector / FileService / SecurityConfig / db / pom / 10-spec / 20-eval / 现有断言
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-cleanup-A-审计表.md（空表）
+禁止改动：CSRF 开关/语义、FileService.MAX_FILE_SIZE、ContentTypeDetector、db/**、pom.xml、现有测试断言
 
 执行：
-1. 上传区加静态提示，与 R-10 一字不差：
-   “支持 PDF / DOCX / TXT / PNG / JPG / JPEG / CSV / ZIP；单文件 ≤ 10 MB”
-   （10 MB 写死会与配置漂移——从配置读，或至少加注释指向 10-spec）
-2. `<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.csv,.zip">`
-   ——客户端过滤只是提示，**服务端校验一条都不能少**
-3. POST /files 捕获 ApiException（400/413），把 message 回显到页面（保留用户已填信息不必要，文件本来就不会保留）
-   注意：不能改成“只返回错误页”，列表要能继续用
-4. 拒绝时的文案保持服务端来源（“不支持的文件类型”/“文件超过 10 MB 限制”），不要在前端另编一套
-5. **内容协商**：`Accept` 含 `text/html` 的 API 错误（403/404/409/413）→ 渲染 HTML 错误页；401 → 302 `/login`；
-   其他（`*/*`、`application/json`）→ 保持 JSON 原样，**现有测试断言不变**
-6. 错误页内容：只显示 `ApiError` 常量文案（如“文件不存在或无权访问”）+ “返回文件列表/返回登录”链接；
-   禁止拼接异常文本、路径、堆栈；所有动态值 HTML 转义
-7. 测试：页面含 8 类文案；accept 属性存在；上传 .exe 后页面/响应包含“不支持的文件类型”；
-   浏览器式请求（Accept: text/html）下载他人文件 → HTML 403；程序式请求 → JSON 403
+1. CR-003：记录“容器上限 10→12 / 11→13、业务上限仍 10、guard 只兜 >13 MB”的决策与理由
+2. application.yml 改 12MB/13MB；注释：`容器上限仅用于让 CSRF 读取 token，业务判定见 FileService`
+3. UploadSizeGuardFilter：`Content-Type: multipart/form-data` 且 `Content-Length > 13 MB` → 413；
+   按 Accept 返回 HTML/JSON；已登录才拦（匿名交给安全链，保持 401/302）；写 `FILE_UPLOAD/DENIED/OVERSIZE`
+4. SecurityConfig：`addFilterBefore(new UploadSizeGuardFilter(...), CsrfFilter.class)`
+5. PageController.uploadTooLarge：补 `FILE_UPLOAD / DENIED / OVERSIZE` 审计，页面文案不变
+6. AppErrorController：换行符还原为 CRLF（L5），`git diff --ignore-space-at-eol` 只剩功能差异
+7. 测试新增 3 条：
+   - 浏览器式 Accept + 隐藏域 `_csrf` 上传 10 MB+1 → **413 HTML** + 页面含“文件超过 10 MB 限制” + 审计 OVERSIZE
+   - 14 MB 上传（浏览器式）→ 413 HTML，且未进入解析（guard 生效）
+   - API（`Accept: */*`）10 MB+1 → **413 JSON 原样不变**
+8. 跑测试
 
 验收（全绿才算完）：
-- 新增测试绿；全量 49 + N 绿 / 0 error
-- 手动：选文件对话框默认只显示 8 类；强行拖一个 .exe 上传，页面提示原因且列表正常
-- ContentTypeDetector / FileService 权限判定 0 改动（diff 可证）
-- 浏览器打开 `/api/files/{他人id}/content` → HTML 403；用 `Accept: */*` 请求同一 URL → JSON 403
+- 全量 56 + 3 = **59 绿 / 0 error**
+- 浏览器路径不再出现 CSRF 403 JSON（测试 + 手动均可证）
+- 413 的 OVERSIZE 审计行存在（actor/资源/结果）
+- `src/main` diff 只含上述文件；AppErrorController 的 diff（ignore eol）仅功能行
+- 无 db/pom 改动
 
-停下找人：要放宽白名单（那是改需求，走 CR + 改 R-10/spec/测试）
+停下找人：要关 CSRF 或改其语义；要动 FileService 的 10 MB 上限；任何 DDL
 
 收尾：
 - 更新台账 §0/§1/§2、ai-log、CHANGELOG
-- git commit -m "fix: P4-7-fix 上传提示与拒绝回显"
-- 输出【复核包】（审计表路径 docs/reviews/P4-7-fix-审计表.md）
+- git commit -m "fix: P4-cleanup-A 浏览器超限 413 与审计"
+- 输出【复核包】（审计表路径 docs/reviews/P4-cleanup-A-审计表.md）
 ```
 
 #### 复核卡（同批下发）
 
 ```text
-【复核卡】P4-7-fix 上传提示
-卡号：P4-7-fix
+【复核卡】P4-cleanup-A
+卡号：P4-cleanup-A
 配套输入：下方原样贴施工的【复核包】
 被复核：<施工给出的 commit>
-审计表：docs/reviews/P4-7-fix-审计表.md
+审计表：docs/reviews/P4-cleanup-A-审计表.md
 必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q test → 全量绿（当前 49，允许新增）
-- 浏览器打开 /files：提示文案与 accept 属性可见
-- 选择一个 .exe 上传 → 页面给出原因，列表仍可用
+- .\tools\mvn.cmd -q test → 59 绿 / 0 error
+- 浏览器式请求上传 10MB+1 → 413 HTML；API 请求 → 413 JSON
+- 查库/日志：存在 FILE_UPLOAD/DENIED/OVERSIZE 行
 特别复核项：
-- **提示与校验一致**：页面写的 8 类 / 10 MB 必须与服务端判定完全一致（改一处就两边一起改）
-- **没有放宽白名单**：ContentTypeDetector diff 为 0
-- **两种客户端都能用**：浏览器得到页面、程序得到 JSON；401 在浏览器下是 302 而不是 JSON
+- **CSRF 没被削弱**：无 token 的表单仍是 403；CR-003 里能看到为什么抬上限不等于放宽校验
+- **业务上限仍是 10 MB**：FileService 判定未被改
+- **L5 真的只是换行符**：ignore-eol diff 只剩功能行
 交付物（缺一不可）：
 1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
 2) 技术结论：建议通过 / 建议打回 / 证据不足
@@ -296,7 +304,87 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 
 ---
 
-### 4.3 再下一张：P5 安全渗透与性能基线（P4-⑦-fix 之后）
+### 4.3 下一张：P4-cleanup-B（测试补强，test-only）
+
+#### 施工卡（贴进 `P4-cleanup-B` 会话）
+
+```markdown
+【步骤卡】P4-cleanup-B：测试补强（test-only）
+目标：把两份回执里的增强测试点全部落地；**产品代码 0 改动**；全量从 59 涨到 ≥75 且全绿。
+
+必读：
+1. P4-⑦-fix 回执的【增加可靠的测试点】8 条
+2. P4-④ 回执的【增加可靠的测试点】8 条
+3. P4-⑦-fix 回执 L4（409 HTML 未单独构造）
+4. 各审计表的 §7/§8（已有测试点编号）
+
+允许改动：
+- src/test/**（只许新增文件；现有断言 0 改动）
+- tools/**（只新增探测脚本）
+- docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-cleanup-B-审计表.md（空表）
+禁止改动：src/main/**、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言
+
+执行（编号即测试名前缀，便于复核对照）：
+B-01 单源一致性：files.html 提示 / accept / ContentTypeDetector / FileService.MAX_FILE_SIZE / application.yml 四者相等
+B-02 10 MB 边界 + 真实表单形状（隐藏域 _csrf，超限）
+B-03 页面 413 可达性与 OVERSIZE 审计
+B-04 Accept 矩阵：403/404/409/413 × {浏览器式, */*, application/json}
+B-05 401 矩阵：匿名页面/API，浏览器式 → 302；JSON → 401
+B-06 错误页无泄漏：注入 <script>/路径/SQL/异常类名/超长 reason → 只渲染白名单句子
+B-07 页面/API 文案同源：/files/{otherId} 403 与 /api 403 同一句
+B-08 范围守卫：断言关键文件 diff 为空（脚本形式，可放 tools/）
+C-01 密文/DB nonce 绑定（对象前 12B = files.nonce；长度 = 明文 + 28）
+C-02 分位置篡改：nonce / 中段 / tag 各 1 字节 → 409
+C-03 摘要/长度分支：改 files.sha256 / size_bytes → 409
+C-04 缺对象：删对象后下载 → 500 固定体、无路径
+C-05 密钥矩阵：缺失/空白/非法 Base64/31B/33B → 启动失败，固定消息 1 次
+C-06 真实 10 MB 边界（RANDOM_PORT）
+C-07 脱敏回归：上传/下载/篡改/缺对象日志与响应 0 命中
+C-08 nonce 唯一性 1000 次
+B-09 409 HTML 成对断言（L4）：篡改密文后浏览器式 → 409 HTML；API → 409 JSON
+
+不能自动化的（如真机 Chrome）不硬测：在审计表写“未覆盖 + 原因”，不要写“已验证”。
+
+验收（全绿才算完）：
+- 新增 ≥17 条，全量 ≥ 76 绿 / 0 error
+- `git diff --stat` 中 src/main 为 0
+- 每条测试名以 B-xx / C-xx 开头，复核时可逐条对照
+- 审计表有一张“测试点 → 测试名 → 结果”的映射表
+
+停下找人：发现必须改产品代码才能测（那是缺陷，登记，不硬测）；任何 DDL/新依赖
+
+收尾：
+- 更新台账 §0/§1/§2、ai-log、CHANGELOG
+- git commit -m "test: P4-cleanup-B 增强测试点全量落地"
+- 输出【复核包】（审计表路径 docs/reviews/P4-cleanup-B-审计表.md）
+```
+
+#### 复核卡（同批下发）
+
+```text
+【复核卡】P4-cleanup-B
+卡号：P4-cleanup-B
+配套输入：下方原样贴施工的【复核包】
+被复核：<施工给出的 commit>
+审计表：docs/reviews/P4-cleanup-B-审计表.md
+必跑命令（与施工卡验收段一致）：
+- .\tools\mvn.cmd -q test → ≥76 绿 / 0 error
+- 抽查 3 条（B-04 / C-02 / C-05）亲自看断言是否真的断言了
+特别复核项：
+- **产品代码 0 改动**：`git diff <base> -- src/main` 为空
+- **没有“假测”**：断言不能只判断状态码，必须断言正文/头/磁盘/审计行
+- **映射表完整**：17 个编号一个不漏
+交付物（缺一不可）：
+1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
+2) 技术结论：建议通过 / 建议打回 / 证据不足
+3) 【增加可靠的测试点】≤8 条
+禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
+流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
+```
+
+---
+
+### 4.4 再下一张：P5 安全渗透与性能基线（cleanup 全部签字后）
 
 #### 施工卡（贴进 `P5 渗透` 会话）
 
@@ -369,7 +457,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```
 
-### 4.4 归档
+### 4.5 归档
 
 - 历史施工卡、复核卡（P4-1-fix、P4-② 等）全文在 git 历史：`git log -p docs/00-kickoff.md`
 - 对应审计表：`docs/reviews/` 下按卡号命名
