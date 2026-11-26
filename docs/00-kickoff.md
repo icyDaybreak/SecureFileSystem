@@ -213,14 +213,15 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 
 ---
 
-### 4.2 当前：P4-⑦-fix 上传提示与拒绝回显
+### 4.2 当前：P4-⑦-fix 上传提示与错误页（含内容协商）
 
 #### 施工卡（贴进 `P4-7-fix 上传提示` 会话）
 
 ```markdown
-【步骤卡】P4-⑦-fix 上传提示
-目标：上传前就告诉用户“能传什么、多大”；被拒时在页面上说清原因。
-      **只改展示层，不动 ContentTypeDetector 的判定逻辑。**
+【步骤卡】P4-⑦-fix 上传提示与错误页
+目标：① 上传前就告诉用户“能传什么、多大”；② 被拒时页面说清原因；
+      ③ 浏览器打开无权限的下载链接时，返回 **HTML 拒绝页** 而不是 JSON（程序调用仍是 JSON）。
+      **只改展示与响应协商，不动 ContentTypeDetector / 权限判定逻辑。**
 
 必读：
 1. docs/10-spec.md §6.7.2（8 类白名单 + 魔数）、R-09/R-10
@@ -231,7 +232,10 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 允许改动：
 - src/main/resources/templates/files.html（上传区文案 + accept 属性）
 - src/main/resources/static/css/app.css（仅样式）
-- src/main/java/com/sfs/controller/PageController.java（捕获 ApiException 回显到 model，**不改 JSON 通道**）
+- src/main/java/com/sfs/controller/PageController.java（pageError 保留 reason，**不改 JSON 通道**）
+- src/main/java/com/sfs/controller/AppErrorController.java（HTML 错误页：具体文案 + 返回链接）
+- src/main/java/com/sfs/controller/GlobalExceptionHandler.java（按 Accept 协商 HTML/JSON）
+- src/main/java/com/sfs/security/JsonAuthenticationEntryPoint.java（HTML 请求未登录 → 302 /login）
 - src/test/**（只许新增）
 - docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P4-7-fix-审计表.md（空表）
 禁止改动：ContentTypeDetector / FileService / SecurityConfig / db / pom / 10-spec / 20-eval / 现有断言
@@ -245,12 +249,18 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 3. POST /files 捕获 ApiException（400/413），把 message 回显到页面（保留用户已填信息不必要，文件本来就不会保留）
    注意：不能改成“只返回错误页”，列表要能继续用
 4. 拒绝时的文案保持服务端来源（“不支持的文件类型”/“文件超过 10 MB 限制”），不要在前端另编一套
-5. 测试：页面含 8 类文案；accept 属性存在；上传 .exe 后页面/响应包含“不支持的文件类型”
+5. **内容协商**：`Accept` 含 `text/html` 的 API 错误（403/404/409/413）→ 渲染 HTML 错误页；401 → 302 `/login`；
+   其他（`*/*`、`application/json`）→ 保持 JSON 原样，**现有测试断言不变**
+6. 错误页内容：只显示 `ApiError` 常量文案（如“文件不存在或无权访问”）+ “返回文件列表/返回登录”链接；
+   禁止拼接异常文本、路径、堆栈；所有动态值 HTML 转义
+7. 测试：页面含 8 类文案；accept 属性存在；上传 .exe 后页面/响应包含“不支持的文件类型”；
+   浏览器式请求（Accept: text/html）下载他人文件 → HTML 403；程序式请求 → JSON 403
 
 验收（全绿才算完）：
 - 新增测试绿；全量 49 + N 绿 / 0 error
 - 手动：选文件对话框默认只显示 8 类；强行拖一个 .exe 上传，页面提示原因且列表正常
-- ContentTypeDetector 判定逻辑 0 改动（diff 可证）
+- ContentTypeDetector / FileService 权限判定 0 改动（diff 可证）
+- 浏览器打开 `/api/files/{他人id}/content` → HTML 403；用 `Accept: */*` 请求同一 URL → JSON 403
 
 停下找人：要放宽白名单（那是改需求，走 CR + 改 R-10/spec/测试）
 
@@ -275,6 +285,7 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 特别复核项：
 - **提示与校验一致**：页面写的 8 类 / 10 MB 必须与服务端判定完全一致（改一处就两边一起改）
 - **没有放宽白名单**：ContentTypeDetector diff 为 0
+- **两种客户端都能用**：浏览器得到页面、程序得到 JSON；401 在浏览器下是 302 而不是 JSON
 交付物（缺一不可）：
 1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
 2) 技术结论：建议通过 / 建议打回 / 证据不足
