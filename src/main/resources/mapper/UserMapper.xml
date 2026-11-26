@@ -80,4 +80,21 @@
           AND status = 'ACTIVE'
     </select>
 
+    <!--
+      P4-⑦ admin list (10-spec §3.8.1): only the five public columns are
+      selected, so password_hash / failed_attempts / locked_until cannot leak
+      even if a future template iterates the row. Fixed order for stable paging.
+    -->
+    <select id="findPage" resultMap="UserResultMap">
+        SELECT id, username, role, status, created_at
+        FROM users
+        ORDER BY id ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*)
+        FROM users
+    </select>
+
 </mapper>

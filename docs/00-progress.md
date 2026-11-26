@@ -12,10 +12,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | **P4-⑦ 页面层**（Thymeleaf；P4-⑥ 已签字） |
-| 当前步骤 | ① 页面与路由（login/register/files/detail/admin-audit/admin-users） ② 表单 CSRF ③ 浏览器走通 P8 演示脚本 |
-| 状态 | P4-⑥ 已完成（签字 ✅ 2026-11-26，全量 40/0/0）；P4-⑦ 未开始（双卡已就绪） |
-| 阻塞 | 无 |
-| 今日目标 | 浏览器能完整走完演示脚本 7 步；全量测试保持 40+ 绿 |
+| 当前步骤 | 6 页 + PageController + 表单 CSRF + 管理端用户列表已落地；自动化与 Edge/Firefox 浏览器自测完成，待复核签字 |
+| 状态 | P4-⑦ **待验收**（全量 48/48；`GET /api/admin/users` 已补；Chrome 本机未安装，见阻塞） |
+| 阻塞 | Chrome 缺失（本机只有 Edge 158 / Firefox 160；页面代码未针对浏览器分支，待用户决定是否安装 Chrome 后补跑） |
+| 今日目标 | 浏览器能完整走完演示脚本 7 步；全量测试保持 40+ 绿（已达 48/48） |
 
 ---
 
@@ -37,7 +37,7 @@
 | P4-④ 文件安全 | `P4-4 加密` | **已完成（签字 ✅ 2026-11-25，授权代录）** | AES-256-GCM 落盘（`nonce(12)‖ciphertext‖tag(16)`，AAD=`SFSv1`）、SHA-256 明文摘要、`MasterKeyProvider`（只读 `SFS_MASTER_KEY`，缺失/非法即启动失败）；`StorageService` 写前加密/读后解密；`FileService` 下载前 nonce+GCM+SHA+长度四重校验，失败 409 `INTEGRITY_FAILURE`、0 字节文件内容；`application.yml` multipart 10 MB 内存阈值；`tools/run-dev.ps1` 读用户级密钥 | Crypto 4/4 绿（nonce 唯一、无明文头、篡改失败、SHA 一致）；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；缺 key 启动 exit 1 且固定消息仅 1 次、无密钥值；手工 hex 无 `%PDF`/marker；篡改 1 字节 409 + 0 明文字节、恢复后 SHA 一致；仓库/配置密钥字面量 0；无 DDL/新依赖；复核签字 2026-11-25（授权代录）；回执 `target/P4-4-复核回执.txt` |
 | P4-⑤ 审计日志 | `P4-5 审计` | **已完成（签字 ✅ 2026-11-25，授权代录）** | `audit/AuditActions`（14 action / 5 resource_type / 3 result / 19 reason 常量 + 闭合校验）、`service/AuditService`（唯一写入/查询入口、截断、fail-open）、`mapper/AuditLogMapper`+XML（只 SELECT）、`controller/AuditController`（`/api/admin/audit-logs` + 卡片别名 `/api/audit`，仅 ADMIN，默认 20、1–100、时间倒序）；`DbAuditWriter` 改 `REQUIRES_NEW`（拒绝回滚也留痕）；`AuthService` 登出/改密（成功/失败）、`FileService` 上传/下载/删除 + 403/404/409/413/缺对象、`PermissionService` 授予/撤销/拒绝转授、`GlobalExceptionHandler` 容器级 413 全部写审计 | **Audit 6/6、全量 36/36 绿**；手工 20 步→20 条，5 要素 20/20；F-1 CSRF 403 留痕（行 3273/3274）与 F-2 `NONCE_MISMATCH`（行 3278）已修复复验；普通用户 `/api/audit` 403 且 0 数据，管理员每次查询 +1；脱敏 0 命中；无 DDL、无新依赖；回执 `target/P4-5-复核回执.txt` |
 | P4-⑥ 管理端账户启停 | `P4-6 管理端` | **已完成（签字 ✅ 2026-11-26，授权代录）** | 新增 `AdminUserController`（`PUT`/`PATCH /api/admin/users/{id}/status`，仅 ADMIN）、`AdminUserService`（状态校验、自锁保护、`USER_STATUS_CHANGE` 审计、禁用即 `invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins`；新增 `AdminUserStatusAcceptanceTest` 3 条；建 `docs/reviews/P4-6-审计表.md`（签字栏留空） | **3/3 绿；全量 39/0/0**；禁用后旧会话立即 401、重登 401；启用后可正常登录；审计行含 actor/资源/结果；普通用户 403；禁用自己/最后一个 ADMIN 400；无 DDL、无新依赖 |
-| P4-⑦ 页面层 | `P4-7 页面` | 未开始 | Thymeleaf 6 页 + PageController + 表单 CSRF + 管理端用户列表 | 浏览器走通演示脚本 7 步；全量测试不回归 |
+| P4-⑦ 页面层 | `P4-7 页面` | **待验收** | `templates/` 6 页 + `static/css/app.css`（tokens）+ `PageController`（页面表单/详情/审计/用户/退出）；`AdminUserController` 新增 `GET /api/admin/users`、`AdminUserService.list`；`UserMapper`/`PermissionMapper` 只读分页/授权列表；`docs/ui-design.md`；新增 `PageAcceptanceTest` 8 条 | 全量 **48/48**；XSS 文件名转义、CSRF 隐藏域、未登录 302、普通用户 403 全绿；Edge 158 + Firefox 160 走通注册/登录/上传/列表/下载/授权；Chrome 本机未安装（待补） |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
@@ -62,6 +62,7 @@
 | 11 | `P4-4 加密` | 11-25 | 新增 `crypto/MasterKeyProvider`、`crypto/AesGcmObjectCipher`、`crypto/EncryptedObject`、`crypto/Sha256`；改 `storage/StorageService`（写前加密/读后解密）、`service/FileService`（明文 SHA-256 + 下载四重校验）、`dto/ApiException`（409 integrityFailure）、`application.yml`（密钥说明 + multipart 10 MB 内存阈值）、`tools/run-dev.ps1`（读用户级 `SFS_MASTER_KEY`/提示）、`docs/reviews/P4-4-审计表.md`（空签字栏）；更新台账/ai-log/CHANGELOG（**未改 `src/test/**`、`pom.xml`、`db/**`、10-spec、20-eval、intent、uml；未新增 DDL/依赖/状态码**） | **施工完成，待复核签字**：Crypto 4/4 绿；全量 **34 = 30 绿 / 4 红 / 0 error**（红仅 Audit 4）；缺 key 启动 exit 1、固定消息 1 次、无密钥值；真实 HTTP 上传 4145 → 落盘 4173（+28），hex 无 `%PDF`/marker；篡改 1 字节 → 409 + 0 明文字节，恢复后 SHA 一致；密钥/DB 口令在日志 0 命中；仓库/配置密钥字面量 0 | 提交 `feat: P4-4 文件加密与完整性`（见 `git log --oneline -1`）；证据：`target/p4-4-crypto-test.log`、`target/p4-4-full-test.log`、`target/p4-4-nokey-start.log`、`target/p4-4-manual-check.txt`、`target/p4-4-ciphertext.hex`、`target/p4-4-ciphertext.bin`（均 gitignore） |
 | 12 | `P4-5 审计` | 11-25 | 新增 `audit/AuditActions`、`audit/AuditLogEntry`、`service/AuditService`、`controller/AuditController`、`mapper/AuditLogMapper`+XML、`dto/AuditLogView`/`AuditLogPageView`；改 `audit/DbAuditWriter`（REQUIRES_NEW）、`service/AuthService`（LOGOUT/PASSWORD_CHANGE + 两参兼容重载）、`service/FileService`（上传/下载/删除/拒绝）、`service/PermissionService`（授予/撤销/拒绝）、`controller/AuthController`、`controller/GlobalExceptionHandler`（413）、`dto/ApiException`（forbidden）；新建 `docs/reviews/P4-5-审计表.md`（签字栏留空）；更新台账/ai-log/CHANGELOG（**未改 `src/test/**`、`pom.xml`、`db/**`、10-spec、20-eval、intent、uml**） | **施工完成，待复核签字**：Audit 4/4；全量 **34 = 34 绿 / 0 红 / 0 error（首次全绿）**；手工探针 50/50：20 步→20 条、5 要素 20/20、27/27 行齐全、脱敏 0 命中、普通用户 403（含非法参数仍 403）、管理员查询每次 +1；无 DDL/新依赖/测试改动 | 提交 `feat: P4-5 审计日志（事件覆盖/脱敏/查询）`；证据：`target/p4-5-evidence.txt`、`target/p4-5-probe.py`、`target/p4-5-app.log`、`target/p4-5-full-test.log`（均 gitignore） |
 | 13 | `P4-6 管理端` | 11-25 | 新增 `controller/AdminUserController`（`PUT` 卡面 + `PATCH` 规范同 handler）、`service/AdminUserService`（ADMIN 判定/自锁/审计/会话失效）、`dto/UpdateUserStatusRequest`；改 `mapper/UserMapper` + `resources/mapper/UserMapper.xml`（`updateStatus`、`countActiveAdmins`）；新增 `AdminUserStatusAcceptanceTest`（3 条）；建 `docs/reviews/P4-6-审计表.md`（签字栏留空）；更新台账/ai-log/CHANGELOG（**未改 `db/**`、`pom.xml`、10-spec、20-eval、intent、uml、现有测试断言**） | **施工完成，待复核签字**：新增 **3/3 绿**；全量 **39/39 绿 / 0 红 / 0 error**；禁用后 B 旧会话立即 401、`isInvalid()`、重登 401；启用后可正常登录；普通用户 403 且目标仍 ACTIVE；自锁 400 且会话保留；`USER_STATUS_CHANGE` 行含 actor/资源/结果；无 DDL、无新依赖 | 提交 `feat: P4-6 管理端账户启停（R-07 收口）`；证据：`target/p4-6-admin-test.log`、`target/p4-6-full-test.log`、`target/surefire-reports/AdminUserStatusAcceptanceTest.txt`（均 gitignore） |
+| 14 | `P4-7 页面` | 11-26 | 新增 `templates/**`（login/register/files/file-detail/admin/audit/admin/users + fragments）、`static/css/app.css`、`controller/PageController`、`docs/ui-design.md`；`AdminUserController` 仅加 `GET` 列表、`AdminUserService` 仅加 `list`；只读扩展 `UserMapper.findPage/countAll`、`PermissionMapper.findActiveByFile`、`PermissionService.listActive`（复用既有 owner/ADMIN 判定）；`application.yml` 改 `check-template-location: true`；新增 `PageAcceptanceTest` 8 条；建 `docs/reviews/P4-7-审计表.md`（签字栏留空） | **施工完成，待复核签字**：全量 **48/48 绿 / 0 error**；`th:utext` 0；登录页含 form + `_csrf`；未登录 `/files` 302；普通用户 `/admin/audit` 403；管理员 `/admin/users` 200 含「禁用」；XSS 文件名转义且无原始 `<img`；Edge 158 走完 P8 演示 7 步；Edge/Firefox 走完 6 条核心流程；Chrome 本机未安装 | 提交 `feat: P4-7 页面层（Thymeleaf）`；证据：`target/p4-7-full-test.log`、`target/p4-7-evidence/edge-results.json`、`firefox-results.json`、截图（均 gitignore） |
 
 ### 2.1 P3 架构评审记录（2026-11-24）
 
@@ -130,7 +131,7 @@
 | A5 | 测试数据 824 files / 922 users 未隔离 | P5 开工前清理 |
 | A6 | `forkCount=0` 写死在 pom | **P7 前**迁到 tools/mvn 或 profile |
 | A7 | epoch / registry / throttle 均为进程内，仅单实例 | P7 报告写明边界 |
-| A8 | **页面层缺失**：`/login`、文件列表、审计页（Thymeleaf）尚未实现；演示与 XSS/CSRF 渗透都依赖页面 | **P5 之前单独一张 P4-⑦ 页面卡** |
+| A8 | **页面层缺失**：`/login`、文件列表、审计页（Thymeleaf）尚未实现；演示与 XSS/CSRF 渗透都依赖页面 | **已闭环（P4-⑦，待签字）**：6 页 + `PageController` + CSRF + `GET /api/admin/users`；全量 48/48；Edge/Firefox 实测；`th:utext` 0 |
 
 ---
 
@@ -152,15 +153,16 @@
 | 12 | P4-④ 文件安全签字 | 主密钥加载、nonce、落盘格式、篡改检测与 SHA-256 是核心安全判定 | **已签通过（2026-11-25，授权代录）**：[P4-4-审计表](reviews/P4-4-审计表.md)；回执 `target/P4-4-复核回执.txt`；Crypto 4/4、全量 34 = 30 绿 / 4 红 / 0 error；增加可靠的测试点见回执 |
 | 13 | P4-⑤ 审计日志签字 | 审计覆盖、脱敏、查询留痕是 R-27/R-33/R-34/TC-S10 的验收判定 | **已签通过（2026-11-25，授权代录）**：[P4-5-审计表](reviews/P4-5-审计表.md)；Audit 6/6、全量 36/36；F-1/F-2 修复复验；回执 `target/P4-5-复核回执.txt` |
 | 14 | P4-⑥ 管理端账户启停签字 | 启停接口、自锁保护与 `USER_STATUS_CHANGE` 审计是 R-07 的验收判定 | **已签通过（2026-11-26，授权代录）**：[P4-6-审计表](reviews/P4-6-审计表.md)；新增 last-admin 单测后全量 **40/40**；L1–L3 闭环、L4–L7 定时点/接受；回执 `target/P4-6-复核回执.txt` |
+| 15 | P4-⑦ 页面层签字 | Thymeleaf 页面是 P8 演示与 P5 XSS/CSRF 渗透的入口；CSRF/转义/权限边界必须在页面上可验证 | **待签字**：[P4-7-审计表](reviews/P4-7-审计表.md)；全量 48/48；Edge/Firefox 已测；Chrome 本机未安装（见 §0 阻塞） |
 
 ---
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-> P4-⑤ 已于 2026-11-25 签字（授权代录）；P4-⑥ 施工已完成，等复核窗口签字。
+> P4-⑥ 已于 2026-11-26 签字；P4-⑦ 施工与自测完成，等复核窗口签字；Chrome 缺失见 §0 阻塞。
 
-1. 开 P4-⑦ 施工会话，贴 [00-kickoff.md](00-kickoff.md) §4.2 的施工卡（页面层）
-2. 交回复核包后，把同批复核卡 + 复核包一起贴进复核窗口
+1. 把 P4-⑦ 复核包贴进复核窗口（审计表 `docs/reviews/P4-7-审计表.md`，签字栏留空）
+2. 复核签字；若要求 Chrome，先安装 Chrome 后按 `target/p4-7-evidence/` 的同一脚本补跑
 3. P4-⑦ 签字后进 P5（§4.3 双卡已就绪）
 
 ---
@@ -237,3 +239,5 @@
 | 11-25 | **P4-⑤ 复核签字通过**（`e236bfc` / 记账 `0ea692f` / 说明 `755a8df`）：Audit 6/6、全量 36/36/0；F-1 CSRF 留痕、F-2 NONCE_MISMATCH 已修复；回执 8 条测试点入 §2.4/§2.3；校验器改为 Python 单一实现（PS 包装） |
 | 11-25 21:2x | **P4-⑥ 施工完成（待复核）**：新增 `AdminUserController`（卡面 `PUT` + 10-spec `PATCH` 同一 handler，均 ADMIN/CSRF）、`AdminUserService`（ADMIN 判定、自锁保护、`USER_STATUS_CHANGE` 成功/失败审计、禁用即 `ActiveSessionRegistry.invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins`。新增 `AdminUserStatusAcceptanceTest` 3 条；全量 **39/39 绿 / 0 红 / 0 error**。A1 闭环。无 DDL、无新依赖、现有测试断言 0 改动 |
 | 11-26 | **P4-⑥ 复核签字通过**（`8b202bb`）：全量 40/0/0；AdminUser 3/3、last-admin 单测 1/1；禁用即时生效、自锁保护、`USER_STATUS_CHANGE` 审计落地；L4–L7 已排期 |
+| 11-26 | **P4-⑦ 页面层施工完成（待复核）**：加载 `deepseek-frontend-design` skill，先产出 `docs/ui-design.md`（tokens + 6 页布局）再写模板；新增 6 页 + `static/css/app.css` + `PageController`；`AdminUserController` 补 `GET /api/admin/users`、`AdminUserService.list`；只读扩展 `UserMapper.findPage/countAll`、`PermissionMapper.findActiveByFile`、`PermissionService.listActive`（复用既有 owner/ADMIN 判定，未改判定语义）；`check-template-location: true`；新增 `PageAcceptanceTest` 8 条，全量 **48/48 绿 / 0 error** |
+| 11-26 | **P4-⑦ 浏览器自测**：Edge 158 走完 P8 演示 7 步（登录→上传→磁盘密文→换账号改 URL 403→SQLi 失败→XSS 转义→审计页）；Edge/Firefox 160 各走完 NFR-04 六条核心流程（注册/登录/上传/列表/下载/授权）；`th:utext` 0；Chrome 本机未安装，§0 记为待补 |

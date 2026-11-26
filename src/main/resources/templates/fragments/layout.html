@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · 卷宗 SFS'">卷宗 SFS</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<header th:fragment="topbar" class="topbar">
+    <a class="brand" th:href="@{/files}">
+        <span class="brand-mark">卷宗</span>
+        <span class="brand-sub">SFS</span>
+    </a>
+    <nav class="nav" th:if="${currentUser != null}" aria-label="主导航">
+        <a th:href="@{/files}">文件</a>
+        <a th:if="${isAdmin}" th:href="@{/admin/audit}">审计</a>
+        <a th:if="${isAdmin}" th:href="@{/admin/users}">用户</a>
+    </nav>
+    <nav class="nav" th:if="${currentUser == null}" aria-label="账户导航">
+        <a th:href="@{/login}">登录</a>
+        <a th:href="@{/register}">注册</a>
+    </nav>
+    <div class="who" th:if="${currentUser != null}">
+        <span class="who-name" th:text="${currentUser.username}">user</span>
+        <span class="who-role" th:text="${currentUser.role}">USER</span>
+        <form th:action="@{/files/logout}" method="post" class="inline">
+            <button class="linkish" type="submit">退出</button>
+        </form>
+    </div>
+</header>
+
+<footer th:fragment="footer" class="site-foot">
+    <span>卷宗 SFS</span>
+    <span>本地加密 · 逐次授权 · 操作留痕</span>
+</footer>
+
+</body>
+</html>

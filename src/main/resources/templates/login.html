@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('登录')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="page auth-page">
+    <section class="auth-intro">
+        <p class="section-mark">卷宗 · SFS</p>
+        <h1 class="display">把文件收进<br>只有你打开的抽屉。</h1>
+        <p class="lede">文件在磁盘上是密文，授权逐次生效，每一次读取都留下记录。登录后从台账开始。</p>
+        <ul class="rule-list">
+            <li>口令只以 BCrypt 摘要保存，服务端不保留明文。</li>
+            <li>下载与删除由服务端判定，界面隐藏按钮不算权限。</li>
+            <li>登录失败不区分「账户不存在」与「口令错误」。</li>
+        </ul>
+    </section>
+
+    <section class="auth-panel" aria-labelledby="login-title">
+        <div class="panel-head">
+            <h2 id="login-title" class="panel-title">登录</h2>
+            <p class="panel-note">使用已注册的账户进入台账。</p>
+        </div>
+
+        <p class="notice notice-danger" role="alert" th:if="${loginError}" th:text="${loginError}">用户名或口令错误</p>
+        <p class="notice notice-ok" th:if="${registered}">注册成功，请登录。</p>
+
+        <form th:action="@{/login}" method="post" class="form">
+            <label for="username">用户名</label>
+            <input id="username" name="username" type="text" th:value="${username}"
+                   autocomplete="username" maxlength="32" required autofocus>
+
+            <label for="password">口令</label>
+            <input id="password" name="password" type="password"
+                   autocomplete="current-password" required>
+
+            <button class="btn btn-primary" type="submit">进入台账</button>
+        </form>
+
+        <p class="fine">还没有账户？<a th:href="@{/register}">注册一个</a></p>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

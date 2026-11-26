@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('审计日志')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="page">
+    <div class="page-head">
+        <div>
+            <p class="section-mark">管理台账</p>
+            <h1 class="page-title">审计日志</h1>
+            <p class="page-lede">按服务端固定顺序显示，查询本身也会写一条 AUDIT_QUERY。</p>
+        </div>
+        <p class="page-meta">共 <strong th:text="${auditPage.total}">0</strong> 条 · 每页 20 条</p>
+    </div>
+    <div class="rule"></div>
+
+    <form th:action="@{/admin/audit}" method="get" class="filter-bar" aria-label="审计筛选">
+        <div class="filter-field">
+            <label for="action">动作</label>
+            <select id="action" name="action">
+                <option value="">全部动作</option>
+                <option th:each="opt : ${actionOptions}"
+                        th:value="${opt.value}"
+                        th:text="${opt.label}"
+                        th:selected="${opt.value == selectedAction}">动作</option>
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="actor">用户</label>
+            <input id="actor" name="actor" type="text" th:value="${actorFilter}"
+                   maxlength="32" placeholder="用户名">
+        </div>
+        <button class="btn btn-primary" type="submit">查询</button>
+        <a class="btn btn-quiet" th:href="@{/admin/audit}">清空</a>
+    </form>
+
+    <div class="table-wrap">
+        <table class="ledger">
+            <thead>
+            <tr>
+                <th scope="col" class="num">时间</th>
+                <th scope="col">用户</th>
+                <th scope="col">动作</th>
+                <th scope="col">资源</th>
+                <th scope="col">结果</th>
+                <th scope="col" class="num">来源 IP</th>
+                <th scope="col">原因</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="row : ${auditPage.items}">
+                <td class="num" data-label="时间" th:text="${#strings.replace(#strings.substring(row.createdAt, 0, 19), 'T', ' ')}">时间</td>
+                <td data-label="用户" th:text="${row.actor}">actor</td>
+                <td data-label="动作"><span class="tag" th:text="${row.action}">ACTION</span></td>
+                <td data-label="资源">
+                    <span th:text="${row.resourceType}">TYPE</span>
+                    <span th:if="${row.resourceId != null}" th:text="${' #' + row.resourceId}"></span>
+                </td>
+                <td data-label="结果">
+                    <span class="badge"
+                          th:classappend="${row.result == 'SUCCESS' ? 'badge-ok' : (row.result == 'DENIED' ? 'badge-danger' : 'badge-warn')}"
+                          th:text="${row.result}">SUCCESS</span>
+                </td>
+                <td class="num" data-label="来源 IP" th:text="${row.sourceIp}">0.0.0.0</td>
+                <td data-label="原因" th:text="${row.reasonCode == null ? '—' : row.reasonCode}">—</td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(auditPage.items)}">
+                <td colspan="7" class="empty">没有匹配的审计记录。</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <nav class="pager" th:if="${auditPage.totalPages > 1}" aria-label="分页">
+        <a th:if="${pageNumber > 0}"
+           th:href="@{/admin/audit(page=${prevPage}, action=${selectedAction}, actor=${actorFilter})}">上一页</a>
+        <span th:text="${'第 ' + (pageNumber + 1) + ' / ' + auditPage.totalPages + ' 页'}">第 1 / 1 页</span>
+        <a th:if="${nextPage < auditPage.totalPages}"
+           th:href="@{/admin/audit(page=${nextPage}, action=${selectedAction}, actor=${actorFilter})}">下一页</a>
+    </nav>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

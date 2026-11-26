@@ -45,6 +45,16 @@
           AND (expires_at IS NULL OR expires_at > #{now})
     </select>
 
+    <!-- P4-⑦ detail page: effective grants only, stable order by id. -->
+    <select id="findActiveByFile" resultMap="PermissionResultMap">
+        SELECT <include refid="PermissionColumns"/>
+        FROM file_permissions
+        WHERE file_id = #{fileId}
+          AND revoked_at IS NULL
+          AND (expires_at IS NULL OR expires_at > #{now})
+        ORDER BY id ASC
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
         INSERT INTO file_permissions (file_id, grantee_id, granted_by, permission, expires_at)
         VALUES (#{fileId}, #{granteeId}, #{grantedBy}, #{permission}, #{expiresAt,jdbcType=TIMESTAMP})

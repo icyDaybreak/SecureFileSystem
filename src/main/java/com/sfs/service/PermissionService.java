@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -55,6 +57,9 @@ public class PermissionService {
     private static final String EXPIRY_INVALID = "过期时间不合法";
     private static final String SELF_GRANT = "不能授权给自己";
     private static final String OWNER_RECEIVER = "不能授权给文件所有者";
+
+    private static final DateTimeFormatter DISPLAY_TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final PermissionMapper permissionMapper;
     private final FileMapper fileMapper;
@@ -181,6 +186,38 @@ public class PermissionService {
         }
         auditPermission(actor, AuditActions.PERMISSION_REVOKE, fileId,
                 AuditActions.SUCCESS, null);
+    }
+
+    /**
+     * P4-⑦ detail page: the currently effective grants of one file. The
+     * authorization decision is the same {@link #requireManageable} used by
+     * grant/revoke (owner or ADMIN); this method only reads, it never changes a
+     * grant. A denial is audited as {@code ACCESS_DENIED / NOT_OWNER}.
+     */
+    public List<GrantRow> listActive(AuthenticatedUser actor, long fileId) {
+        try {
+            requireManageable(actor, fileId);
+        } catch (ApiException denied) {
+            auditManageDenied(actor, AuditActions.ACCESS_DENIED, fileId, denied);
+            throw denied;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        return permissionMapper.findActiveByFile(fileId, now).stream()
+                .map(permission -> {
+                    User grantee = userMapper.findById(permission.getGranteeId());
+                    return new GrantRow(
+                            permission.getGranteeId(),
+                            grantee == null ? "" : grantee.getUsername(),
+                            permission.getPermission(),
+                            permission.getExpiresAt() == null
+                                    ? null
+                                    : permission.getExpiresAt().format(DISPLAY_TIME));
+                })
+                .toList();
+    }
+
+    /** Display-only row for the detail page; no hash/session/storage field. */
+    public record GrantRow(long granteeId, String grantee, String permission, String expiresAt) {
     }
 
     /** Owner or ADMIN may manage; everyone else gets the frozen file-level 403. */

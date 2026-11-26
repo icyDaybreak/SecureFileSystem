@@ -9,6 +9,10 @@ import com.sfs.security.ActiveSessionRegistry;
 import com.sfs.security.AuthenticatedUser;
 import org.springframework.stereotype.Service;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
 /**
  * Admin account enable/disable (10-spec §3.8.2, R-07).
  *
@@ -42,6 +46,10 @@ public class AdminUserService {
     private static final String SELF_DISABLE = "不能禁用当前管理员账户";
     private static final String LAST_ADMIN = "不能禁用最后一个启用的管理员账户";
 
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
+
     private final UserMapper userMapper;
     private final ActiveSessionRegistry sessionRegistry;
     private final AuditService auditService;
@@ -60,6 +68,43 @@ public class AdminUserService {
         this.userMapper = userMapper;
         this.sessionRegistry = sessionRegistry;
         this.auditService = auditService;
+    }
+
+    /**
+     * P4-⑦ admin list (10-spec §3.8.1). ADMIN only; a non-admin attempt is
+     * audited as {@code ACCESS_DENIED / ROLE_DENIED} and receives the frozen
+     * 403 before any row is read. The row projection contains only the five
+     * public fields — no password hash, lock counter or lock timestamp.
+     */
+    public Page list(AuthenticatedUser actor, int page, int size) {
+        requireAdminForList(actor);
+        int safePage = Math.max(page, 0);
+        int safeSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
+        long total = userMapper.countAll();
+        List<Summary> items = userMapper
+                .findPage(safeSize, (long) safePage * safeSize)
+                .stream()
+                .map(AdminUserService::toSummary)
+                .toList();
+        int totalPages = total == 0 ? 0 : (int) ((total + safeSize - 1) / safeSize);
+        return new Page(items, safePage, safeSize, total, totalPages);
+    }
+
+    /** Exactly the five fields of 10-spec §3.8.1. */
+    public record Summary(long id, String username, String role, String status, String createdAt) {
+    }
+
+    public record Page(List<Summary> items, int page, int size, long total, int totalPages) {
+    }
+
+    private static Summary toSummary(User user) {
+        String createdAt = user.getCreatedAt() == null
+                ? null
+                : user.getCreatedAt()
+                        .atZone(ZoneId.systemDefault())
+                        .toOffsetDateTime()
+                        .format(ISO_OFFSET);
+        return new Summary(user.getId(), user.getUsername(), user.getRole(), user.getStatus(), createdAt);
     }
 
     /**
@@ -121,6 +166,15 @@ public class AdminUserService {
         if (actor == null || !ROLE_ADMIN.equals(actor.role())) {
             auditService.record(actor, AuditActions.ACCESS_DENIED, AuditActions.USER,
                     Long.toString(targetId), AuditActions.DENIED, AuditActions.ROLE_DENIED);
+            throw ApiException.forbidden();
+        }
+    }
+
+    /** List has no target row: the denied event carries a null resource_id. */
+    private void requireAdminForList(AuthenticatedUser actor) {
+        if (actor == null || !ROLE_ADMIN.equals(actor.role())) {
+            auditService.record(actor, AuditActions.ACCESS_DENIED, AuditActions.USER,
+                    null, AuditActions.DENIED, AuditActions.ROLE_DENIED);
             throw ApiException.forbidden();
         }
     }

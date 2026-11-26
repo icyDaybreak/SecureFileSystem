@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('用户管理')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="page">
+    <div class="page-head">
+        <div>
+            <p class="section-mark">管理台账</p>
+            <h1 class="page-title">用户</h1>
+            <p class="page-lede">启用或禁用账户。禁用会让目标账户的现有会话立即失效，下一次请求即被拒绝。</p>
+        </div>
+        <p class="page-meta">共 <strong th:text="${userPage.total}">0</strong> 个账户 · 每页 20 条</p>
+    </div>
+    <div class="rule"></div>
+
+    <p class="notice notice-danger" role="alert" th:if="${flashError}" th:text="${flashError}">操作失败</p>
+    <p class="notice notice-ok" th:if="${flashNotice}" th:text="${flashNotice}">操作成功</p>
+
+    <div class="table-wrap">
+        <table class="ledger">
+            <thead>
+            <tr>
+                <th scope="col" class="num">ID</th>
+                <th scope="col">用户名</th>
+                <th scope="col">角色</th>
+                <th scope="col">状态</th>
+                <th scope="col" class="num">创建时间</th>
+                <th scope="col" class="actions-col">操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="u : ${userPage.items}">
+                <td class="num" data-label="ID" th:text="${u.id}">1</td>
+                <td data-label="用户名" th:text="${u.username}">user</td>
+                <td data-label="角色" th:text="${u.role}">USER</td>
+                <td data-label="状态">
+                    <span class="badge"
+                          th:classappend="${u.status == 'ACTIVE' ? 'badge-ok' : 'badge-danger'}"
+                          th:text="${u.status}">ACTIVE</span>
+                </td>
+                <td class="num" data-label="创建时间" th:text="${u.createdAt == null ? '—' : #strings.replace(#strings.substring(u.createdAt, 0, 19), 'T', ' ')}">时间</td>
+                <td data-label="操作">
+                    <span class="muted" th:if="${u.id == currentUser.id}">当前账号</span>
+                    <form th:if="${u.id != currentUser.id}"
+                          th:action="@{/admin/users/{id}/status(id=${u.id})}"
+                          method="post" class="inline">
+                        <input type="hidden" name="status"
+                               th:value="${u.status == 'ACTIVE' ? 'DISABLED' : 'ACTIVE'}">
+                        <button class="btn btn-sm"
+                                th:classappend="${u.status == 'ACTIVE' ? 'btn-danger' : 'btn-quiet'}"
+                                type="submit"
+                                th:text="${u.status == 'ACTIVE' ? '禁用' : '启用'}">禁用</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(userPage.items)}">
+                <td colspan="6" class="empty">还没有账户。</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <nav class="pager" th:if="${userPage.totalPages > 1}" aria-label="分页">
+        <a th:if="${pageNumber > 0}" th:href="@{/admin/users(page=${prevPage})}">上一页</a>
+        <span th:text="${'第 ' + (pageNumber + 1) + ' / ' + userPage.totalPages + ' 页'}">第 1 / 1 页</span>
+        <a th:if="${nextPage < userPage.totalPages}" th:href="@{/admin/users(page=${nextPage})}">下一页</a>
+    </nav>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

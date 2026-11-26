@@ -71,9 +71,9 @@ spring:
       location: "${sfs.storage.root:./storage}/tmp"
   thymeleaf:
     cache: true
-    # No templates until P4-①; avoids a startup warning without creating an
-    # empty, untracked template directory.
-    check-template-location: false
+    # P4-⑦: templates now exist under classpath:/templates; a missing location
+    # must fail loudly instead of silently rendering an empty page.
+    check-template-location: true
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml

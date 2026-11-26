@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('文件详情')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="page">
+    <div class="page-head">
+        <div>
+            <p class="section-mark">文件详情</p>
+            <h1 class="page-title" th:text="${file.originalName}">文件名</h1>
+            <p class="page-lede">元信息只包含服务端允许暴露的字段；存储键、摘要与路径不出现在页面。</p>
+        </div>
+        <a class="btn btn-quiet" th:href="@{/files}">返回列表</a>
+    </div>
+    <div class="rule"></div>
+
+    <p class="notice notice-danger" role="alert" th:if="${flashError}" th:text="${flashError}">操作失败</p>
+    <p class="notice notice-ok" th:if="${flashNotice}" th:text="${flashNotice}">操作成功</p>
+
+    <div class="detail-grid">
+        <section class="panel" aria-labelledby="meta-title">
+            <h2 id="meta-title" class="panel-title">元信息</h2>
+            <dl class="meta-list">
+                <div><dt>文件名</dt><dd th:text="${file.originalName}">文件名</dd></div>
+                <div><dt>大小</dt><dd class="num" th:text="${file.size + ' B'}">0 B</dd></div>
+                <div><dt>类型</dt><dd th:text="${file.mimeType}">text/plain</dd></div>
+                <div><dt>上传时间</dt><dd class="num" th:text="${#strings.replace(#strings.substring(file.uploadedAt, 0, 19), 'T', ' ')}">时间</dd></div>
+                <div><dt>所有者</dt><dd th:text="${file.owner}">所有者</dd></div>
+            </dl>
+            <a class="btn btn-primary" th:href="@{/api/files/{id}/content(id=${file.id})}">下载文件</a>
+        </section>
+
+        <section class="panel" th:if="${canManage}" aria-labelledby="share-title">
+            <h2 id="share-title" class="panel-title">共享</h2>
+            <p class="panel-note">接收者必须先注册并处于启用状态；过期时间留空表示一直有效。授权与撤销都以服务端判定为准。</p>
+            <form th:action="@{/files/{id}/permissions(id=${file.id})}" method="post" class="form">
+                <label for="granteeUsername">接收者用户名</label>
+                <input id="granteeUsername" name="granteeUsername" type="text"
+                       maxlength="32" required placeholder="例如 alice_01">
+
+                <label for="permission">权限</label>
+                <select id="permission" name="permission">
+                    <option value="VIEW">查看（VIEW）</option>
+                    <option value="DOWNLOAD">下载（DOWNLOAD）</option>
+                </select>
+
+                <label for="expiresAt">过期时间（可选）</label>
+                <input id="expiresAt" name="expiresAt" type="datetime-local">
+
+                <button class="btn btn-primary" type="submit">保存授权</button>
+            </form>
+        </section>
+    </div>
+
+    <section class="panel" th:if="${canManage}" aria-labelledby="grants-title">
+        <h2 id="grants-title" class="panel-title">当前授权</h2>
+        <div class="table-wrap">
+            <table class="ledger">
+                <thead>
+                <tr>
+                    <th scope="col">接收者</th>
+                    <th scope="col">权限</th>
+                    <th scope="col">过期时间</th>
+                    <th scope="col" class="actions-col">操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="grant : ${grants}">
+                    <td data-label="接收者" th:text="${grant.grantee}">接收者</td>
+                    <td data-label="权限"><span class="tag" th:text="${grant.permission}">VIEW</span></td>
+                    <td class="num" data-label="过期时间" th:text="${grant.expiresAt == null ? '长期有效' : grant.expiresAt}">长期有效</td>
+                    <td data-label="操作">
+                        <form th:action="@{/files/{id}/permissions/{gid}/revoke(id=${file.id}, gid=${grant.granteeId})}"
+                              method="post" class="inline">
+                            <button class="btn btn-danger btn-sm" type="submit">撤销</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(grants)}">
+                    <td colspan="4" class="empty">还没有授权记录。</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

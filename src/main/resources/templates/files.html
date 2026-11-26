@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('文件')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="page">
+    <div class="page-head">
+        <div>
+            <p class="section-mark">文件台账</p>
+            <h1 class="page-title">我的文件</h1>
+            <p class="page-lede">只显示你拥有的文件，以及仍在有效期内的授权文件。排序由服务端固定。</p>
+        </div>
+        <p class="page-meta">共 <strong th:text="${filePage.total}">0</strong> 个 · 每页 20 条</p>
+    </div>
+    <div class="rule"></div>
+
+    <section class="toolbar" aria-label="文件操作">
+        <form th:action="@{/files}" method="get" class="inline-form">
+            <label class="sr-only" for="q">按文件名搜索</label>
+            <input id="q" name="q" type="search" th:value="${q}" maxlength="100" placeholder="按文件名搜索">
+            <button class="btn btn-quiet" type="submit">搜索</button>
+        </form>
+
+        <form th:action="@{/files}" method="post" enctype="multipart/form-data" class="upload-form">
+            <label class="sr-only" for="file">选择文件</label>
+            <input id="file" name="file" type="file" required>
+            <button class="btn btn-primary" type="submit">上传</button>
+        </form>
+    </section>
+
+    <p class="notice notice-danger" role="alert" th:if="${flashError}" th:text="${flashError}">操作失败</p>
+    <p class="notice notice-ok" th:if="${flashNotice}" th:text="${flashNotice}">操作成功</p>
+
+    <div class="table-wrap">
+        <table class="ledger">
+            <thead>
+            <tr>
+                <th scope="col">文件名</th>
+                <th scope="col" class="num">大小</th>
+                <th scope="col">类型</th>
+                <th scope="col" class="num">上传时间</th>
+                <th scope="col">所有者</th>
+                <th scope="col" class="actions-col">操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="item : ${filePage.items}">
+                <td class="name-cell" data-label="文件名">
+                    <a th:href="@{/files/{id}(id=${item.id})}" th:text="${item.originalName}">文件名</a>
+                </td>
+                <td class="num" data-label="大小" th:text="${item.size + ' B'}">0 B</td>
+                <td data-label="类型"><span class="tag" th:text="${item.mimeType}">text/plain</span></td>
+                <td class="num" data-label="上传时间" th:text="${#strings.replace(#strings.substring(item.uploadedAt, 0, 19), 'T', ' ')}">时间</td>
+                <td data-label="所有者" th:text="${item.owner}">所有者</td>
+                <td class="row-actions" data-label="操作">
+                    <a class="btn btn-quiet btn-sm" th:href="@{/api/files/{id}/content(id=${item.id})}">下载</a>
+                    <a class="btn btn-quiet btn-sm" th:href="@{/files/{id}(id=${item.id})}">共享</a>
+                    <form th:action="@{/files/{id}/delete(id=${item.id})}" method="post" class="inline">
+                        <button class="btn btn-danger btn-sm" type="submit">删除</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(filePage.items)}">
+                <td colspan="6" class="empty">还没有可见文件。用上方表单上传第一个文件。</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <nav class="pager" th:if="${filePage.totalPages > 1}" aria-label="分页">
+        <a th:if="${pageNumber > 0}" th:href="@{/files(page=${prevPage},q=${q})}">上一页</a>
+        <span th:text="${'第 ' + (pageNumber + 1) + ' / ' + filePage.totalPages + ' 页'}">第 1 / 1 页</span>
+        <a th:if="${nextPage < filePage.totalPages}" th:href="@{/files(page=${nextPage},q=${q})}">下一页</a>
+    </nav>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

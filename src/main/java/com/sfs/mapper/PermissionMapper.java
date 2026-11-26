@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * File-level permission persistence (10-spec §2.3.3, §3.7). Every statement is
@@ -28,6 +29,14 @@ public interface PermissionMapper {
     FilePermission findActive(@Param("fileId") long fileId,
                               @Param("granteeId") long granteeId,
                               @Param("now") LocalDateTime now);
+
+    /**
+     * P4-⑦ detail page: every currently effective grant of one file. Callers
+     * must already be the owner or an ADMIN (enforced by the service); this
+     * statement is read-only and ordered by id for a stable page.
+     */
+    List<FilePermission> findActiveByFile(@Param("fileId") long fileId,
+                                          @Param("now") LocalDateTime now);
 
     /** Inserts the row and fills the generated id back into {@code permission.id}. */
     int insert(FilePermission permission);

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('注册')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="page auth-page">
+    <section class="auth-intro">
+        <p class="section-mark">开户</p>
+        <h1 class="display">先留一个名字，<br>再谈文件。</h1>
+        <p class="lede">注册只创建普通账户。管理员角色不在页面授予，避免把权限入口暴露给浏览器。</p>
+        <ul class="rule-list">
+            <li>用户名 4–32 位，只允许小写字母、数字、下划线、点、短横线。</li>
+            <li>口令至少 8 位，且同时包含字母与数字。</li>
+            <li>注册后回到登录页，不在注册页自动建立会话。</li>
+        </ul>
+    </section>
+
+    <section class="auth-panel" aria-labelledby="register-title">
+        <div class="panel-head">
+            <h2 id="register-title" class="panel-title">注册</h2>
+            <p class="panel-note">创建后即可登录上传文件。</p>
+        </div>
+
+        <p class="notice notice-danger" role="alert" th:if="${registerError}" th:text="${registerError}">注册失败</p>
+
+        <form th:action="@{/register}" method="post" class="form">
+            <label for="username">用户名</label>
+            <input id="username" name="username" type="text" th:value="${username}"
+                   autocomplete="username" minlength="4" maxlength="32" required autofocus>
+            <p class="field-hint">4–32 位小写字母、数字、下划线、点或短横线。</p>
+
+            <label for="password">口令</label>
+            <input id="password" name="password" type="password"
+                   autocomplete="new-password" minlength="8" required>
+            <p class="field-hint">至少 8 位，同时包含字母与数字。</p>
+
+            <button class="btn btn-primary" type="submit">创建账户</button>
+        </form>
+
+        <p class="fine">已经有账户？<a th:href="@{/login}">返回登录</a></p>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
