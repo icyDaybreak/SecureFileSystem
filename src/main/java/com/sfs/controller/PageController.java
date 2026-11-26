@@ -312,6 +312,13 @@ public class PageController {
     @GetMapping("/admin/users")
     public String users(@RequestParam(required = false) String page, Model model) {
         AuthenticatedUser user = sessionAuthManager.requireCurrentUser();
+        try {
+            // Same order as audit(): role before parameter parsing, so a normal
+            // user always sees 403 and never 400 for a malformed page.
+            adminUserService.requireListAccess(user);
+        } catch (ApiException failure) {
+            throw pageError(failure);
+        }
         int pageNumber = parsePage(page);
         AdminUserService.Page userPage;
         try {

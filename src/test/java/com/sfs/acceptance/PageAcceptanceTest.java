@@ -70,6 +70,26 @@ class PageAcceptanceTest extends AcceptanceTestSupport {
                 .andExpect(status().isForbidden());
     }
 
+    /**
+     * F-1 regression: the role check must run before page-parameter parsing, so
+     * a normal user never receives 400 for a malformed {@code page} on an admin
+     * route. Valid-page and audit-route cases are asserted in the same test.
+     */
+    @Test
+    void normalUserGets403BeforePageValidationOnAdminPages() throws Exception {
+        String username = uniqueUsername("pageorder");
+        String password = generatedPassword();
+        register(username, password);
+        MockHttpSession session = login(username, password);
+
+        mockMvc.perform(get("/admin/users?page=abc").session(session))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/users").session(session))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/audit?page=abc").session(session))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void adminUsersPageListsAccountsWithDisableAction() throws Exception {
         String username = uniqueUsername("listed");

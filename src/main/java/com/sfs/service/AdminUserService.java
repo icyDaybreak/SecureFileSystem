@@ -170,6 +170,17 @@ public class AdminUserService {
         }
     }
 
+    /**
+     * P4-⑦ page boundary: authorize before parsing {@code page}, so a non-admin
+     * always receives the frozen 403 and never a parameter-validation 400.
+     * {@link #list} calls the same check again; for an ADMIN both checks are
+     * side-effect free, and for a non-admin this method throws before any row
+     * is read or any parameter is parsed.
+     */
+    public void requireListAccess(AuthenticatedUser actor) {
+        requireAdminForList(actor);
+    }
+
     /** List has no target row: the denied event carries a null resource_id. */
     private void requireAdminForList(AuthenticatedUser actor) {
         if (actor == null || !ROLE_ADMIN.equals(actor.role())) {
