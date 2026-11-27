@@ -31,14 +31,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>CR-003 raises the container caps (12 MB file / 13 MB request) so the
  * multipart {@code _csrf} field can be read; the 10 MB business limit then
- * answers 413. A request above 13 MB is rejected by the guard before parsing.
- * The API keeps its frozen JSON body.</p>
+ * answers 413. A request above 12 MB, or a chunked one with no length, is
+ * rejected by the guard before parsing. The API keeps its frozen JSON body.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class UploadSizeGuardAcceptanceTest extends AcceptanceTestSupport {
 
     private static final int TEN_MB = 10 * 1024 * 1024;
+    private static final int TWELVE_MB = 12 * 1024 * 1024;
     private static final String OVERSIZE_MESSAGE = "文件超过 10 MB 限制";
     private static final String BOUNDARY = "sfs-cleanup-a-boundary";
 
@@ -85,8 +86,9 @@ class UploadSizeGuardAcceptanceTest extends AcceptanceTestSupport {
     }
 
     /**
-     * 14 MB is above the 13 MB container/guard threshold. The guard must answer
-     * 413 before multipart parsing, so no handler (and no service) runs.
+     * 14 MB is above the 12 MB container file cap and guard threshold. The
+     * guard must answer 413 before multipart parsing, so no handler (and no
+     * service) runs.
      */
     @Test
     void fourteenMegabyteBrowserUploadIsRejectedByGuardBeforeParsing() throws Exception {
@@ -115,6 +117,48 @@ class UploadSizeGuardAcceptanceTest extends AcceptanceTestSupport {
         assertEquals("FILE_UPLOAD", audit.get("action"));
         assertEquals("DENIED", audit.get("result"));
         assertEquals("OVERSIZE", audit.get("reason_code"));
+        assertTrue(objectFiles().isEmpty(), "the guard rejects before any object can be created");
+    }
+
+    /**
+     * F1 regression: 12 MB + 1 (12,582,913 bytes) sits above the container
+     * file cap but below the old 13 MB guard threshold. With the guard at
+     * 12 MB the browser request is answered 413 HTML before CSRF parses the
+     * body; the old threshold let the container fail mid-parse, so CSRF
+     * answered 403 JSON and no OVERSIZE row was written.
+     */
+    @Test
+    void browserTwelveMegabytePlusOneGetsHtml413BeforeCsrf() throws Exception {
+        String username = uniqueUsername("deadzone");
+        String password = generatedPassword();
+        register(username, password);
+        MockHttpSession session = login(username, password);
+
+        byte[] body = multipartBodyWithCsrf(TWELVE_MB + 1);
+        assertTrue(body.length > TWELVE_MB && body.length < 13 * 1024 * 1024,
+                "12 MB + 1 must sit in the old 12–13 MB dead zone");
+
+        MvcResult result = mockMvc.perform(post("/files")
+                        .session(session)
+                        .contentType("multipart/form-data; boundary=" + BOUNDARY)
+                        .content(body)
+                        .with(csrf())
+                        .accept(MediaType.TEXT_HTML))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andReturn();
+
+        String html = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(html.contains(OVERSIZE_MESSAGE),
+                "the guard must answer the frozen 413 sentence, not a CSRF JSON body");
+        assertFalse(html.contains("\"code\":\"FORBIDDEN\""),
+                "12 MB + 1 must no longer be answered by CSRF");
+
+        Map<String, Object> audit = singleOversizeAudit(username);
+        assertEquals("FILE_UPLOAD", audit.get("action"));
+        assertEquals("DENIED", audit.get("result"));
+        assertEquals("OVERSIZE", audit.get("reason_code"));
+        assertEquals("FILE", audit.get("resource_type"));
         assertTrue(objectFiles().isEmpty(), "the guard rejects before any object can be created");
     }
 
@@ -158,6 +202,24 @@ class UploadSizeGuardAcceptanceTest extends AcceptanceTestSupport {
         System.arraycopy(head, 0, body, 0, head.length);
         Arrays.fill(body, head.length, head.length + fileBytes, (byte) 'A');
         System.arraycopy(tail, 0, body, head.length + fileBytes, tail.length);
+        return body;
+    }
+
+    /** Raw multipart body with the hidden {@code _csrf} field a browser sends. */
+    private static byte[] multipartBodyWithCsrf(int fileBytes) {
+        byte[] csrf = ("--" + BOUNDARY + "\r\n"
+                + "Content-Disposition: form-data; name=\"_csrf\"\r\n\r\n"
+                + "csrf-token-in-body\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] head = ("--" + BOUNDARY + "\r\n"
+                + "Content-Disposition: form-data; name=\"file\"; filename=\"twelve-plus-one.pdf\"\r\n"
+                + "Content-Type: application/pdf\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] tail = ("\r\n--" + BOUNDARY + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] body = new byte[csrf.length + head.length + fileBytes + tail.length];
+        System.arraycopy(csrf, 0, body, 0, csrf.length);
+        System.arraycopy(head, 0, body, csrf.length, head.length);
+        Arrays.fill(body, csrf.length + head.length,
+                csrf.length + head.length + fileBytes, (byte) 'A');
+        System.arraycopy(tail, 0, body, csrf.length + head.length + fileBytes, tail.length);
         return body;
     }
 }

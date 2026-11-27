@@ -13,21 +13,28 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.WebUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Early rejection for multipart bodies larger than the container request cap
- * (CR-003, 13 MB). It runs before {@code CsrfFilter} so a huge body is never
- * parsed just to read the {@code _csrf} parameter.
+ * Early rejection for multipart bodies that the container cannot finish parsing
+ * within its configured file cap (CR-003, 12 MB). It runs before
+ * {@code CsrfFilter} so a body that would fail mid-parse is never parsed just
+ * to read the {@code _csrf} parameter.
  *
  * <p>It is deliberately not a size check for the 10 MB business limit: a
  * browser upload of 10 MB + 1 must pass the container and CSRF checks so the
- * existing {@code FileService} limit answers 413. Only requests above the
- * container {@code max-request-size} are answered here, unparsed.</p>
+ * existing {@code FileService} limit answers 413. Only a request whose
+ * {@code Content-Length} exceeds the container {@code max-file-size} (12 MB),
+ * or a chunked multipart with no length, is answered here, unparsed. Keeping
+ * the threshold at the file cap (not above it) removes the 12–13 MB dead zone
+ * of the first implementation, where the container failed mid-parse and CSRF
+ * answered 403.</p>
  *
  * <p>Anonymous requests are left to the security chain, preserving the
  * existing 401 JSON / 302 login behaviour. Authenticated rejections write one
@@ -38,8 +45,8 @@ import java.util.Locale;
  */
 public final class UploadSizeGuardFilter extends OncePerRequestFilter {
 
-    /** Mirrors {@code spring.servlet.multipart.max-request-size: 13MB}. */
-    static final long MAX_REQUEST_BYTES = 13L * 1024 * 1024;
+    /** Mirrors {@code spring.servlet.multipart.max-file-size: 12MB}. */
+    static final long MAX_CONTAINER_BYTES = 12L * 1024 * 1024;
 
     private static final int PAYLOAD_TOO_LARGE = 413;
 
@@ -56,10 +63,18 @@ public final class UploadSizeGuardFilter extends OncePerRequestFilter {
         if (!isMultipart(request)) {
             return true;
         }
+        if (WebUtils.getNativeRequest(request, MultipartHttpServletRequest.class) != null) {
+            // Already parsed by an earlier resolver (or a test harness): there
+            // is no unparsed multipart body left for this guard to protect.
+            // Unwrap the security chain's FirewalledRequest wrapper too.
+            return true;
+        }
         long contentLength = request.getContentLengthLong();
-        // A chunked request has no length; it cannot be judged without reading
-        // the body, so the container/application limits still apply later.
-        return contentLength < 0 || contentLength <= MAX_REQUEST_BYTES;
+        // Let through only requests the container can finish parsing: a known
+        // length up to max-file-size. A chunked multipart has no length and
+        // cannot be proven parseable, so it is rejected here rather than handed
+        // to the multipart parser.
+        return contentLength >= 0 && contentLength <= MAX_CONTAINER_BYTES;
     }
 
     @Override

@@ -474,13 +474,16 @@ public class PageController {
     }
 
     /**
-     * Container-level multipart cap (10-spec §3.6.2, CR-003). The service-level
-     * 10 MB cap is an {@link ApiException} caught by {@link #upload}, but a
-     * part between 12 MB and 13 MB is rejected by the container before the
-     * service runs. Unlike the JSON API this stays a page: redirect back to the
-     * list with the same frozen message, so the list (and the upload form)
-     * remains usable instead of becoming a dead-end 413 event. This path never
-     * reaches {@link FileService}, so it writes its own OVERSIZE audit row.
+     * Container-level multipart 413 fallback (10-spec §3.6.2, CR-003). The
+     * service-level 10 MB cap is an {@link ApiException} caught by
+     * {@link #upload}; container-level overflows are normally rejected before
+     * parsing by {@code UploadSizeGuardFilter} (Content-Length > 12 MB, or a
+     * chunked body with no length), so this handler is defense-in-depth for a
+     * changed filter order or container cap. Unlike the JSON API this stays a
+     * page: redirect back to the list with the same frozen message, so the list
+     * (and the upload form) remains usable instead of becoming a dead-end 413
+     * event. This path never reaches {@link FileService}, so it writes its own
+     * OVERSIZE audit row.
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public String uploadTooLarge(RedirectAttributes redirect) {

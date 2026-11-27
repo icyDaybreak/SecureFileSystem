@@ -939,7 +939,9 @@ GET /api/files/{id}/content
 - Cookie `SameSite=Lax` 作为第二道防线。
 - **超限上传的读取顺序（CR-003）**：容器 `max-file-size/max-request-size` 为 12 MB/13 MB，仅用于让
   `CsrfFilter` 读完 multipart 中的 `_csrf`；业务上限仍是 10,485,760 字节，由 `FileService` 判定。
-  `Content-Length > 13 MB` 的请求由 `UploadSizeGuardFilter` 在解析前 413 拒绝。本备注不改变上述任何 CSRF 语义。
+  `Content-Length > 12 MB`（= 容器 `max-file-size`）的 multipart 请求，以及没有 `Content-Length` 的
+  chunked multipart 请求，由 `UploadSizeGuardFilter` 在解析前 413 拒绝（浏览器 HTML / 程序 JSON）。
+  本备注不改变上述任何 CSRF 语义。
 
 ### 6.5 授权判定位置
 
@@ -1024,7 +1026,8 @@ GET /api/files/{id}/content
 
 - 业务上限不变：`1..10,485,760` 字节，超限 413 `文件超过 10 MB 限制`，判定在 `FileService`。
 - 容器上限 `max-file-size: 12MB` / `max-request-size: 13MB` 只用于让 CSRF 读取 multipart token；
-  `Content-Length > 13 MB` 的 multipart 请求由 guard 在解析前 413（浏览器 HTML / 程序 JSON）。
+  `Content-Length > 12 MB` 的 multipart 请求（12–13 MB 不设死区）与无 `Content-Length` 的 chunked
+  multipart 请求由 guard 在解析前 413（浏览器 HTML / 程序 JSON）。
 - 页面级 413（应用层、容器 `uploadTooLarge`、guard）均写 `FILE_UPLOAD / FILE / DENIED / OVERSIZE`。
 
 ---

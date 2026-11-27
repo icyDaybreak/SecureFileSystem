@@ -3,7 +3,7 @@
 > **审计对象**：本卡施工提交（`fix: P4-cleanup-A 浏览器超限 413 与审计`，提交号见 `git log -1`）。
 > **依据**：[10-spec](../10-spec.md) §3.2（错误体）、§6.4（CSRF）、§6.7.7（上传上限与 413 审计）、R-09/R-10；[CR-003](../changes/CR-003-CSRF先手超限.md)；[20-eval TC-R09](../20-eval-cases.md)；[P4-⑦-fix 复核](../reviews/P4-7-fix-复核.md) L1/L2/L5。
 > **为什么必须你签**：本卡第一次在“浏览器表单 + multipart `_csrf`”这条真实路径上改变 413 的响应形态，并新增安全链过滤器；容器上限是否只服务于 CSRF、业务上限是否仍为 10 MB、413 是否留下 `OVERSIZE` 审计、无 token 是否仍 403，必须人工复核。AI 只做施工与技术自测，**不构成审批**。
-> **日期**：2026-11-26
+> **日期**：2026-11-26（初版）／2026-11-27（F1 返工更正）
 > **说明**：本表由施工窗口建壳；§二 逐项结论与 §五 签字栏由复核窗口填写，施工侧不代签、不写“通过”。
 
 ---
@@ -13,7 +13,7 @@
 在工程根目录打开 PowerShell：
 
 ```powershell
-# 1) 决策与参数：容器 12/13 MB、业务上限仍 10 MB
+# 1) 决策与参数：容器 12/13 MB、业务上限仍 10 MB、guard 阈值 = 容器 max-file-size
 Get-Content .\docs\changes\CR-003-CSRF先手超限.md
 Get-Content .\src\main\resources\application.yml
 
@@ -33,7 +33,7 @@ Get-Content .\src\test\java\com\sfs\acceptance\UploadSizeGuardAcceptanceTest.jav
 .\tools\mvn.cmd -q test
 
 # 6) 真实容器（MockMvc 不执行容器 multipart 上限）
-bash .\target\p4-cleanup-a-live.sh
+bash .\target\p4-cleanup-a-live-rework.sh
 ```
 
 静态检查（期望为 0 / 空）：
@@ -52,7 +52,7 @@ git diff --stat -- .\src\test
 SELECT actor_name, action, resource_type, result, reason_code, source_ip
 FROM audit_logs
 WHERE action='FILE_UPLOAD' AND result='DENIED' AND reason_code='OVERSIZE'
-ORDER BY id DESC LIMIT 5;
+ORDER BY id DESC LIMIT 8;
 ```
 
 ---
@@ -61,20 +61,20 @@ ORDER BY id DESC LIMIT 5;
 
 | # | 判定项 | 期望 | 结论 | 证据（复核窗口填写） |
 |---|---|---|---|---|
-| 1 | CR-003 | 记录“容器 10→12 / 11→13、业务仍 10、guard 只兜 >13 MB”的决策与理由；说明为何 Content-Length 无法精确抓 10 MB+1 | ☐ | |
+| 1 | CR-003 | 记录“容器 10→12 / 11→13、业务仍 10、guard 兜 `Content-Length > 容器 max-file-size(12 MB)`”的决策与理由；说明为何 Content-Length 无法精确抓 10 MB+1；记录 2026-11-27 F1 返工更正（原 >13 MB 造成 12–13 MB 死区） | ☐ | |
 | 2 | 容器参数 | `max-file-size: 12MB`、`max-request-size: 13MB`；注释写明“容器上限仅用于让 CSRF 读取 token，业务判定见 FileService” | ☐ | |
-| 3 | guard 行为 | 仅 `multipart/form-data` 且 `Content-Length > 13 MB` 拦截；按 `Accept` 返回 HTML/JSON；仅已登录；写 `FILE_UPLOAD/DENIED/OVERSIZE` | ☐ | |
+| 3 | guard 行为 | 仅 `multipart/form-data`：`Content-Length > 12 MB` → 拦截；**无 `Content-Length` 的 chunked → 同样拦截**；按 `Accept` 返回 HTML/JSON；仅已登录；写 `FILE_UPLOAD/DENIED/OVERSIZE` | ☐ | |
 | 4 | 安全链接线 | `SecurityConfig` 只新增 `addFilterBefore(guard, CsrfFilter.class)`；CSRF 开关、token 仓库、header/参数名、授权规则 0 改动 | ☐ | |
 | 5 | 页面 413 | 浏览器式 `Accept` + multipart `_csrf` 的 `10 MB + 1` → **413 HTML** + “文件超过 10 MB 限制”；不再出现 CSRF 403 JSON；`FileService` 的 OVERSIZE 审计存在 | ☐ | |
-| 6 | guard 早拒绝 | 浏览器式 `14 MB` → **413 HTML** + 同一句；请求未进入 multipart 解析/业务逻辑；审计 OVERSIZE | ☐ | |
-| 7 | 容器级 413 审计 | `uploadTooLarge`（12–13 MB）补 `FILE_UPLOAD/DENIED/OVERSIZE`；页面文案不变 | ☐ | |
+| 6 | guard 早拒绝（F1） | 浏览器式 **`12,582,913 B`（12 MB+1）** → **413 HTML**（不是 CSRF 403 JSON）；14 MB → 413 HTML；两者均未进入 multipart 解析/业务逻辑；审计 OVERSIZE | ☐ | |
+| 7 | 容器级 413 审计 | `uploadTooLarge` 补 `FILE_UPLOAD/DENIED/OVERSIZE`；页面文案不变；在 guard 生效后该方法为 defense-in-depth | ☐ | |
 | 8 | API 不受影响 | `Accept: */*` 的 `10 MB + 1` → **413 JSON** 原样：`{"code":"PAYLOAD_TOO_LARGE","message":"文件超过 10 MB 限制"}` | ☐ | |
 | 9 | CSRF 未削弱 | 无 `_csrf` 的页面表单仍 **403 JSON**；匿名请求仍走安全链的 401/302；未关闭或放宽 CSRF | ☐ | |
 | 10 | 业务上限未动 | `FileService.MAX_FILE_SIZE` 仍为 `10L * 1024 * 1024`；`content.length > MAX_FILE_SIZE` 分支、413 文案、审计 0 改动；`ContentTypeDetector` 0 diff | ☐ | |
 | 11 | L5 换行符 | `AppErrorController` 工作区为 CRLF；`git diff --ignore-space-at-eol` 为空（无功能差异） | ☐ | |
-| 12 | 自动测试 | 新增 3/3 绿；全量 **59 绿 / 0 error / 0 skipped**（56 + 3）；现有 56 条断言 0 改动 | ☐ | |
+| 12 | 自动测试 | 新增 **4/4** 绿；全量 **60 绿 / 0 error / 0 skipped**（56 + 4）；现有 56 条断言 0 改动 | ☐ | |
 | 13 | 改动面 | `src/main` 只改 `application.yml`、`SecurityConfig`、`PageController`、`AppErrorController`，新增 `UploadSizeGuardFilter`；`db/**`、`pom.xml`、`FileService`、`ContentTypeDetector` 0 diff | ☐ | |
-| 14 | 真实 HTTP | 浏览器 10 MB+1 → 413 HTML；14 MB → 413 HTML；API 10 MB+1 → 413 JSON；无 token → 403；审计行含真实 actor/资源/结果 | ☐ | |
+| 14 | 真实 HTTP | 浏览器 10 MB+1 → 413 HTML；**12,582,913 B → 413 HTML 且无 CSRF JSON**；14 MB → 413 HTML；chunked → 413 HTML；API 10 MB+1 → 413 JSON；无 token → 403；审计行含真实 actor/资源/结果 | ☐ | |
 
 ---
 
@@ -84,49 +84,62 @@ ORDER BY id DESC LIMIT 5;
 
 | 命令 | 结果 |
 |---|---|
-| `source target/test-env.sh && ./tools/mvn -q -Dtest=UploadSizeGuardAcceptanceTest test` | `Tests run: 3, Failures: 0, Errors: 0, Skipped: 0` |
-| `source target/test-env.sh && ./tools/mvn -q test` | **59/59 绿 / 0 error / 0 skipped**（56 原有 + 3 新增）；退出码 0 |
+| `source target/test-env.sh && ./tools/mvn -q -Dtest=UploadSizeGuardAcceptanceTest test` | `Tests run: 4, Failures: 0, Errors: 0, Skipped: 0` |
+| `source target/test-env.sh && ./tools/mvn test` | **60/60 绿 / 0 error / 0 skipped**（56 原有 + 4 新增）；退出码 0 |
 
-3 条新测试分别覆盖：浏览器式 `Accept` + multipart `_csrf` 的 10 MB+1 → 413 HTML + `OVERSIZE` 审计；14 MB 原始 multipart → guard 413 HTML；API `*/*` 的 10 MB+1 → 413 JSON 精确体。
+4 条新测试分别覆盖：浏览器式 `Accept` + multipart `_csrf` 的 10 MB+1 → 413 HTML + `OVERSIZE` 审计；**浏览器式 12,582,913 B（12 MB+1）→ 413 HTML + `OVERSIZE`（F1 回归）**；14 MB 原始 multipart → guard 413 HTML；API `*/*` 的 10 MB+1 → 413 JSON 精确体。
 
 ### 3.2 静态检查
 
 | 命令 | 结果 |
 |---|---|
-| `git diff --name-status` | `application.yml`、`SecurityConfig`、`PageController`、`AppErrorController` 修改；新增 `UploadSizeGuardFilter`、`UploadSizeGuardAcceptanceTest`；另有文档/台账/审计表 |
-| `git diff --ignore-space-at-eol -- AppErrorController.java` | 空 |
+| `git diff --name-status` | `application.yml`、`SecurityConfig`、`PageController` 修改；新增 `UploadSizeGuardFilter`；测试/文档/台账另有改动 |
+| `git diff --ignore-space-at-eol -- AppErrorController.java` | 空（工作区 CRLF，无功能差异） |
 | `git diff -- FileService.java ContentTypeDetector.java db pom.xml` | 空 |
-| `git diff --stat -- src/test` | 仅新增 `UploadSizeGuardAcceptanceTest.java` |
+| `git diff --stat -- src/test` | 仅 `UploadSizeGuardAcceptanceTest.java` 增加 1 条测试与 helper |
 | `git diff --check` | 无空白错误 |
 
-### 3.3 真实 HTTP（jar 启动于 `127.0.0.1:18084`，脚本 `target/p4-cleanup-a-live.sh`）
+### 3.3 真实 HTTP（jar 启动于 `127.0.0.1:18084`，脚本 `target/p4-cleanup-a-live-rework.sh`）
 
 ```text
-RESULT: PASS=14 FAIL=0 NOTE=0
+RESULT: PASS=24 FAIL=0 NOTE=0
 PASS  register 201
 PASS  login 200
-PASS  browser 10MB+1 status 413
-PASS  browser 10MB+1 content-type text/html;charset=UTF-8
-PASS  browser 10MB+1 page has frozen 413 sentence
-PASS  browser 10MB+1 no CSRF JSON
+PASS  page-10mb1 status 413
+PASS  page-10mb1 content-type text/html;charset=UTF-8
+PASS  page-10mb1 page has frozen 413 sentence
+PASS  page-10mb1 no CSRF JSON
+PASS  page-12mb1 status 413
+PASS  page-12mb1 content-type text/html;charset=UTF-8
+PASS  page-12mb1 page has frozen 413 sentence
+PASS  page-12mb1 no CSRF JSON
+PASS  page-14mb status 413
+PASS  page-14mb content-type text/html;charset=UTF-8
+PASS  page-14mb page has frozen 413 sentence
+PASS  page-14mb no CSRF JSON
 PASS  API 10MB+1 status 413
 PASS  API 10MB+1 content-type application/json;charset=UTF-8
 PASS  API 10MB+1 body is frozen JSON
-PASS  browser 14MB status 413 (guard)
-PASS  browser 14MB content-type text/html;charset=UTF-8
-PASS  browser 14MB page has frozen 413 sentence
+PASS  chunked multipart status 413
+PASS  chunked multipart content-type text/html;charset=UTF-8
+PASS  chunked no CSRF JSON
 PASS  no-token page upload still 403
 PASS  no-token response is frozen 403 JSON
+PASS  header-token 10MB+1 status 413
+PASS  header-token 10MB+1 content-type text/html;charset=UTF-8
 ```
+
+请求侧证据：`12mb1` 请求带 `Content-Length`（文件 12,582,913 B + multipart 边界 > 12 MB），`chunked` 请求仅带 `Transfer-Encoding: chunked`、无 `Content-Length`（`page-chunked.verbose` 已留档）。
 
 ### 3.4 真实库审计抽检
 
 ```text
-actor_name               action       resource_type  result  reason_code  source_ip
-cleanup_a_1795700459     FILE_UPLOAD  FILE           DENIED  OVERSIZE     127.0.0.1   ← 浏览器 10MB+1（FileService）
-cleanup_a_1795700459     FILE_UPLOAD  FILE           DENIED  OVERSIZE     127.0.0.1   ← API 10MB+1（FileService）
-cleanup_a_1795700459     FILE_UPLOAD  FILE           DENIED  OVERSIZE     127.0.0.1   ← 浏览器 14MB（guard）
+actor_name             action       resource_type  result  reason_code  count
+cleanup_a_1795768390   FILE_UPLOAD  FILE           DENIED  OVERSIZE     6
+cleanup_a_1795768390   ACCESS_DENIED USER          DENIED  CSRF         1
 ```
+
+6 条 OVERSIZE 分别对应：页面 10 MB+1（FileService）、**页面 12 MB+1（guard）**、页面 14 MB（guard）、API 10 MB+1（FileService）、chunked（guard）、页面 header-token 10 MB+1（FileService）。CSRF 1 条来自“无 token”负向用例，证明 CSRF 语义未变。
 
 ---
 
@@ -136,23 +149,25 @@ cleanup_a_1795700459     FILE_UPLOAD  FILE           DENIED  OVERSIZE     127.0.
 
 | 文件 | 改动 | 说明 |
 |---|---|---|
-| `docs/changes/CR-003-CSRF先手超限.md` | 新增 | 决策、行为口径、影响、回滚 |
-| `src/main/resources/application.yml` | `10MB/11MB → 12MB/13MB` | 只为让 CSRF 读完 multipart token；业务判定仍 10 MB |
-| `src/main/java/com/sfs/security/UploadSizeGuardFilter.java` | 新增 | >13 MB 早拒绝；已登录；HTML/JSON；OVERSIZE 审计 |
-| `src/main/java/com/sfs/config/SecurityConfig.java` | 新增一个 `addFilterBefore` 与两个方法参数 | 未改 CSRF/授权语义 |
-| `src/main/java/com/sfs/controller/PageController.java` | 应用层 413 → 413 HTML；`uploadTooLarge` 补审计 | 文案不变；重定向仅保留给 12–13 MB 容器路径 |
+| `docs/changes/CR-003-CSRF先手超限.md` | 新增／返工重写 | 决策、行为口径、F1 更正、chunked 理由、影响、回滚 |
+| `src/main/resources/application.yml` | `10MB/11MB → 12MB/13MB` | 只为让 CSRF 读完 multipart token；业务判定仍 10 MB；注释禁止再抬高 guard |
+| `src/main/java/com/sfs/security/UploadSizeGuardFilter.java` | 新增 | `Content-Length > 12 MB` 或无 `Content-Length` 的 multipart 早拒绝；已登录；HTML/JSON；OVERSIZE 审计 |
+| `src/main/java/com/sfs/config/SecurityConfig.java` | 一个 `addFilterBefore` + 注释 | 未改 CSRF/授权语义 |
+| `src/main/java/com/sfs/controller/PageController.java` | 应用层 413 → 413 HTML；`uploadTooLarge` 审计（原提交）＋ 本次仅注释 | 文案不变；`uploadTooLarge` 在 guard 之后为 defense-in-depth |
 | `src/main/java/com/sfs/controller/AppErrorController.java` | 仅 CRLF | ignore-eol diff 为空 |
-| `src/test/java/com/sfs/acceptance/UploadSizeGuardAcceptanceTest.java` | 新增 3 条 | 现有断言 0 改动 |
+| `src/test/java/com/sfs/acceptance/UploadSizeGuardAcceptanceTest.java` | 新增 4 条 | 现有断言 0 改动 |
 
 ### 4.2 已知偏差（施工侧主动披露）
 
 1. **`PageController.upload` 的 413 由 302 flash 改为 413 HTML**：卡面允许清单只写“uploadTooLarge 写 audit”，但若不在应用层 413 处返回 413 页面，浏览器 `10 MB + 1` 仍是 302，无法满足“页面 413”的验收。改动只针对 `status == 413`，文案仍取 `failure.error().message()`，其他 `ApiException`（400/403/404）保持原来的 flash 重定向。
-2. **`uploadTooLarge` 仍保持 302 + flash**：12–13 MB 的容器级 413 是 P4-⑦-fix 已验收行为，本卡只补审计，未改状态/文案。
+2. **`uploadTooLarge` 仍保持 302 + flash**：guard 上线后，CL > 12 MB 的请求在解析前就被 413，`uploadTooLarge` 只在容器/配置变化时兜底；本卡只补审计，未改状态/文案。
 3. **10-spec 编号**：卡面写“§6.3（CSRF）”，文档实际 §6.3=会话、§6.4=CSRF；备注落在 §6.4，上传上限与审计落在 §6.7.7。
 4. **guard 的 HTML 页为本地镜像**：为避免 `security` 包反向依赖 `controller` 包，guard 内保留一份与 `AppErrorController` 同结构的独立错误页；文案仍来自 `ApiErrors.PAYLOAD_TOO_LARGE`，动态值 HTML 转义。
 5. **10–12 MB 的 multipart 可能短暂落 `tmp/`**：`file-size-threshold: 10MB` 未改（不在允许清单），请求结束即删，最终对象只在业务通过后加密落盘。
 6. **`10-spec` §7.2 同步**：该节 YAML 片段仍写 `10MB/11MB` 会与当前配置矛盾，已同步为 `12MB/13MB` 并注明容器上限；这属于“上传上限”同源参数，不是行为口径变化。
 7. **`files.html` 注释未改**：模板注释仍提到 `max-file-size（10MB）`；`files.html` 不在本卡允许清单，未动。用户可见文案“单文件 ≤ 10 MB”仍正确，当前生效的容器值以 `application.yml` 为准；建议后续文档/展示卡同步该注释。
+8. **MockMvc 不执行容器上限**：`12,582,913 B` 用例以显式 `Content-Length` 走 guard，真实“浏览器隐藏域 + 容器解析”路径由 3.3 的真实 HTTP 证明；两条证据合起来才闭环 F1。
+9. **chunked 明确拒绝**：无 `Content-Length` 的 multipart 无法在执行前判断大小，按 CR-003 选择“不解析、直接 413 + OVERSIZE”，避免把解析成本留给容器；理由已写入 CR。
 
 ### 4.3 明确未改
 

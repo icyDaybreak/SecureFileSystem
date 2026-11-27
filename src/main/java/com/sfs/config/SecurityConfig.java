@@ -95,9 +95,10 @@ public class SecurityConfig {
                 // R-08: unauthenticated API calls must be 401 even for
                 // state-changing methods that would otherwise fail CSRF first.
                 .addFilterBefore(new ApiAuthenticationFilter(authenticationEntryPoint), CsrfFilter.class)
-                // CR-003: reject a multipart body above the container request
-                // cap before CSRF triggers parsing. Authenticated only; the
-                // anonymous 401/302 answer still comes from the chain.
+                // CR-003: reject a multipart body above the container file cap
+                // (12 MB), or one with no Content-Length (chunked), before CSRF
+                // triggers parsing. Authenticated only; the anonymous 401/302
+                // answer still comes from the chain.
                 .addFilterBefore(new UploadSizeGuardFilter(auditService, objectMapper), CsrfFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/health", "/api/auth/csrf",

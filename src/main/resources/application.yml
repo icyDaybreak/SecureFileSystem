@@ -55,12 +55,16 @@ spring:
       connection-timeout: 3000
   servlet:
     multipart:
-      # CR-003: the container cap is deliberately above the 10 MB business cap.
+      # CR-003: the container caps are deliberately above the 10 MB business cap.
       # A browser puts _csrf in the multipart body; with a 10 MB container cap
       # the part fails to parse while CsrfFilter reads that parameter, so the
       # request is rejected as CSRF 403 before the application can answer 413.
       # 12/13 MB lets parsing finish and leaves the business decision to
       # FileService (still 10 MB = 10,485,760 bytes).
+      # UploadSizeGuardFilter uses max-file-size (12 MB) as its threshold: a
+      # multipart body with Content-Length > 12 MB, or a chunked one with no
+      # length, is answered 413 before parsing. Do not raise the guard above
+      # this value: 12–13 MB would become a dead zone again (F1).
       # 容器上限仅用于让 CSRF 读取 token，业务判定见 FileService。
       max-file-size: 12MB
       max-request-size: 13MB
