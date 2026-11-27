@@ -69,12 +69,12 @@ ORDER BY id DESC LIMIT 8;
 | 6 | guard 早拒绝（F1） | 浏览器式 **`12,582,913 B`（12 MB+1）** → **413 HTML**（不是 CSRF 403 JSON）；14 MB → 413 HTML；两者均未进入 multipart 解析/业务逻辑；审计 OVERSIZE | ☐ | |
 | 7 | 容器级 413 审计 | `uploadTooLarge` 补 `FILE_UPLOAD/DENIED/OVERSIZE`；页面文案不变；在 guard 生效后该方法为 defense-in-depth | ☐ | |
 | 8 | API 不受影响 | `Accept: */*` 的 `10 MB + 1` → **413 JSON** 原样：`{"code":"PAYLOAD_TOO_LARGE","message":"文件超过 10 MB 限制"}` | ☐ | |
-| 9 | CSRF 未削弱 | 无 `_csrf` 的页面表单仍 **403 JSON**；匿名请求仍走安全链的 401/302；未关闭或放宽 CSRF | ☐ | |
+| 9 | CSRF 未削弱 | 已登录、无 `_csrf` 的 **≤12 MB** 页面表单仍 **403 JSON**；12 MB+1 由 guard 413 先拒（仅拒绝、无状态变更）；匿名请求仍走安全链的 401/302；未关闭或放宽 CSRF | ☐ | |
 | 10 | 业务上限未动 | `FileService.MAX_FILE_SIZE` 仍为 `10L * 1024 * 1024`；`content.length > MAX_FILE_SIZE` 分支、413 文案、审计 0 改动；`ContentTypeDetector` 0 diff | ☐ | |
 | 11 | L5 换行符 | `AppErrorController` 工作区为 CRLF；`git diff --ignore-space-at-eol` 为空（无功能差异） | ☐ | |
 | 12 | 自动测试 | 新增 **4/4** 绿；全量 **60 绿 / 0 error / 0 skipped**（56 + 4）；现有 56 条断言 0 改动 | ☐ | |
 | 13 | 改动面 | `src/main` 只改 `application.yml`、`SecurityConfig`、`PageController`、`AppErrorController`，新增 `UploadSizeGuardFilter`；`db/**`、`pom.xml`、`FileService`、`ContentTypeDetector` 0 diff | ☐ | |
-| 14 | 真实 HTTP | 浏览器 10 MB+1 → 413 HTML；**12,582,913 B → 413 HTML 且无 CSRF JSON**；14 MB → 413 HTML；chunked → 413 HTML；API 10 MB+1 → 413 JSON；无 token → 403；审计行含真实 actor/资源/结果 | ☐ | |
+| 14 | 真实 HTTP | 浏览器 10 MB+1 → 413 HTML；**12,582,913 B → 413 HTML 且无 CSRF JSON**；14 MB → 413 HTML；chunked → 413 HTML；API 10 MB+1 → 413 JSON；已登录、无 `_csrf` 的 10 MB+1 → 403；审计行含真实 actor/资源/结果 | ☐ | |
 
 ---
 

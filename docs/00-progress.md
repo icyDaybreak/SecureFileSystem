@@ -13,7 +13,7 @@
 |---|---|
 | 当前阶段 | **P4-cleanup-A（L1/L2/L5）**：浏览器超限 413 + 审计 + 换行符 |
 | 当前步骤 | **返工完成（F1 修复）**：guard 阈值 `Content-Length > 12 MB`（= 容器 `max-file-size`），chunked 无长度直接 413；新增 `12,582,913 B` 浏览器隐藏域用例 |
-| 状态 | **施工完成，待复核**：F1 已闭环；全量 **60/60 绿 / 0 error**；真实容器 **24 PASS / 0 FAIL**；复核文档 `docs/reviews/P4-cleanup-A-复核.md`（已提交），审计表 `docs/reviews/P4-cleanup-A-审计表.md` 已按返工结果更新（签字栏空） |
+| 状态 | **返工复核中（非阻断项已处置）**：F1 已闭环；全量 **60/60 绿 / 0 error**；真实容器 **24 PASS / 0 FAIL**；上一轮复核文档 `docs/reviews/P4-cleanup-A-复核.md`（结论打回，已提交），本轮复核文档 `docs/reviews/P4-cleanup-A-复核-返工.md`（14✅/0❌/0⚠️，待人工确认），审计表 `docs/reviews/P4-cleanup-A-审计表.md` 已按返工结果更新（签字栏空） |
 | 阻塞 | 无（等待人工复核签字） |
 | 今日目标 | ✅ F1 返工（12–13 MB 死区）；✅ 60/60；✅ 真实容器 24 PASS（含 12,582,913 B + chunked）；⏳ 复核签字 |
 

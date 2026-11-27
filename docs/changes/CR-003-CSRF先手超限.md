@@ -33,7 +33,7 @@ MVC 前就被判 **403 JSON**（`{"code":"FORBIDDEN","message":"拒绝访问"}`�
 | 浏览器 `POST /files`，`14 MB` | CSRF 403 JSON 或容器 413 空体 | **413 HTML**，guard 在解析前拒绝，审计同上 |
 | 浏览器 `POST /files`，multipart 但无 `Content-Length`（chunked） | 交给解析，可能 token 丢失 → 403 | **413 HTML/JSON**，guard 在解析前明确拒绝 + `OVERSIZE` 审计（理由见 §2.4） |
 | API `POST /api/files`，`Accept: */*`，`10 MB + 1` | 413 JSON | **413 JSON 原样不变**（`PAYLOAD_TOO_LARGE` / “文件超过 10 MB 限制”） |
-| 无 `_csrf` 的页面表单 | 403 JSON | **403 JSON 不变**（CSRF 语义未改） |
+| 已登录、无 `_csrf` 的页面表单（≤12 MB） | 403 JSON | **403 JSON 不变**（CSRF 语义未改）；12 MB+1 由 guard 413 先拒，仅拒绝、无状态变更 |
 
 边界：`Content-Length` 恰好 ≤ 12 MB 的 multipart 一定能被容器解析完，CSRF 能读到 token；文件
 part 是否超业务上限仍由 `FileService` 判定（`10 MB + 1` 即走此路）。
@@ -46,7 +46,7 @@ part 是否超业务上限仍由 `FileService` 判定（`10 MB + 1` 即走此路
 | `src/main/java/com/sfs/security/UploadSizeGuardFilter.java` | 新增；`multipart/form-data` 且 `Content-Length > 12 MB`，或无 `Content-Length`（非已解析请求）→ 413；按 `Accept` 返回 HTML/JSON；仅已登录拦截（匿名交给安全链，保持 401/302）；写 `FILE_UPLOAD/FILE/DENIED/OVERSIZE`。已是 `MultipartHttpServletRequest` 的请求解析已完成，直接放行 |
 | `src/main/java/com/sfs/config/SecurityConfig.java` | 仅 `addFilterBefore(new UploadSizeGuardFilter(...), CsrfFilter.class)`；CSRF 开关、token 仓库、授权规则未动 |
 | `src/main/java/com/sfs/controller/PageController.java` | 应用层 413（`FileService`）在页面通道返回 **413 HTML**（文案不变，审计已由 `FileService` 写）；`uploadTooLarge` 保留容器级 413 的 `OVERSIZE` 审计，作为过滤器顺序/容器参数变化时的纵深防御 |
-| `src/main/java/com/sfs/controller/AppErrorController.java` | **仅换行符还原为 CRLF**（L5）；`git diff --ignore-space-at-eol` 只剩功能差异 |
+| `src/main/java/com/sfs/controller/AppErrorController.java` | **仅换行符还原为 CRLF**（L5）；`git diff --ignore-space-at-eol` 为空，raw diff 仅为 160/160 的 CRLF 变化 |
 | `src/test/java/com/sfs/acceptance/UploadSizeGuardAcceptanceTest.java` | 新增 4 条验收测试；现有断言 0 改动 |
 
 ### 2.3 编号说明
@@ -81,7 +81,7 @@ part 是否超业务上限仍由 `FileService` 判定（`10 MB + 1` 即走此路
 
 | 受影响物 | 是否要改 | 说明 |
 |---|---|---|
-| CSRF 语义 | 否 | 令牌仓库、header/参数名、开关、失败响应全部未动；无 token 仍 403（真实 HTTP 已验） |
+| CSRF 语义 | 否 | 令牌仓库、header/参数名、开关、失败响应全部未动；已登录、无 `_csrf` 的 ≤12 MB 页面仍 403（真实 HTTP 已验）；12 MB+1 由 guard 413 先拒，仅拒绝、无状态变更 |
 | `FileService.MAX_FILE_SIZE` | 否 | 仍是 `10L * 1024 * 1024`，业务判定、错误文案、审计分支未改 |
 | `ContentTypeDetector` | 否 | 0 diff |
 | `db/**`、`pom.xml` | 否 | 无 DDL、无新依赖 |
@@ -98,8 +98,8 @@ part 是否超业务上限仍由 `FileService` 判定（`10 MB + 1` 即走此路
 - [x] 真实容器：12 MB + 1 不再出现 CSRF 403 JSON；chunked multipart 同样 413 + 审计。
 - [x] API `Accept: */*` 上传 `10 MB + 1` → **413 JSON** 逐字节不变。
 - [x] 413 审计行存在：`actor_name` = 真实用户、`action=FILE_UPLOAD`、`resource_type=FILE`、`result=DENIED`、`reason_code=OVERSIZE`（自动测试 + 真实库查询）。
-- [x] 无 `_csrf` 的页面表单仍 403；CSRF 未被削弱。
-- [x] `src/main` diff 仅本 CR §2.2 所列文件；`AppErrorController` 的 ignore-eol diff 仅功能行；`db/**`、`pom.xml` 0 diff。
+- [x] 已登录、无 `_csrf` 的 ≤12 MB 页面表单仍 403；12 MB+1 由 guard 413 先拒（仅拒绝、无状态变更）；CSRF 未被削弱。
+- [x] `src/main` diff 仅本 CR §2.2 所列文件；`AppErrorController` 的 ignore-eol diff 为空（raw diff 仅为 CRLF）；`db/**`、`pom.xml` 0 diff。
 
 ## 5. 回滚方案
 

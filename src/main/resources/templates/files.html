@@ -26,7 +26,7 @@
             <!--
               10-spec §0.2 / §6.7.2（R-09、R-10）：8 类白名单 + 单文件 10 MB = 10,485,760 字节。
               文案必须与服务端判定一字不差；修改时同步 application.yml 的
-              spring.servlet.multipart.max-file-size（10MB）与 FileService.MAX_FILE_SIZE。
+              spring.servlet.multipart.max-file-size（12MB；仅让 CSRF 读取 token，业务上限仍 10 MB）与 FileService.MAX_FILE_SIZE。
               accept 只是选择器提示，服务端校验一条都不能少。
             -->
             <p class="upload-hint" id="upload-hint">支持 PDF / DOCX / TXT / PNG / JPG / JPEG / CSV / ZIP；单文件 ≤ 10 MB</p>

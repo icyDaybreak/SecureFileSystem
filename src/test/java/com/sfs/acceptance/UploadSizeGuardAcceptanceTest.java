@@ -138,11 +138,13 @@ class UploadSizeGuardAcceptanceTest extends AcceptanceTestSupport {
         assertTrue(body.length > TWELVE_MB && body.length < 13 * 1024 * 1024,
                 "12 MB + 1 must sit in the old 12–13 MB dead zone");
 
+        // Deliberately no csrf() post-processor: the guard must reject before
+        // CSRF validation. If the threshold regresses above 12 MB, this
+        // request would get a 403 JSON and the test would fail.
         MvcResult result = mockMvc.perform(post("/files")
                         .session(session)
                         .contentType("multipart/form-data; boundary=" + BOUNDARY)
                         .content(body)
-                        .with(csrf())
                         .accept(MediaType.TEXT_HTML))
                 .andExpect(status().isPayloadTooLarge())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))

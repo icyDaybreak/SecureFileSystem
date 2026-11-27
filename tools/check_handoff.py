@@ -70,8 +70,8 @@ def main():
     card = key_line(lines, "卡号：") or ""
     if not card:
         errors.append("卡号为空")
-    elif not re.match(r"^P\d+-\d+", card):
-        errors.append(f"卡号格式应为 P<阶段>-<序号>，实际：{card}")
+    elif not re.match(r"^P\d+-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$", card):
+        errors.append(f"卡号格式应为 P<阶段>-<序号或短名>，实际：{card}")
 
     if kind == "receipt":
         conclusion = key_line(lines, "结论：") or ""
