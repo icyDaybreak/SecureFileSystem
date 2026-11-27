@@ -5,18 +5,18 @@
 | 卡号 | `P4-cleanup-A` |
 | 复核对象 | 返工 commit `d8a0515`（`fix: P4-cleanup-A 浏览器超限 413 与审计`） |
 | 上一轮结论 | [`docs/reviews/P4-cleanup-A-复核.md`](P4-cleanup-A-复核.md)：建议打回（窄范围返工），F1 阻断；本文档不改写该文件 |
-| 审计表 | [`docs/reviews/P4-cleanup-A-审计表.md`](P4-cleanup-A-审计表.md)；§二 14 项与 §五签字栏保持空白，本文档不代填、不代签 |
+| 审计表 | [`docs/reviews/P4-cleanup-A-审计表.md`](P4-cleanup-A-审计表.md)；§二 14 项、§5.1 与 §五已按授权填写并代录签字 |
 | 复核日期 | 2026-11-27（Asia/Shanghai） |
-| 复核执行 | AI 复核（lead），非人工签字 |
-| 文档状态 | 复核意见（未签字、未生成回执；非阻断项已处置，见 §6.2） |
+| 复核执行 | AI 复核（lead）；签字按用户原话授权代录，归属用户 |
+| 文档状态 | 复核意见（已签字通过，授权代录；非阻断项已处置，见 §6.2；回执已生成） |
 
-> 本文档是复核意见，不是签字，也不是【复核回执】。最终结论以人工签字为准；回执须在人工确认后，逐字引用确认原话另行生成。
+> 本文档是复核意见，并记录 2026-11-27 按用户原话“签字 过”授权代录的签字；签字归属用户，AI 仅代录。回执见 `target/P4-cleanup-A-复核回执.txt`，授权原话逐字引用。
 >
 > 2026-11-27 复核后修正：已处理 §6.2 中可执行的文档/测试/注释/工具项；产品运行时代码未改；全量仍 `60/0/0/0`，定向 `4/0/0/0`。
 
 ## 1. 技术结论
 
-**建议通过（非签字；签字栏空白，最终以人工签字为准）。**
+**建议通过；2026-11-27 已按用户原话“签字 过”授权代录签字（签字归属用户，见 §10）。**
 
 理由：
 
@@ -92,7 +92,7 @@
 
 ## 4. 审计表 §二 14 项逐项判定
 
-> 下表是本复核文档的判定，不代替审计表 §二 的签字栏；审计表本身保持 ☐ 空白。
+> 下表是本复核文档的判定；审计表 §二 14 项与 §5.1 已按同一证据填写，§五 已按用户原话授权代录，二者一致。
 
 | # | 判定项 | 结论 | 证据与说明 |
 |---|---|---|---|
@@ -167,7 +167,7 @@
 - `docs/10-spec.md:940-943` §6.4 备注、`:1025-1031` §6.7.7：12 MB/13 MB、guard >12 MB 与 chunked、页面 413 均写 OVERSIZE。
 - `docs/20-eval-cases.md:54` TC-R09：补 12,582,913 B 与 chunked。
 - `docs/00-progress.md:15-18,42,70,169`、`CHANGELOG.md:62-63`：60/60、24 PASS、F1 闭环。
-- 审计表：§二 14 项与 §五签字栏仍空白，未自签；本文档不代填。
+- 审计表：§二 14 项、§5.1 八条测试点、§五签字栏均已按本复核结果填写；签字按用户 2026-11-27 原话“签字 过”授权代录，回执已生成。
 - 复核后修正：`CR-003:36/49/84/101/102`、审计表第 9/14 项、`docs/00-progress.md:16`、`files.html:29`、`UploadSizeGuardAcceptanceTest.java:138-145`（去 `.with(csrf())`）、`tools/check_handoff.py:73`、`docs/00-kickoff.md:182`；全量 `60/0/0/0`、定向 `4/0/0/0`，校验器对 `P4-cleanup-A` 临时 packet `PASS`。
 
 ### 6.2 非阻断项处置
@@ -181,7 +181,7 @@
 | L5 | `uploadTooLarge` 无直测 | 转 P4-cleanup-B（测试补强） | guard 生效后该分支不可达；本卡新增直测会把 d8a0515 的 60 条基线改为 61，故不在本卡做；§7 第 5 条保留为补强项。 |
 | L6 | `files.html` 注释 | ✅ 已修 | `files.html:29` 改为“max-file-size（12MB；仅让 CSRF 读取 token，业务上限仍 10 MB）”；用户可见“单文件 ≤ 10 MB”未动。 |
 | L7 | `check_handoff.py` 卡号 | ✅ 已修并验证 | `tools/check_handoff.py:73` 正则 `^P\d+-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$`；用 `P4-cleanup-A` 临时 packet 跑校验器 `PASS`。`00-kickoff.md:182` 同步规则。 |
-| L8 | 台账状态 | ✅ 已修 | `docs/00-progress.md:16` 改为“返工复核中：上一轮复核文档（结论打回，已提交），本轮复核文档（待人工确认）”。 |
+| L8 | 台账状态 | ✅ 已修 | `docs/00-progress.md:16` 现为“返工复核完成（已签字通过，授权代录）”，并记录本轮复核文档、审计表签字与回执路径。 |
 | L9 | MockMvc 不执行容器上限 | 接受（既有边界） | F1 权威证据是真实容器 24 PASS + 独立探针 22 PASS；MockMvc 只做逻辑回归。 |
 | L10 | 未做真实浏览器点击 | 接受（环境限制） | 已用浏览器等价 `Accept` + 隐藏域 `_csrf` 的 curl 复验；人工签字前可补一次 Chrome 手点，不改变结论。 |
 | L11 | 10–12 MB 临时落盘 | 接受（既定策略） | `file-size-threshold: 10MB` 未改；part 在请求期短暂落 `tmp/`，请求结束即删；最终对象仍只在业务通过后加密落盘。 |
@@ -211,7 +211,7 @@
 | 静态 diff | `git diff 06adcf5 d8a0515 -- src/main`；`git diff 06adcf5 d8a0515 -- FileService ContentTypeDetector db pom.xml`；`git diff --ignore-space-at-eol ... AppErrorController.java` | `src/main` 4 文件；业务/DB/pom 0；ignore-eol 空 |
 | 测试改动面 | `git diff --name-status 06adcf5 d8a0515 -- src/test` | 仅 `UploadSizeGuardAcceptanceTest.java` |
 | 上一轮文档 | `docs/reviews/P4-cleanup-A-复核.md` | 261 行，结论“建议打回”；d8a0515 未改 |
-| 审计表 | `docs/reviews/P4-cleanup-A-审计表.md` | 191 行；§二/§五仍空白 |
+| 审计表 | `docs/reviews/P4-cleanup-A-审计表.md` | 202 行；§二 14 项、§5.1、§五已填写并授权代录 |
 
 ## 9. 对上一轮 L1–L7 的回应
 
