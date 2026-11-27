@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-cleanup-A（L1/L2/L5）**：浏览器超限 413 + 审计 + 换行符 |
-| 当前步骤 | **复核签字通过（2026-11-27，授权代录）**：guard 阈值 `Content-Length > 12 MB`（= 容器 `max-file-size`），chunked 无长度直接 413；`12,582,913 B` 浏览器隐藏域用例已闭环 |
-| 状态 | **返工复核完成（已签字通过，授权代录）**：F1 已闭环；全量 **60/60 绿 / 0 error**；真实容器 **24 PASS / 0 FAIL**；上一轮复核文档 `docs/reviews/P4-cleanup-A-复核.md`（结论打回，已提交），本轮复核文档 `docs/reviews/P4-cleanup-A-复核-返工.md`（14✅/0❌/0⚠️），审计表 `docs/reviews/P4-cleanup-A-审计表.md` §二/§5.1/§五 已填并签字（用户原话“签字 过”，授权代录）；回执 `target/P4-cleanup-A-复核回执.txt` |
+| 当前阶段 | **P4-cleanup-B（test-only）**：增强测试点落地（19 条） |
+| 当前步骤 | P4-cleanup-A 已签字收尾（`111f941`）；P4-cleanup-B 卡已按回执 L2/L8 更新（17→19 条，基线 60→≥79），待开施工会话 |
+| 状态 | P4-cleanup-A **已签（授权代录）**：全量 **60/60**，真实容器 24 PASS，审计表已签；P4-cleanup-B **未开始**（test-only） |
 | 阻塞 | 无 |
-| 今日目标 | ✅ F1 返工（12–13 MB 死区）；✅ 60/60；✅ 真实容器 24 PASS（含 12,582,913 B + chunked）；✅ 复核签字（授权代录） |
+| 今日目标 | ✅ A 签字收尾；⏳ 开 B 施工会话，落地 19 条测试（含 uploadTooLarge 直测、变异敏感、匿名矩阵），全量 **≥79 绿** |
 
 ---
 
@@ -40,7 +40,7 @@
 | P4-⑦ 页面层 | `P4-7 页面` | **已完成（签字 ✅ 2026-11-26，授权代录）** | `templates/` 6 页 + `static/css/app.css`（tokens）+ `PageController`（页面表单/详情/审计/用户/退出）；`AdminUserController` 新增 `GET /api/admin/users`、`AdminUserService.list`；`UserMapper`/`PermissionMapper` 只读分页/授权列表；`docs/ui-design.md`；`PageAcceptanceTest` 9 条（含 F-1 回归）；F-1 整改 `de94adb` | 全量 **49/49**；XSS 文件名转义、CSRF 隐藏域、未登录 302、普通用户 403（含 `?page=abc`）全绿；Edge 158 独立 64/64，P8 7 步 + NFR-04 六流程；Firefox 施工侧 40/40；Chrome 按用户 2026-11-26 决定暂缓；F-5/F-6 定时 |
 | P4-⑦-fix 上传提示与错误页 | `P4-7-fix 上传提示` | **已完成（2026-11-26 签字，授权代录）** | `templates/files.html`（R-10 原文提示 + 8 类 `accept`）、`static/css/app.css`（`.upload-hint`/`.error-page`）、`PageController`（`pageError` 保留 reason；容器 413 回 `/files` + 固定文案）、`AppErrorController`（HTML 错误页：冻结文案 + `/files`、`/login` 链接）、`GlobalExceptionHandler`（403/404/409/413 按 `Accept` 协商；401 HTML→302）、`JsonAuthenticationEntryPoint`（HTML 未登录→302）；新增 `UploadHintAndErrorNegotiationAcceptanceTest` 7 条；审计表 `docs/reviews/P4-7-fix-审计表.md`；复核文档 `docs/reviews/P4-7-fix-复核.md`；回执 `target/P4-7-fix-复核回执.txt` | 新增 **7/7 绿**；全量 **56 = 49 + 7 绿 / 0 error**；独立 HTTP **34 PASS / 0 FAIL / 1 NOTE**；`ContentTypeDetector`/`FileService`/`SecurityConfig` 0 diff；现有 49 条断言 0 改动。遗留 L1–L6 已全部入回执：L1 浏览器 `10 MB+1` 的 CSRF 先手需 CR，L2 页面 413 审计，L3 真实浏览器 UI，L4 409 HTML，L5 EOL 噪声，L6 Chrome 暂缓 |
 | P4-cleanup-A 超限 413 | `P4-cleanup-A` | **已完成（签字 ✅ 2026-11-27，授权代录）** | 上一轮复核 12✅/1❌/1⚠️（`docs/reviews/P4-cleanup-A-复核.md`）；本轮复核 **14✅/0❌/0⚠️**（`docs/reviews/P4-cleanup-A-复核-返工.md`）；F1 返工：guard 阈值由 >13 MB 改为 **>12 MB（= 容器 max-file-size）**，chunked 无长度直接 413 + OVERSIZE；`application.yml` 容器 12MB/13MB（业务仍 10 MB）；`UploadSizeGuardFilter`（CL>12 MB 或 chunked 早拒绝、HTML/JSON、OVERSIZE 审计）；`SecurityConfig` 仅 `addFilterBefore(guard, CsrfFilter.class)`；`PageController` 应用层 413 → 413 HTML、`uploadTooLarge` 审计（本次仅注释）；`AppErrorController` 仅 CRLF；新增 `UploadSizeGuardAcceptanceTest` **4 条**（含 12,582,913 B F1 回归）；CR-003 已补 2026-11-27 更正；审计表已签（§二 14✅、§5.1 8 条测试点、§五授权代录） | 新增 **4/4 绿**；全量 **60/60 绿 / 0 error**（56 + 4）；真实 HTTP **24 PASS / 0 FAIL**：浏览器 10 MB+1 → 413 HTML 无 CSRF JSON、**12,582,913 B → 413 HTML 无 CSRF JSON**、14 MB → guard 413、chunked → 413、API → 413 JSON、已登录无 `_csrf` 的 10 MB+1 → 403；审计 6 条 OVERSIZE + 1 条 CSRF；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff；`AppErrorController` ignore-eol diff 为空 |
-| P4-cleanup-B 测试补强 | `P4-cleanup-B` | 未开始 | 17 条增强测试（B-01…C-09），产品代码 0 改动 | 全量 ≥76 绿；src/main diff 0 |
+| P4-cleanup-B 测试补强 | `P4-cleanup-B` | 未开始 | **19 条**增强测试（B-01…B-11、C-01…C-08；含 A 回执 L2 的 uploadTooLarge 直测/变异敏感、L8 匿名矩阵），产品代码 0 改动 | 全量 **≥79 绿**（基线 60）；src/main diff 0 |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
@@ -167,7 +167,7 @@
 > P4-⑥/P4-⑦ 均已签字（2026-11-26，授权代录）；Chrome 按用户决定暂缓；F-5/F-6 为签字后定时点。
 
 1. P4-cleanup-A **已完成（2026-11-27 签字通过，授权代录）**：guard 阈值 **>12 MB**（= 容器 max-file-size），chunked 无长度直接 413 + OVERSIZE；`12,582,913 B` 浏览器隐藏域用例已闭环（4/4）；全量 **60/60 绿**；真实容器 **24 PASS / 0 FAIL**；回执 `target/P4-cleanup-A-复核回执.txt`
-2. 开 P4-cleanup-B（§4.3，test-only，17 条；接 `uploadTooLarge` 直测），完成后重开复核窗口
+2. 开 P4-cleanup-B（§4.3，test-only，**19 条**；含 `uploadTooLarge` 直测、变异测试、匿名矩阵），完成后重开复核窗口
 3. B 签字后进 P5；**F-5 11-28 18:00** 清理仍在 P5 首日做
 
 ---
@@ -253,4 +253,5 @@
 | 11-26 | **P5 前清遗留**：拆两张卡——cleanup-A（L1 浏览器超限 413 + L2 审计 + L5 换行符）与 cleanup-B（两份回执共 16 条增强测试 + L4）；L1 定方案1，设计要点为“容器上限 12/13 MB 让解析完成、业务仍限 10 MB、guard 只兜 >13 MB” |
 | 11-26 21:45 | **P4-cleanup-A 施工完成（待复核）**：CR-003；`application.yml` 容器 12MB/13MB（业务仍 10 MB）；新增 `UploadSizeGuardFilter`（>13 MB 在解析前 413，HTML/JSON，已登录，OVERSIZE 审计）+ `SecurityConfig` 单点 `addFilterBefore`；`PageController` 应用层 413 → 413 HTML、`uploadTooLarge` 补审计；`AppErrorController` 仅还原 CRLF；新增 3 条测试。全量 **59/59/0**；真实容器 HTTP **14 PASS / 0 FAIL**（10MB+1 → 413 HTML、14MB → guard 413、API → 413 JSON、无 token → 403）；库中 3 条 `FILE_UPLOAD/FILE/DENIED/OVERSIZE` 含真实 actor/source_ip；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff |
 | 11-27 16:11 | **P4-cleanup-A 复核打回（返工）**：F1 = 12,582,913 B 浏览器隐藏域 `_csrf` 仍 403 JSON、库仅 CSRF 无 OVERSIZE；复核文档 `docs/reviews/P4-cleanup-A-复核.md`（12✅/1❌/1⚠️）；打回回执 `target/P4-cleanup-A-复核回执.txt`（授权“返工吧”，不代签，审计表仍空白）；返工建议方案 A（guard 阈值 >12 MB），P4-cleanup-B 暂缓 |
+| 11-27 17:26 | **P4-cleanup-A 复核通过并签字（授权代录）**：返工提交 `d8a0515`，复核文档 `docs/reviews/P4-cleanup-A-复核-返工.md`（14✅/0❌/0⚠️），审计表 §二/§5.1/§五 已签（用户原话“签字 过”）；全量 **60/60**，真实容器 **24 PASS**，独立 F1 探针 **22 PASS**；非阻断遗留 L1–L8 入回执（L1 卡面 59→60 仓库卡已更正；L2/L8 转 cleanup-B；L3 真实容器为准；L4 真实浏览器点击待人工决定；L5–L7 接受并披露）；落盘 `c1ca47c`/`111f941`；P4-cleanup-B 卡更新为 **19 条/≥79 绿** |
 | 11-27 16:34 | **P4-cleanup-A 返工完成（待复核）**：guard 阈值由 `>13 MB` 改为 **`>12 MB`（= 容器 max-file-size）**，`12–13 MB` 死区消除；无 `Content-Length` 的 chunked multipart 直接 413 + OVERSIZE；新增 `12,582,913 B` 浏览器隐藏域回归测试，新增 **4/4 绿**、全量 **60/60 绿 / 0 error**；真实容器 **24 PASS / 0 FAIL**（10MB+1/12,582,913 B/14MB/chunked → 413 HTML，API → 413 JSON 原样，无 token → 403 JSON）；库中 6 条 `FILE_UPLOAD/DENIED/OVERSIZE` + 1 条 CSRF；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff；CR-003、10-spec、20-eval、审计表、CHANGELOG 已同步；待重开复核窗口 |
