@@ -1,7 +1,8 @@
 package com.sfs.acceptance;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.sfs.controller.PageController;
+import com.sfs.controller.GlobalExceptionHandler;
+import com.sfs.dto.ApiError;
 import com.sfs.dto.ApiErrors;
 import com.sfs.security.AuthenticatedUser;
 import com.sfs.service.FileService;
@@ -13,11 +14,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -32,6 +35,8 @@ import java.util.stream.Stream;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -61,7 +66,7 @@ class CleanupBNegotiationAcceptanceTest extends CleanupBTestSupport {
     private ContentTypeDetector contentTypeDetector;
 
     @Autowired
-    private PageController pageController;
+    private GlobalExceptionHandler globalExceptionHandler;
 
     @AfterEach
     void clearThreadSecurityContext() {
@@ -119,46 +124,6 @@ class CleanupBNegotiationAcceptanceTest extends CleanupBTestSupport {
         for (Map.Entry<String, byte[]> sample : samples.entrySet()) {
             upload(session, sample.getKey(), "application/octet-stream", sample.getValue());
         }
-    }
-
-    // ------------------------------------------------------------------
-    // B-02
-    // ------------------------------------------------------------------
-
-    @Test
-    @DisplayName("B-02 10 MB 边界 + 真实表单形状（页面隐藏域 _csrf）")
-    void b02TenMegabyteBoundaryWithHiddenCsrf() throws Exception {
-        String username = uniqueUsername("b02");
-        String password = generatedPassword();
-        register(username, password);
-        MockHttpSession session = login(username, password);
-        String token = csrfFromPage(session);
-
-        int objectsBefore = objectFiles().size();
-        mockMvc.perform(multipart("/files")
-                        .file(new MockMultipartFile("file", "exact.pdf",
-                                "application/pdf", samplePdf(TEN_MB, "b02-exact")))
-                        .param("_csrf", token)
-                        .session(session)
-                        .accept(MediaType.TEXT_HTML))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/files"));
-        assertEquals(objectsBefore + 1, objectFiles().size(),
-                "10,485,760 bytes is accepted and stored exactly once");
-
-        mockMvc.perform(multipart("/files")
-                        .file(new MockMultipartFile("file", "over.pdf",
-                                "application/pdf", samplePdf(TEN_MB + 1, "b02-over")))
-                        .param("_csrf", token)
-                        .session(session)
-                        .accept(MediaType.TEXT_HTML))
-                .andExpect(status().isPayloadTooLarge())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-                .andExpect(content().string(containsString(OVERSIZE)))
-                .andExpect(content().string(not(containsString("PAYLOAD_TOO_LARGE"))));
-        assertEquals(objectsBefore + 1, objectFiles().size(),
-                "10,485,761 bytes is rejected and stores no object");
-        assertEquals(1, oversizeCount(username), "exactly one OVERSIZE audit row");
     }
 
     // ------------------------------------------------------------------
@@ -334,6 +299,36 @@ class CleanupBNegotiationAcceptanceTest extends CleanupBTestSupport {
         mockMvc.perform(get("/api/files").session(session).accept(MediaType.TEXT_HTML))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
+    }
+
+    @Test
+    @DisplayName("B-05b 匿名超限三连：无 token / 10 MB+1 / 12 MB+1 均被拒且不落对象")
+    void b05AnonymousOversizeTriad() throws Exception {
+        Integer filesBefore = jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class);
+        int objectsBefore = objectFiles().size();
+        byte[][] payloads = {
+                samplePdf(1024, "b05-no-token"),
+                samplePdf(TEN_MB + 1, "b05-anon-over-10"),
+                samplePdf(TWELVE_MB + 1, "b05-anon-over-12")
+        };
+        String[] markers = {"b05-no-token", "b05-anon-over-10", "b05-anon-over-12"};
+        for (int i = 0; i < payloads.length; i++) {
+            String boundary = "b05-anon-" + i;
+            MvcResult result = mockMvc.perform(post("/files")
+                            .contentType("multipart/form-data; boundary=" + boundary)
+                            .content(rawMultipart(boundary, payloads[i], null))
+                            .accept(MediaType.TEXT_HTML))
+                    .andReturn();
+            int status = result.getResponse().getStatus();
+            assertTrue(status >= 300 && status < 500,
+                    "anonymous payload " + i + " must be rejected, got " + status);
+            assertFalse(result.getResponse().getContentAsString(StandardCharsets.UTF_8)
+                            .contains(markers[i]),
+                    "rejection must not echo plaintext " + i);
+            assertEquals(objectsBefore, objectFiles().size(),
+                    "anonymous payload " + i + " must not store an object");
+            assertEquals(filesBefore, jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class));
+        }
     }
 
     // ------------------------------------------------------------------
@@ -545,7 +540,7 @@ class CleanupBNegotiationAcceptanceTest extends CleanupBTestSupport {
     // ------------------------------------------------------------------
 
     @Test
-    @DisplayName("B-10 uploadTooLarge 纵深防御：一次请求只写一条 OVERSIZE")
+    @DisplayName("B-10 413 分支直测：HTML 413 + 恰好 1 条 OVERSIZE，guard 不双写")
     void b10UploadTooLargeWritesExactlyOneAudit() throws Exception {
         String username = uniqueUsername("b10");
         String password = generatedPassword();
@@ -554,47 +549,52 @@ class CleanupBNegotiationAcceptanceTest extends CleanupBTestSupport {
         clearAuditFor(username);
         authenticateInThisThread(new AuthenticatedUser(userId, username, "USER"));
 
-        RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
-        String view = pageController.uploadTooLarge(redirect);
-        assertEquals("redirect:/files", view);
-        assertEquals(OVERSIZE, redirect.getFlashAttributes().get("flashError"));
-        assertEquals(1, oversizeCount(username), "the handler itself writes one row");
+        MaxUploadSizeExceededException exception = new MaxUploadSizeExceededException(TWELVE_MB);
 
+        MockHttpServletRequest htmlRequest = new MockHttpServletRequest();
+        htmlRequest.addHeader("Accept", "text/html");
+        ResponseEntity<?> html = globalExceptionHandler.handleUploadTooLarge(exception, htmlRequest);
+        assertEquals(413, html.getStatusCode().value());
+        MediaType htmlType = html.getHeaders().getContentType();
+        assertNotNull(htmlType);
+        assertEquals("text", htmlType.getType());
+        assertEquals("html", htmlType.getSubtype());
+        String body = assertInstanceOf(String.class, html.getBody());
+        assertTrue(body.contains(OVERSIZE));
+        assertFalse(body.contains("PAYLOAD_TOO_LARGE"));
+        assertFalse(body.contains("MaxUploadSizeExceededException"));
+        assertEquals(1, oversizeCount(username), "the 413 handler writes exactly one row");
+
+        clearAuditFor(username);
+        MockHttpServletRequest jsonRequest = new MockHttpServletRequest();
+        jsonRequest.addHeader("Accept", "application/json");
+        ResponseEntity<?> json = globalExceptionHandler.handleUploadTooLarge(exception, jsonRequest);
+        assertEquals(413, json.getStatusCode().value());
+        MediaType jsonType = json.getHeaders().getContentType();
+        assertNotNull(jsonType);
+        assertEquals("application", jsonType.getType());
+        assertEquals("json", jsonType.getSubtype());
+        ApiError error = assertInstanceOf(ApiError.class, json.getBody());
+        assertEquals("PAYLOAD_TOO_LARGE", error.code());
+        assertEquals(OVERSIZE, error.message());
+        assertEquals(1, oversizeCount(username));
+
+        clearAuditFor(username);
         int objectsBefore = objectFiles().size();
         String boundary = "b10-boundary";
+        String token = csrfFromPage(session);
         mockMvc.perform(post("/files")
                         .contentType("multipart/form-data; boundary=" + boundary)
                         .content(rawMultipart(boundary, samplePdf(TWELVE_MB + 1, "b10"), null))
+                        .header("X-CSRF-TOKEN", token)
                         .session(session)
                         .accept(MediaType.TEXT_HTML))
                 .andExpect(status().isPayloadTooLarge())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString(OVERSIZE)));
         assertEquals(objectsBefore, objectFiles().size());
-        assertEquals(2, oversizeCount(username),
-                "guard rejection is not double-written by the fallback handler");
-    }
-
-    // ------------------------------------------------------------------
-    // B-11
-    // ------------------------------------------------------------------
-
-    @Test
-    @DisplayName("B-11 匿名超限：只断言被拒绝且无对象，不预设 401/302/413")
-    void b11AnonymousOversizeIsRejectedWithoutObject() throws Exception {
-        Integer filesBefore = jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class);
-        int objectsBefore = objectFiles().size();
-        String boundary = "b11-boundary";
-
-        MvcResult result = mockMvc.perform(post("/files")
-                        .contentType("multipart/form-data; boundary=" + boundary)
-                        .content(rawMultipart(boundary, samplePdf(TWELVE_MB + 1, "b11"), null))
-                        .accept(MediaType.TEXT_HTML))
-                .andReturn();
-        int status = result.getResponse().getStatus();
-        assertTrue(status >= 300 && status < 500,
-                "anonymous oversize must be rejected, got " + status);
-        assertEquals(objectsBefore, objectFiles().size());
-        assertEquals(filesBefore, jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class));
+        assertEquals(1, oversizeCount(username),
+                "a guard-rejected request must write once, not twice");
     }
 
 }

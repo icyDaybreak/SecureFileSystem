@@ -11,6 +11,7 @@ import com.sfs.crypto.MasterKeyProvider;
 import com.sfs.dto.ApiErrors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -32,6 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.HexFormat;
 
 import static org.hamcrest.Matchers.containsString;
@@ -58,6 +60,9 @@ class CleanupCCryptoAcceptanceTest extends CleanupBTestSupport {
 
     @Autowired
     private AesGcmObjectCipher cipher;
+
+    @TempDir
+    Path c05TempDir;
 
     // ------------------------------------------------------------------
     // C-01
@@ -98,13 +103,22 @@ class CleanupCCryptoAcceptanceTest extends CleanupBTestSupport {
         MockHttpSession session = login(username, password);
         String marker = "C02_PLAINTEXT_MARKER";
 
-        int[] positions = {0, 16, -1}; // nonce, ciphertext middle, tag tail
+        int[] positions = {0, -2, -1}; // nonce, computed ciphertext middle, tag tail
         for (int position : positions) {
             long id = upload(session, "c02-" + Math.abs(position) + ".pdf",
                     "application/pdf", samplePdf(512, marker));
             Path object = objectPath(storageKey(id));
             byte[] stored = Files.readAllBytes(object);
-            int index = position < 0 ? stored.length - 1 : Math.min(position, stored.length - 1);
+            int index;
+            if (position == 0) {
+                index = 0;
+            } else if (position == -1) {
+                index = stored.length - 1;
+            } else {
+                index = 12 + (stored.length - 28) / 2;
+                assertTrue(index > 12 && index < stored.length - 16,
+                        "computed middle must sit inside the ciphertext body");
+            }
             stored[index] ^= 0x01;
             Files.write(object, stored);
 
@@ -241,6 +255,62 @@ class CleanupCCryptoAcceptanceTest extends CleanupBTestSupport {
         assertEquals(32, key.getEncoded().length);
     }
 
+    @Test
+    @DisplayName("C-05b 真实进程启动：5 类非法 key → exit 1 + 冻结消息恰好 1 次，mvn test 内自动跑")
+    void c05ProcessStartupFailsWithSingleFrozenMessage() throws Exception {
+        String javaExecutable = Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path",
+                System.getProperty("java.class.path"));
+        String base64Of31 = Base64.getEncoder().encodeToString(new byte[31]);
+        String base64Of33 = Base64.getEncoder().encodeToString(new byte[33]);
+
+        record KeyCase(String name, String value) {
+        }
+        List<KeyCase> cases = List.of(
+                new KeyCase("missing", null),
+                new KeyCase("blank", "   "),
+                new KeyCase("malformed", "@@@not-base64@@@"),
+                new KeyCase("31B", base64Of31),
+                new KeyCase("33B", base64Of33));
+
+        for (KeyCase keyCase : cases) {
+            Path log = c05TempDir.resolve(keyCase.name() + ".log");
+            ProcessBuilder processBuilder = new ProcessBuilder(
+                    javaExecutable, "-cp", classpath, "com.sfs.SfsApplication");
+            processBuilder.redirectErrorStream(true);
+            processBuilder.redirectOutput(log.toFile());
+            if (keyCase.value() == null) {
+                processBuilder.environment().remove(MasterKeyProvider.ENV_VAR);
+            } else {
+                processBuilder.environment().put(MasterKeyProvider.ENV_VAR, keyCase.value());
+            }
+
+            Process process = processBuilder.start();
+            boolean exited = process.waitFor(90, TimeUnit.SECONDS);
+            if (!exited) {
+                process.destroyForcibly();
+            }
+            assertTrue(exited, keyCase.name() + " must exit within 90s");
+            String output = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
+            assertEquals(1, process.exitValue(), keyCase.name() + " must exit 1; output=" + output);
+            assertEquals(1, occurrences(output, MasterKeyProvider.ERROR_MESSAGE),
+                    keyCase.name() + " must print the frozen message exactly once; output=" + output);
+            if (keyCase.value() != null && !keyCase.value().isBlank()) {
+                assertFalse(output.contains(keyCase.value()),
+                        keyCase.name() + " must not echo the key; output=" + output);
+            }
+        }
+    }
+
+    private static int occurrences(String text, String needle) {
+        int count = 0;
+        for (int index = text.indexOf(needle); index >= 0; index = text.indexOf(needle, index + needle.length())) {
+            count++;
+        }
+        return count;
+    }
+
     // ------------------------------------------------------------------
     // C-07
     // ------------------------------------------------------------------
@@ -261,6 +331,10 @@ class CleanupCCryptoAcceptanceTest extends CleanupBTestSupport {
         root.addAppender(appender);
         root.setLevel(Level.INFO);
         try {
+            // Capture probe: proves the appender is live before the negative
+            // scan. Success paths do not emit a log line, so without this a
+            // zero-event run would make every absent-material assertion vacuous.
+            root.info("C07_CANARY_CAPTURE_PROBE");
             String username = uniqueUsername("c07");
             String password = generatedPassword();
             register(username, password);
@@ -293,12 +367,27 @@ class CleanupCCryptoAcceptanceTest extends CleanupBTestSupport {
                     .andExpect(status().isInternalServerError())
                     .andReturn();
 
+            // Prove the observed actions really happened: the success path
+            // intentionally emits no log line, so the audit trail is the
+            // positive event record behind the negative log scan.
+            assertEquals(3, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit_logs WHERE actor_name=? AND action=? AND result=?",
+                    Integer.class, username, AuditActions.FILE_UPLOAD, AuditActions.SUCCESS),
+                    "three uploads must leave three FILE_UPLOAD/SUCCESS rows");
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit_logs WHERE actor_name=? AND action=? AND result=?",
+                    Integer.class, username, AuditActions.FILE_DOWNLOAD, AuditActions.SUCCESS),
+                    "the successful download must leave one FILE_DOWNLOAD/SUCCESS row");
+
             String logs = appender.list.stream()
                     .map(event -> event.getFormattedMessage()
                             + (event.getThrowableProxy() == null ? ""
                             : " | " + event.getThrowableProxy().getClassName()
                             + ": " + event.getThrowableProxy().getMessage()))
                     .reduce("", (left, right) -> left + right + "\n");
+            assertTrue(logs.contains("C07_CANARY_CAPTURE_PROBE"),
+                    "the appender must capture at least one event; "
+                            + "otherwise the negative scan is vacuous");
             for (String key : List.of(okKey, tamperedKey, missingKey)) {
                 assertNoKeyMaterial(logs, key, marker, masterKey, dbPassword);
                 assertNoKeyMaterial(conflict.getResponse().getContentAsString(StandardCharsets.UTF_8),

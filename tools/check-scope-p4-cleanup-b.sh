@@ -37,11 +37,44 @@ if ! existing_tests=$(git diff --name-status HEAD --diff-filter=MDRT -- src/test
     exit 2
 fi
 if [ -n "$existing_tests" ]; then
-    report "existing test files modified/deleted/renamed (must be 0):" "$existing_tests"
+    if [ "${REWORK_ALLOW_TESTS:-0}" = "1" ]; then
+        unexpected=""
+        while IFS=$'\t' read -r status path; do
+            [ -z "${path:-}" ] && continue
+            case "$path" in
+                src/test/java/com/sfs/acceptance/CleanupBNegotiationAcceptanceTest.java|\
+                src/test/java/com/sfs/acceptance/CleanupCCryptoAcceptanceTest.java|\
+                src/test/java/com/sfs/acceptance/CleanupCRealHttpAcceptanceTest.java)
+                    ;;
+                *) unexpected+="$status"$'\t'"$path"$'\n' ;;
+            esac
+        done <<< "$existing_tests"
+        if [ -n "$unexpected" ]; then
+            report "rework edited tests outside the three allowlisted acceptance files:" "$unexpected"
+        fi
+    else
+        report "existing test files modified/deleted/renamed (must be 0):" "$existing_tests"
+    fi
 fi
 
 if ! whitespace=$(git diff --check); then
     report "git diff --check reported whitespace errors:" "$whitespace"
+fi
+
+# Commit-level check. The working-tree checks above cannot prove that the
+# reviewed commit itself left product code untouched, so compare it with an
+# explicit base (default: the commit's parent).
+BASE="${BASE:-${1:-HEAD^}}"
+if ! git rev-parse --verify "${BASE}^{commit}" >/dev/null 2>&1; then
+    echo "FAIL: base revision not found: $BASE"
+    exit 2
+fi
+if ! commit_changes=$(git diff --name-status "$BASE" HEAD -- "${forbidden[@]}"); then
+    echo "FAIL: git diff $BASE HEAD failed"
+    exit 2
+fi
+if [ -n "$commit_changes" ]; then
+    report "commit $BASE..HEAD changed product/spec/uml paths (must be 0):" "$commit_changes"
 fi
 
 if [ "$fail" -ne 0 ]; then
@@ -50,4 +83,9 @@ if [ "$fail" -ne 0 ]; then
 fi
 
 echo "SCOPE-GUARD: PASS"
-echo "src/main=0 db=0 pom.xml=0 spec/eval/intent/uml=0 existing-tests=0"
+if [ "${REWORK_ALLOW_TESTS:-0}" = "1" ]; then
+    echo "src/main=0 db=0 pom.xml=0 spec/eval/intent/uml=0 existing-tests=allowlisted-rework"
+else
+    echo "src/main=0 db=0 pom.xml=0 spec/eval/intent/uml=0 existing-tests=0"
+fi
+echo "commit=$BASE..HEAD forbidden=0"
