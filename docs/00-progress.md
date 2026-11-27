@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P4-cleanup-B（test-only）**：增强测试点落地（19 条） |
-| 当前步骤 | P4-cleanup-B 施工完成（test-only）：19 条测试已落地，全量 **79/79 绿**，待复核签字 |
-| 状态 | P4-cleanup-A **已签（授权代录）**：全量 **60/60**，真实容器 24 PASS，审计表已签；P4-cleanup-B **待验收**：新增 19 条（B-01…B-11、C-01…C-08），全量 **79/79 绿 / 0 error**，`src/main` 0 改动 |
+| 当前阶段 | **P4-cleanup-C（部署态验证）**：关闭 B 回执 §四 的 3 个修复节点（12-04 18:00） |
+| 当前步骤 | P4-cleanup-B 已签收尾（82/82，`ffccf87`+返工）；P4-cleanup-C 卡待开（C-1 部署脚本日志 / C-2 Edge DOM / C-3 宿主机轮转日志） |
+| 状态 | A、B 均已签（授权代录）：全量 **82/82 绿 / 0 error**（B 新增 22 方法），`src/main` 0 改动，`SCOPE-GUARD: PASS`（`REWORK_ALLOW_TESTS=1`），变异 13 MB 必红；B 审计表/复核文档已签 |
 | 阻塞 | 无 |
-| 今日目标 | ✅ A 签字收尾；✅ B 19 条落地 + 全量 79 绿；⏳ B 复核签字后进 P5 |
+| 今日目标 | ✅ B 签字收尾（82/82）；⏳ 开 C 施工会话，关 C-1/C-2/C-3 三关；**C 未签不得进 P5** |
 
 ---
 
@@ -40,7 +40,8 @@
 | P4-⑦ 页面层 | `P4-7 页面` | **已完成（签字 ✅ 2026-11-26，授权代录）** | `templates/` 6 页 + `static/css/app.css`（tokens）+ `PageController`（页面表单/详情/审计/用户/退出）；`AdminUserController` 新增 `GET /api/admin/users`、`AdminUserService.list`；`UserMapper`/`PermissionMapper` 只读分页/授权列表；`docs/ui-design.md`；`PageAcceptanceTest` 9 条（含 F-1 回归）；F-1 整改 `de94adb` | 全量 **49/49**；XSS 文件名转义、CSRF 隐藏域、未登录 302、普通用户 403（含 `?page=abc`）全绿；Edge 158 独立 64/64，P8 7 步 + NFR-04 六流程；Firefox 施工侧 40/40；Chrome 按用户 2026-11-26 决定暂缓；F-5/F-6 定时 |
 | P4-⑦-fix 上传提示与错误页 | `P4-7-fix 上传提示` | **已完成（2026-11-26 签字，授权代录）** | `templates/files.html`（R-10 原文提示 + 8 类 `accept`）、`static/css/app.css`（`.upload-hint`/`.error-page`）、`PageController`（`pageError` 保留 reason；容器 413 回 `/files` + 固定文案）、`AppErrorController`（HTML 错误页：冻结文案 + `/files`、`/login` 链接）、`GlobalExceptionHandler`（403/404/409/413 按 `Accept` 协商；401 HTML→302）、`JsonAuthenticationEntryPoint`（HTML 未登录→302）；新增 `UploadHintAndErrorNegotiationAcceptanceTest` 7 条；审计表 `docs/reviews/P4-7-fix-审计表.md`；复核文档 `docs/reviews/P4-7-fix-复核.md`；回执 `target/P4-7-fix-复核回执.txt` | 新增 **7/7 绿**；全量 **56 = 49 + 7 绿 / 0 error**；独立 HTTP **34 PASS / 0 FAIL / 1 NOTE**；`ContentTypeDetector`/`FileService`/`SecurityConfig` 0 diff；现有 49 条断言 0 改动。遗留 L1–L6 已全部入回执：L1 浏览器 `10 MB+1` 的 CSRF 先手需 CR，L2 页面 413 审计，L3 真实浏览器 UI，L4 409 HTML，L5 EOL 噪声，L6 Chrome 暂缓 |
 | P4-cleanup-A 超限 413 | `P4-cleanup-A` | **已完成（签字 ✅ 2026-11-27，授权代录）** | 上一轮复核 12✅/1❌/1⚠️（`docs/reviews/P4-cleanup-A-复核.md`）；本轮复核 **14✅/0❌/0⚠️**（`docs/reviews/P4-cleanup-A-复核-返工.md`）；F1 返工：guard 阈值由 >13 MB 改为 **>12 MB（= 容器 max-file-size）**，chunked 无长度直接 413 + OVERSIZE；`application.yml` 容器 12MB/13MB（业务仍 10 MB）；`UploadSizeGuardFilter`（CL>12 MB 或 chunked 早拒绝、HTML/JSON、OVERSIZE 审计）；`SecurityConfig` 仅 `addFilterBefore(guard, CsrfFilter.class)`；`PageController` 应用层 413 → 413 HTML、`uploadTooLarge` 审计（本次仅注释）；`AppErrorController` 仅 CRLF；新增 `UploadSizeGuardAcceptanceTest` **4 条**（含 12,582,913 B F1 回归）；CR-003 已补 2026-11-27 更正；审计表已签（§二 14✅、§5.1 8 条测试点、§五授权代录） | 新增 **4/4 绿**；全量 **60/60 绿 / 0 error**（56 + 4）；真实 HTTP **24 PASS / 0 FAIL**：浏览器 10 MB+1 → 413 HTML 无 CSRF JSON、**12,582,913 B → 413 HTML 无 CSRF JSON**、14 MB → guard 413、chunked → 413、API → 413 JSON、已登录无 `_csrf` 的 10 MB+1 → 403；审计 6 条 OVERSIZE + 1 条 CSRF；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff；`AppErrorController` ignore-eol diff 为空 |
-| P4-cleanup-B 测试补强 | `P4-cleanup-B` | **待验收（施工完成，待复核签字）** | **19 条**增强测试（B-01…B-11、C-01…C-08；含 P4-cleanup-A 回执 L2 的 `uploadTooLarge` 直测、L8 匿名矩阵）；新增 `CleanupBTestSupport`/`CleanupBNegotiationAcceptanceTest`（11）/`CleanupCCryptoAcceptanceTest`（7）/`CleanupCRealHttpAcceptanceTest`（1）、111 行哈希基线、`tools/check-scope-p4-cleanup-b.sh`；审计表 `docs/reviews/P4-cleanup-B-审计表.md`；产品代码 0 改动 | 新增 **19/19 绿**；全量 **79/79 绿 / 0 error / 0 skipped**（基线 60）；`src/main`、`db`、`pom.xml`、10-spec、20-eval、intent、uml 0 diff；现有测试断言 0 改动；范围守卫 `SCOPE-GUARD: PASS` |
+| P4-cleanup-B 测试补强 | `P4-cleanup-B` | **已完成（签字 ✅ 2026-11-27，授权代录）** | **19 条编号 / 20 个方法**增强测试（B-01…B-11、C-01…C-08；含 P4-cleanup-A 回执 L2 的 `uploadTooLarge` 直测、L8 匿名矩阵）；新增 `CleanupBTestSupport`/`CleanupBNegotiationAcceptanceTest`（10）/`CleanupCCryptoAcceptanceTest`（7）/`CleanupCRealHttpAcceptanceTest`（3）、111 行哈希基线、`tools/check-scope-p4-cleanup-b.sh`、`tools/check-cleanup-b-mutation.sh`；审计表 `docs/reviews/P4-cleanup-B-审计表.md`；产品代码 0 改动 | 新增 **22/22 绿**；全量 **82/82 绿 / 0 error / 0 skipped**（基线 60）；`src/main`、`db`、`pom.xml`、10-spec、20-eval、intent、uml 0 diff；现有测试断言 0 改动；`REWORK_ALLOW_TESTS=1` 范围守卫 `SCOPE-GUARD: PASS`；B-11 变异 13 MB 必须红 |
+| P4-cleanup-C 部署态验证 | `P4-cleanup-C` | 未开始 | 3 门：C-1 部署脚本+非法 key 日志、C-2 Edge 浏览器 DOM、C-3 宿主机轮转日志；产品代码 0 改动；截止 **2026-12-04 18:00** | 三份证据入审计表、可复现命令、无伪称（无 Docker/Chrome）；C 未签不得进 P5 |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
@@ -161,7 +162,8 @@
 | 13 | P4-⑤ 审计日志签字 | 审计覆盖、脱敏、查询留痕是 R-27/R-33/R-34/TC-S10 的验收判定 | **已签通过（2026-11-25，授权代录）**：[P4-5-审计表](reviews/P4-5-审计表.md)；Audit 6/6、全量 36/36；F-1/F-2 修复复验；回执 `target/P4-5-复核回执.txt` |
 | 14 | P4-⑥ 管理端账户启停签字 | 启停接口、自锁保护与 `USER_STATUS_CHANGE` 审计是 R-07 的验收判定 | **已签通过（2026-11-26，授权代录）**：[P4-6-审计表](reviews/P4-6-审计表.md)；新增 last-admin 单测后全量 **40/40**；L1–L3 闭环、L4–L7 定时点/接受；回执 `target/P4-6-复核回执.txt` |
 | 15 | P4-⑦ 页面层签字 | Thymeleaf 页面是 P8 演示与 P5 XSS/CSRF 渗透的入口；CSRF/转义/权限边界必须在页面上可验证 | **已签通过（2026-11-26，授权代录）**：[P4-7-审计表](reviews/P4-7-审计表.md)；全量 49/49（F-1 整改 `de94adb`）；Edge 64/64；Firefox 施工证据；Chrome 按用户决定暂缓；F-5/F-6 定时；回执 `target/P4-7-复核回执.txt` |
-| 16 | P4-cleanup-B 增强测试签字 | test-only，但新增 19 条测试的“测试点→测试名→结果”映射与未覆盖项必须人工确认，避免把降级验证当“已验证” | **待签**：[审计表](reviews/P4-cleanup-B-审计表.md)；新增 19/19、全量 79/79、`src/main` 0 diff；C-05 真实启动子进程、B-07 真实浏览器点击为明确未覆盖项 |
+| 16 | P4-cleanup-B 增强测试签字 | test-only，但新增 19 条编号测试的“测试点→测试名→结果”映射与未覆盖项必须人工确认，避免把降级验证当“已验证” | **已签通过（2026-11-27，授权代录）**：[审计表](reviews/P4-cleanup-B-审计表.md)、[复核文档](reviews/P4-cleanup-B-复核.md)；返工后新增 22/22、全量 82/82、`src/main` 0 diff；C-05 JUnit 真实进程用例+启动脚本、B-07 真实 HTTP 页面、C-07 审计事件+canary 已补；剩余 C-05 容器/OS 日志层、B-07 非浏览器 DOM、C-07 非宿主机日志三条验证边界，修复节点 2026-12-04 18:00 前；回执 `target/P4-cleanup-B-复核回执.txt` |
+| 17 | P4-cleanup-C 部署态三关签字（C-05 容器/OS 日志、B-07 浏览器 DOM、C-07 宿主机滚动日志） | 这三项决定报告里能不能写“已验证”；写错等于夸大声称 | **待签**（截止 2026-12-04 18:00）：[P4-cleanup-C-审计表](reviews/P4-cleanup-C-审计表.md) |
 
 ---
 
@@ -169,9 +171,9 @@
 
 > P4-⑥/P4-⑦ 均已签字（2026-11-26，授权代录）；Chrome 按用户决定暂缓；F-5/F-6 为签字后定时点。
 
-1. P4-cleanup-A **已完成（2026-11-27 签字通过，授权代录）**：guard 阈值 **>12 MB**（= 容器 max-file-size），chunked 无长度直接 413 + OVERSIZE；`12,582,913 B` 浏览器隐藏域用例已闭环（4/4）；全量 **60/60 绿**；真实容器 **24 PASS / 0 FAIL**；回执 `target/P4-cleanup-A-复核回执.txt`
-2. P4-cleanup-B **施工完成、待复核签字**：19/19 绿、全量 **79/79 绿**、`src/main` 0 diff；审计表 `docs/reviews/P4-cleanup-B-审计表.md`（§四映射表、§五未覆盖项）
-3. B 签字后进 P5；**F-5 11-28 18:00** 清理仍在 P5 首日做
+1. 开 **P4-cleanup-C**（§4.4）：三关 C-1 部署脚本+非法 key 日志、C-2 Edge(headless) DOM、C-3 宿主机轮转日志；截止 **2026-12-04 18:00**；`src/main` 0 改动
+2. C 签字后进 **P5**（S-01…S-13 + NFR-01/02 + L6 审计失败注入首日 + **F-5 11-28 18:00** 测试库清理）
+3. 报告 8.6 素材已齐：A 打回→返工→通过、B 二次返工、卡面 59→60 计数错误，三例都可入缺陷章
 
 ---
 
@@ -259,3 +261,4 @@
 | 11-27 17:26 | **P4-cleanup-A 复核通过并签字（授权代录）**：返工提交 `d8a0515`，复核文档 `docs/reviews/P4-cleanup-A-复核-返工.md`（14✅/0❌/0⚠️），审计表 §二/§5.1/§五 已签（用户原话“签字 过”）；全量 **60/60**，真实容器 **24 PASS**，独立 F1 探针 **22 PASS**；非阻断遗留 L1–L8 入回执（L1 卡面 59→60 仓库卡已更正；L2/L8 转 cleanup-B；L3 真实容器为准；L4 真实浏览器点击待人工决定；L5–L7 接受并披露）；落盘 `c1ca47c`/`111f941`；P4-cleanup-B 卡更新为 **19 条/≥79 绿** |
 | 11-27 16:34 | **P4-cleanup-A 返工完成（待复核）**：guard 阈值由 `>13 MB` 改为 **`>12 MB`（= 容器 max-file-size）**，`12–13 MB` 死区消除；无 `Content-Length` 的 chunked multipart 直接 413 + OVERSIZE；新增 `12,582,913 B` 浏览器隐藏域回归测试，新增 **4/4 绿**、全量 **60/60 绿 / 0 error**；真实容器 **24 PASS / 0 FAIL**（10MB+1/12,582,913 B/14MB/chunked → 413 HTML，API → 413 JSON 原样，无 token → 403 JSON）；库中 6 条 `FILE_UPLOAD/DENIED/OVERSIZE` + 1 条 CSRF；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff；CR-003、10-spec、20-eval、审计表、CHANGELOG 已同步；待重开复核窗口 |
 | 11-27 17:49 | **P4-cleanup-B 施工完成（待复核）**：新增 `CleanupBTestSupport`、`CleanupBNegotiationAcceptanceTest`（B-01…B-11）、`CleanupCCryptoAcceptanceTest`（C-01…C-05/C-07/C-08）、`CleanupCRealHttpAcceptanceTest`（C-06）、111 行哈希基线、`tools/check-scope-p4-cleanup-b.sh`；新增 **19/19 绿**，全量 **79/79 绿 / 0 error / 0 skipped**（60+19）；`SCOPE-GUARD: PASS`，`src/main`/`db`/`pom.xml`/10-spec/20-eval/intent/uml 0 diff，现有测试断言 0 改动；新建 `docs/reviews/P4-cleanup-B-审计表.md`（§四 19 行映射、§五 6 条未覆盖/降级）；更新台账 §0/§1/§2/§3/§4/§5、ai-log、CHANGELOG；待复核签字 |
+| 11-27 20:36 | **P4-cleanup-B 复核通过并签字（授权代录）**：复核文档 `docs/reviews/P4-cleanup-B-复核.md`（§8 已签）、审计表 §七 已签；中台独立复跑 **82/82 绿 / 0 error**（`mvn.cmd -q test`，exit 0）、`REWORK_ALLOW_TESTS=1 SCOPE-GUARD: PASS`、`src/main`/`db`/`pom` 0 diff；返工提交 `ffccf87` + 未提交返工已收尾提交；遗留三条验证边界转 **P4-cleanup-C**（截止 12-04 18:00）：C-05 容器/OS 日志、B-07 浏览器 DOM、C-07 宿主机滚动日志 |

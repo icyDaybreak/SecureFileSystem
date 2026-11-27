@@ -402,14 +402,83 @@ B-11 变异敏感（A 回执 L2）：`tools/` 脚本把 guard 阈值临时改 13
 
 ---
 
-### 4.4 再下一张：P5 安全渗透与性能基线（cleanup 全部签字后）
+### 4.4 下一张：P4-cleanup-C（部署态验证，3 门，截止 2026-12-04 18:00）
+
+> 来源：P4-cleanup-B 复核回执 §四 的三个“未关闭”节点。**C 未签字不得进 P5。**
+
+#### 施工卡（贴进 `P4-cleanup-C` 会话）
+
+```markdown
+【步骤卡】P4-cleanup-C：部署态验证（关闭 B 回执 §四 的 3 个修复节点）
+目标：把三个“未关闭”节点变成有证据的“已验证”——C-1 部署脚本+非法 key 的日志行为、
+C-2 真实浏览器 DOM、C-3 宿主机滚动日志脱敏。**产品代码 0 改动**。
+截止 **2026-12-04 18:00**；做不到的写“未覆盖 + 原因”，不得写“已验证”。
+
+环境事实（如实写，禁止伪称）：
+- 本机**无 Docker**（`docker` 不存在）→ 用**部署脚本 + 独立 JVM 进程**代替“容器层”，报告里写明这是部署脚本层，不是容器。
+- **无 Chrome**（用户 2026-11-26 决定暂缓）；有 Edge → C-2 用 **Edge + Playwright（channel=msedge）**；
+  Playwright 不可用则退 **Selenium + Edge WebDriver**；两者都不行才登记“未覆盖”，不得用 curl 冒充浏览器。
+
+必读：
+1. docs/reviews/P4-cleanup-B-复核.md §四/§五（三个节点的原文与验收证据）
+2. tools/run-dev.cmd、tools/run-dev.ps1（启动、日志参数）
+3. docs/10-spec.md §6.4/§6.7（错误页与上传上限）
+4. P4-cleanup-B 回执（target/P4-cleanup-B-复核回执.txt）
+
+允许改动：tools/**（只新增部署验证脚本）、src/test/**（仅新增）、docs/**、logs/（gitignored）
+禁止改动：src/main/**、db/**、pom.xml、10-spec/20-eval/intent/uml、现有测试断言
+
+执行：
+C-1 部署脚本 + 5 类非法 key（缺失 / 空白 / 非 Base64 / 31B / 33B）→ 独立进程启动：
+    exit 1、冻结消息**恰好 1 次**、日志文件内 key 值 0 命中、无堆栈/路径泄漏；
+    证据：命令、退出码、日志文件路径与命中行号
+C-2 浏览器 DOM：起应用 → Edge(headless) + bob 会话打开 GET /files/{aliceId}：
+    `document.body.innerText` 含冻结 403 句；无 `"code"`/`storageKey`/对象路径；截图 + 页面源码 + 日志
+C-3 宿主机滚动日志：`logging.file.name=logs/sfs.log` + size 轮转（1MB×3）：
+    上传/下载/篡改后 grep `storageKey|marker|SFS_MASTER_KEY|口令` → 0 命中；证据：命令 + 行数 + 轮转文件列表
+
+验收（全绿才算完）：
+- 三份证据写入 docs/reviews/P4-cleanup-C-审计表.md（命令 / 输出 / 截图片名 / 日志路径）
+- 全量仍 **82/82 绿**（0 产品代码改动）
+- 每条“已验证”都附可复现命令；Docker/Chrome 未使用就明确写“未覆盖”
+- 收尾：更新台账 §0/§1/§2、ai-log、CHANGELOG；commit "test: P4-cleanup-C 部署态验证三关"；输出复核包
+```
+
+#### 复核卡（同批下发）
+
+```text
+【复核卡】P4-cleanup-C
+卡号：P4-cleanup-C
+配套输入：下方原样贴施工的【复核包】
+被复核：<施工给出的 commit>
+审计表：docs/reviews/P4-cleanup-C-审计表.md
+必跑命令：
+- .\tools\mvn.cmd -q test → 82 绿 / 0 error
+- 自己复跑 C-1 / C-2 / C-3 各一次（不许只读施工日志）
+特别复核项：
+- **C-1 是真独立进程**：不是 mvn test 内 fork；证据要有 exit code 与日志行号
+- **C-2 是真 DOM**：innerText 原文 + 截图；curl 的 HTML 正文不算浏览器证据
+- **C-3 是真日志文件**：给出路径、轮转后的文件、grep 命中 0
+- **无伪称**：没 Docker 就不能出现“容器已验证”；没 Chrome 就不能出现“Chrome 已验证”
+- **产品代码 0 改动**：git diff <base> -- src/main 为空
+交付物（缺一不可）：
+1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
+2) 技术结论：建议通过 / 建议打回 / 证据不足
+3) 【增加可靠的测试点】≤8 条
+禁止：代签、直接写“通过”、把“用户授权”当成已签、只出回执不出文档
+流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
+```
+
+---
+
+### 4.5 再下一张：P5 安全渗透与性能基线（cleanup 全部签字后）
 
 #### 施工卡（贴进 `P5 渗透` 会话）
 
 ```markdown
 【步骤卡】P5 安全渗透与性能基线
 目标：S-01…S-13 每条都有"做法 + 结果 + 证据"；NFR-01/02 有实测数据；8 条加密测试点落地；
-      全量测试全绿（当前 49，允许新增）。
+      全量测试全绿（当前 82，允许新增）。
 
 必读：
 1. docs/00-progress.md §2.3（加密 8 条）、§2.4（累积待办）
