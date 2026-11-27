@@ -471,7 +471,7 @@ C-3 宿主机滚动日志：`logging.file.name=logs/sfs.log` + size 轮转（1MB
 
 ---
 
-### 4.5 再下一张：P5 安全渗透与性能基线（cleanup 全部签字后）
+### 4.5 下一张：P5 安全渗透与性能基线（C 已于 2026-11-27 签字，可直接开）
 
 #### 施工卡（贴进 `P5 渗透` 会话）
 
@@ -491,12 +491,17 @@ C-3 宿主机滚动日志：`logging.file.name=logs/sfs.log` + size 轮转（1MB
 - 新建 docs/evidence/**（每案一个 .md + 原始输出/截图说明）
 - src/test/**（**只许新增**：并发、篡改矩阵、密钥矩阵、失败矩阵）
 - tools/**（只新增探测脚本）
+- `src/main/resources/logback-spring.xml`（**仅限 P5-0 的 C-fix**，一次性，改完即冻结，不得顺带改别的配置）
 - docs/00-progress.md、docs/30-ai-log.md、CHANGELOG.md、docs/reviews/P5-审计表.md（空表）
-禁止改动：业务代码（发现缺陷先登记，交中台开 fix 卡）、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言
+禁止改动：其余业务代码（发现缺陷先登记，交中台开 fix 卡）、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言、db/**、pom.xml、10-spec、20-eval、intent、uml、现有测试断言
 
 执行：
-0. **开工先做两件账**：按 A5 清理共享库测试数据（F-5，2026-11-28 18:00 前）；
-   把 P4-⑦ 复核文档 §8 的 8 条测试点落地（F-6，2026-11-27 18:00 前）。
+0. **P5-0（开工第一个小时，做完再进主体）**：
+   a. **C-fix**：修产品默认 `logback-spring.xml` 的启动失败脱敏——5 类非法 `SFS_MASTER_KEY`
+      （缺失/空白/非 Base64/31B/33B）→ exit 1、冻结消息恰好 1 次、`\tat ` 0 行、盘符与 `jar:nested` 0 命中、key 原文 0 命中；
+      验收口径与证据格式照 `docs/reviews/P4-cleanup-C-fix-审计表.md`；**不单开三轮复核**，随 P5 回执一起交。
+   b. **F-5**：按 A5 清理共享库测试数据（824 files / 922 users，硬点 2026-11-28 18:00）。
+   c. F-6（P4-⑦ §8 的 8 条测试点）未做就一并补，做过了在回执里写“已完成+证据”。
 1. 逐条跑 S-01…S-13：按 20-eval 的输入与判据，每条写 docs/evidence/S-xx.md：
    攻击做法（命令原文）→ 实际响应 → 是否泄露 → 结论
 2. 性能：NFR-01 20 并发 10 分钟（5 上传 + 5 下载 + 10 浏览），记录 5xx 数、失败率；

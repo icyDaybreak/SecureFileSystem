@@ -1,14 +1,14 @@
-2026-11-27T21:29:03.071+08:00 INFO  o.s.b.w.embedded.tomcat.TomcatWebServer | Tomcat initialized with port 8080 (http)
-2026-11-27T21:29:03.098+08:00 INFO  o.apache.coyote.http11.Http11NioProtocol | Initializing ProtocolHandler ["http-nio-8080"]
-2026-11-27T21:29:03.102+08:00 INFO  o.apache.catalina.core.StandardService | Starting service [Tomcat]
-2026-11-27T21:29:03.103+08:00 INFO  org.apache.catalina.core.StandardEngine | Starting Servlet engine: [Apache Tomcat/10.1.55]
-2026-11-27T21:29:03.161+08:00 INFO  o.a.c.c.C.[Tomcat].[localhost].[/] | Initializing Spring embedded WebApplicationContext
-2026-11-27T21:29:03.163+08:00 INFO  o.s.b.w.s.c.ServletWebServerApplicationContext | Root WebApplicationContext: initialization completed in 2461 ms
-2026-11-27T21:29:04.093+08:00 INFO  o.apache.catalina.core.StandardService | Stopping service [Tomcat]
-2026-11-27T21:29:04.117+08:00 INFO  o.s.b.a.l.ConditionEvaluationReportLogger | 
+2026-11-27T22:14:51.637+08:00 INFO  o.s.b.w.embedded.tomcat.TomcatWebServer | Tomcat initialized with port 8080 (http)
+2026-11-27T22:14:51.667+08:00 INFO  o.apache.coyote.http11.Http11NioProtocol | Initializing ProtocolHandler ["http-nio-8080"]
+2026-11-27T22:14:51.672+08:00 INFO  o.apache.catalina.core.StandardService | Starting service [Tomcat]
+2026-11-27T22:14:51.673+08:00 INFO  org.apache.catalina.core.StandardEngine | Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-11-27T22:14:51.742+08:00 INFO  o.a.c.c.C.[Tomcat].[localhost].[/] | Initializing Spring embedded WebApplicationContext
+2026-11-27T22:14:51.744+08:00 INFO  o.s.b.w.s.c.ServletWebServerApplicationContext | Root WebApplicationContext: initialization completed in 2891 ms
+2026-11-27T22:14:52.864+08:00 INFO  o.apache.catalina.core.StandardService | Stopping service [Tomcat]
+2026-11-27T22:14:52.890+08:00 INFO  o.s.b.a.l.ConditionEvaluationReportLogger | 
 
 Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
-2026-11-27T21:29:04.157+08:00 ERROR o.springframework.boot.SpringApplication | Application run failed
+2026-11-27T22:14:52.927+08:00 ERROR o.springframework.boot.SpringApplication | Application run failed
 org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'fileController' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'fileService' : Unsatisfied dependency expressed through constructor parameter 3: Error creating bean with name 'storageService' : Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'aesGcmObjectCipher' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'masterKeyProvider' : Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
 Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'fileService' : Unsatisfied dependency expressed through constructor parameter 3: Error creating bean with name 'storageService' : Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'aesGcmObjectCipher' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'masterKeyProvider' : Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
 Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'storageService' : Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'aesGcmObjectCipher' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'masterKeyProvider' : Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
