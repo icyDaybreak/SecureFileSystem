@@ -11,6 +11,7 @@
 ## [Unreleased]
 
 ### 已完成（待随下一版发布）
+- **P4-cleanup-C 部署态验证（2026-11-27）**：新增 `tools/verify-cleanup-c.sh`、`tools/deploy-c1.sh`、`tools/logback-c1.xml`、`tools/logback-c3.xml`、`tools/c2-browser.js`；**C-1** 部署脚本 + 5 类非法 `SFS_MASTER_KEY` 启动独立 JVM：5/5 `exit 1`、冻结消息恰好 1 次、0 栈帧、0 路径、key 原文 0 命中（部署层日志配置；非容器）；**C-2** Microsoft Edge 158 headless + Playwright CDP，bob 打开 alice 文件 → 403 页 `innerText` 含“文件不存在或无权访问”，无 JSON/storageKey/对象路径，附截图/源码/access log；**C-3** 宿主机 `logs/sfs.log` 1 MB×3 轮转，2475 次请求后 4 文件 19910 行，`storageKey|marker|SFS_MASTER_KEY|口令` 0 命中；产品代码 0 改动，全量 82/82；未覆盖：Docker/容器日志、Chrome（如实登记，不写“已验证”）
 - **`tools/plantuml.jar` 移出版本库**（加入 `.gitignore`，约 5.4 MB），渲染命令与下载地址保留在 `docs/uml/README.md`
 - 新增 **第 6 张 UML 图**：分层架构/包依赖（图 4-3），兼第 4 章"架构图"
 - 新增 **版本管理三件套**：`CHANGELOG.md`、`git tag`、变更单模板

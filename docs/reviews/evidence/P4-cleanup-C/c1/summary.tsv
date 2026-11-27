@@ -1,0 +1,6 @@
+case	exit_code	frozen_count	stack_frames	path_hits	key_hits	log_file	frozen_line
+missing	1	1	0	0	N/A	docs/reviews/evidence/P4-cleanup-C/c1/missing.log	18
+blank	1	1	0	0	N/A	docs/reviews/evidence/P4-cleanup-C/c1/blank.log	18
+nonbase64	1	1	0	0	0	docs/reviews/evidence/P4-cleanup-C/c1/nonbase64.log	18
+short31	1	1	0	0	0	docs/reviews/evidence/P4-cleanup-C/c1/short31.log	18
+long33	1	1	0	0	0	docs/reviews/evidence/P4-cleanup-C/c1/long33.log	18

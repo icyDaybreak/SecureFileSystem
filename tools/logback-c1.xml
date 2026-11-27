@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  P4-cleanup-C / C-1 deployment logging profile.
+
+  This file is a DEPLOYMENT-LAYER configuration (tools/**, product code and
+  src/main/resources/logback-spring.xml are unchanged). The launcher passes
+  -Dlogging.config=file:tools/logback-c1.xml and -Dc1.log=<absolute path>.
+
+  Goals verified by tools/verify-cleanup-c.sh c1:
+    * the frozen master-key message appears exactly once in the log file;
+    * no stack frames are emitted (%ex{0} = exception class + message only);
+    * no absolute jar/distribution path is emitted (the Spring bean-definition
+      URL suffix is stripped by %replace);
+    * the supplied key value never appears (MasterKeyProvider never echoes it).
+
+  Scope note (recorded in docs/reviews/P4-cleanup-C-审计表.md): the product's
+  default logback-spring.xml does not include %nopex, so the logback default
+  appends the full throwable. This deployment profile is what C-1 verifies; the
+  product default remains a documented gap because C forbids src/main changes.
+-->
+<configuration>
+
+    <property name="C1_LOG" value="${c1.log:-logs/deploy-c1/app.log}"/>
+
+    <!--
+      %ex{0}: class + message chain, zero "at ..." frames.
+      %replace: strip ' defined in URL [jar:nested:/<abs path>/...]' from every
+      cause message, so no filesystem path survives.
+      %nopex: explicitly suppress the logback default throwable append.
+    -->
+    <property name="C1_PATTERN"
+              value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level %logger{40} | %msg%n%replace(%ex{0}){'defined in URL \[[^]]*\]', ''}%nopex"/>
+
+    <appender name="C1_FILE" class="ch.qos.logback.core.FileAppender">
+        <file>${C1_LOG}</file>
+        <append>false</append>
+        <encoder>
+            <pattern>${C1_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- The only WARN that carries a jar URL is the context-refresh warning. -->
+    <logger name="org.springframework.boot.web.servlet.context.AnnotationConfigServletWebServerApplicationContext"
+            level="ERROR"/>
+    <!-- Spring Boot's "Starting ... (D:\...jar started by ... in D:\...)" line. -->
+    <logger name="com.sfs.SfsApplication" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="C1_FILE"/>
+    </root>
+</configuration>

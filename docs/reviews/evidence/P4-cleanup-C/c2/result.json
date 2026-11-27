@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-11-27T13:29:45.742Z",
+  "cdpUrl": "http://127.0.0.1:9336",
+  "loginUrl": "http://127.0.0.1:18080/login",
+  "targetUrl": "http://127.0.0.1:18080/files/3156",
+  "username": "c2bob",
+  "browserVersion": "158.0.4370.33",
+  "loginPageTitle": "登录 · 卷宗 SFS",
+  "afterLoginUrl": "http://127.0.0.1:18080/files",
+  "status": 403,
+  "finalUrl": "http://127.0.0.1:18080/files/3156",
+  "pageTitle": "错误 403 · 安全文件管理",
+  "console": [
+    "error: Failed to load resource: the server responded with a status of 404 ()",
+    "error: Failed to load resource: the server responded with a status of 403 ()"
+  ],
+  "pageErrors": [],
+  "checks": {
+    "frozenInInnerText": true,
+    "frozenCount": 1,
+    "forbidden": {
+      "\"code\"": {
+        "innerText": false,
+        "html": false
+      },
+      "storageKey": {
+        "innerText": false,
+        "html": false
+      },
+      "storage_key": {
+        "innerText": false,
+        "html": false
+      },
+      "objects/": {
+        "innerText": false,
+        "html": false
+      },
+      "SFS_MASTER_KEY": {
+        "innerText": false,
+        "html": false
+      }
+    },
+    "absolutePath": {
+      "innerText": false,
+      "html": false
+    }
+  },
+  "innerText": "请求未完成\n\n403\n\n文件不存在或无权访问\n\n返回文件列表\n返回登录",
+  "innerTextLength": 35,
+  "pass": true
+}

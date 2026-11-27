@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  P4-cleanup-C / C-3 deployment logging profile.
+
+  Deployment-layer only (tools/**): the launcher passes
+  -Dlogging.config=file:tools/logback-c3.xml -Dc3.log=<abs path>.
+
+  Mirrors the "host rolling log" requirement from P4-cleanup-B §6.1 item 3:
+    * real host file (logging.file.name equivalent) at logs/sfs.log;
+    * size rotation, 1 MB per file, 3 archived files kept;
+    * only the frozen messages and framework lifecycle lines are written;
+      no request body, no storage key, no marker, no master key, no password.
+
+  Rotation is exercised by tools/verify-cleanup-c.sh c3, which drives real
+  upload / download / tamper traffic until at least three archives exist, then
+  greps every file (including .gz) for the forbidden tokens.
+-->
+<configuration>
+
+    <property name="C3_LOG" value="${logging.file.name:-logs/sfs.log}"/>
+
+    <appender name="C3_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${C3_LOG}</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${C3_LOG}.%d{yyyy-MM-dd}.%i.gz</fileNamePattern>
+            <maxFileSize>1MB</maxFileSize>
+            <maxHistory>3</maxHistory>
+            <totalSizeCap>4MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level %logger{40} | %msg%n</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!--
+      MyBatis would log the full SQL text (including storage_key columns and
+      parameter values) at DEBUG. The deployment profile pins mapper logging to
+      INFO even if a global DEBUG override is supplied for traffic volume.
+    -->
+    <logger name="com.sfs.mapper" level="INFO"/>
+    <logger name="org.mybatis" level="INFO"/>
+
+    <root level="INFO">
+        <appender-ref ref="C3_FILE"/>
+    </root>
+</configuration>

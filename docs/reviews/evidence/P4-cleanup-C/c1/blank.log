@@ -1,0 +1,18 @@
+2026-11-27T21:29:09.483+08:00 INFO  o.s.b.w.embedded.tomcat.TomcatWebServer | Tomcat initialized with port 8080 (http)
+2026-11-27T21:29:09.514+08:00 INFO  o.apache.coyote.http11.Http11NioProtocol | Initializing ProtocolHandler ["http-nio-8080"]
+2026-11-27T21:29:09.518+08:00 INFO  o.apache.catalina.core.StandardService | Starting service [Tomcat]
+2026-11-27T21:29:09.518+08:00 INFO  org.apache.catalina.core.StandardEngine | Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-11-27T21:29:09.580+08:00 INFO  o.a.c.c.C.[Tomcat].[localhost].[/] | Initializing Spring embedded WebApplicationContext
+2026-11-27T21:29:09.583+08:00 INFO  o.s.b.w.s.c.ServletWebServerApplicationContext | Root WebApplicationContext: initialization completed in 2624 ms
+2026-11-27T21:29:10.599+08:00 INFO  o.apache.catalina.core.StandardService | Stopping service [Tomcat]
+2026-11-27T21:29:10.621+08:00 INFO  o.s.b.a.l.ConditionEvaluationReportLogger | 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+2026-11-27T21:29:10.684+08:00 ERROR o.springframework.boot.SpringApplication | Application run failed
+org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'fileController' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'fileService' : Unsatisfied dependency expressed through constructor parameter 3: Error creating bean with name 'storageService' : Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'aesGcmObjectCipher' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'masterKeyProvider' : Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'fileService' : Unsatisfied dependency expressed through constructor parameter 3: Error creating bean with name 'storageService' : Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'aesGcmObjectCipher' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'masterKeyProvider' : Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'storageService' : Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'aesGcmObjectCipher' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'masterKeyProvider' : Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'aesGcmObjectCipher' : Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'masterKeyProvider' : Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'masterKeyProvider' : Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [com.sfs.crypto.MasterKeyProvider]: Constructor threw exception
+Caused by: java.lang.IllegalStateException: SFS_MASTER_KEY is missing or invalid: expected Base64-encoded 32 bytes
