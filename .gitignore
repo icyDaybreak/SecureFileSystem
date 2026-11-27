@@ -31,3 +31,6 @@ Thumbs.db
 
 # App-local temp dir (Tomcat base)
 .tmp/
+
+# 运行期日志（C-3 宿主机日志验证产物，不入库）
+logs/
