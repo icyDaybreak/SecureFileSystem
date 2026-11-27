@@ -231,10 +231,20 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 5. src/main/java/com/sfs/controller/PageController.java 的 uploadTooLarge
 6. docs/changes/CR-002-未知路径口径.md（CR 格式）
 
+**返工要求（2026-11-27 复核打回 F1，以本节为准）**：
+F1：`12,582,913 B`（12 MB+1）文件 + 浏览器 Accept + 隐藏域 `_csrf` 时仍是 **403 JSON**（CSRF 解析超限），
+无 OVERSIZE 审计。根因：guard 阈值 `>13 MB`，而容器 `max-file-size=12MB` —— 12–13 MB 是死区，
+请求放行后容器解析失败、CSRF 拿不到 token。
+修正：**guard 阈值改为 `Content-Length > 12 MB`（= 容器 max-file-size）**：CL≤12 MB 的请求一定能解析完、
+CSRF 能拿到 token，再由业务 10 MB 判定出 413；CL>12 MB 的不解析、直接 413 页面 + OVERSIZE 审计。
+无 Content-Length 的 multipart（chunked）：明确拒绝（413 + OVERSIZE，CR 写明理由），不得放行到解析。
+容器 12/13 MB、业务 10 MB、CSRF 语义均不变。新增用例 `12,582,913 B` 浏览器隐藏域；全量 **60/60 绿**。
+
 **设计（方案1的正确形态，已定，别再改）**：
 纯 Content-Length 的 guard 抓不到“10 MB+1”——multipart 有边界/头开销，文件大小无法由长度精确反推。
 所以：**把容器上限抬到 12 MB / 13 MB，让 multipart 解析能完成**，CSRF 能读到 token，
-再由应用层已有的 10 MB 判定返回 413；guard 只兜 >13 MB 的超大请求（不解析、早拒绝）。
+再由应用层已有的 10 MB 判定返回 413；guard 兜“解析不了”的请求：**CL > 容器上限（12 MB）→ 直接 413**
+（原写 >13 MB 是错的，见返工要求）。
 
 允许改动：
 - 新建 docs/changes/CR-003-CSRF先手超限.md
@@ -250,25 +260,27 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 禁止改动：CSRF 开关/语义、FileService.MAX_FILE_SIZE、ContentTypeDetector、db/**、pom.xml、现有测试断言
 
 执行：
-1. CR-003：记录“容器上限 10→12 / 11→13、业务上限仍 10、guard 只兜 >13 MB”的决策与理由
+1. CR-003：记录“容器上限 10→12 / 11→13、业务上限仍 10、guard 兜 CL > 容器上限(12 MB)”的决策与理由；补 2026-11-27 返工更正（原 >13 MB 造成 12–13 MB 死区）
 2. application.yml 改 12MB/13MB；注释：`容器上限仅用于让 CSRF 读取 token，业务判定见 FileService`
-3. UploadSizeGuardFilter：`Content-Type: multipart/form-data` 且 `Content-Length > 13 MB` → 413；
+3. UploadSizeGuardFilter：`Content-Type: multipart/form-data` 且 `Content-Length > 12 MB` → 413；无 Content-Length 的 multipart → 同样 413 + OVERSIZE；
    按 Accept 返回 HTML/JSON；已登录才拦（匿名交给安全链，保持 401/302）；写 `FILE_UPLOAD/DENIED/OVERSIZE`
 4. SecurityConfig：`addFilterBefore(new UploadSizeGuardFilter(...), CsrfFilter.class)`
 5. PageController.uploadTooLarge：补 `FILE_UPLOAD / DENIED / OVERSIZE` 审计，页面文案不变
 6. AppErrorController：换行符还原为 CRLF（L5），`git diff --ignore-space-at-eol` 只剩功能差异
-7. 测试新增 3 条：
+7. 测试新增 4 条：
    - 浏览器式 Accept + 隐藏域 `_csrf` 上传 10 MB+1 → **413 HTML** + 页面含“文件超过 10 MB 限制” + 审计 OVERSIZE
+   - **浏览器式 Accept + 隐藏域 `_csrf` 上传 `12,582,913 B`（12 MB+1）→ 413 HTML + OVERSIZE（F1 回归）**；**必须在真实容器（起 jar + curl）跑**，MockMvc 不触发容器上限、不算证据
    - 14 MB 上传（浏览器式）→ 413 HTML，且未进入解析（guard 生效）
    - API（`Accept: */*`）10 MB+1 → **413 JSON 原样不变**
 8. 跑测试
 
 验收（全绿才算完）：
-- 全量 56 + 3 = **59 绿 / 0 error**
+- 全量 56 + 4 = **60 绿 / 0 error**
 - 浏览器路径不再出现 CSRF 403 JSON（测试 + 手动均可证）
 - 413 的 OVERSIZE 审计行存在（actor/资源/结果）
 - `src/main` diff 只含上述文件；AppErrorController 的 diff（ignore eol）仅功能行
 - 无 db/pom 改动
+- F1 证据来自真实容器 HTTP + 库行；MockMvc 只作辅证
 
 停下找人：要关 CSRF 或改其语义；要动 FileService 的 10 MB 上限；任何 DDL
 
@@ -281,19 +293,22 @@ P4-① 的审计表已建（`docs/reviews/P4-1-认证审计表.md`），已按�
 #### 复核卡（同批下发）
 
 ```text
-【复核卡】P4-cleanup-A
+【复核卡】P4-cleanup-A（2026-11-27 打回后的返工复核）
 卡号：P4-cleanup-A
+说明：本轮只复核返工后的新 commit；F1 必须闭环。上一轮结论见 docs/reviews/P4-cleanup-A-复核.md，不得改写。
 配套输入：下方原样贴施工的【复核包】
 被复核：<施工给出的 commit>
 审计表：docs/reviews/P4-cleanup-A-审计表.md
 必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q test → 59 绿 / 0 error
-- 浏览器式请求上传 10MB+1 → 413 HTML；API 请求 → 413 JSON
+- .\tools\mvn.cmd -q test → **60 绿 / 0 error**
+- 浏览器式上传 10MB+1 → 413 HTML；**12,582,913 B → 413 HTML（F1）**；API 请求 → 413 JSON
 - 查库/日志：存在 FILE_UPLOAD/DENIED/OVERSIZE 行
 特别复核项：
 - **CSRF 没被削弱**：无 token 的表单仍是 403；CR-003 里能看到为什么抬上限不等于放宽校验
 - **业务上限仍是 10 MB**：FileService 判定未被改
 - **L5 真的只是换行符**：ignore-eol diff 只剩功能行
+- **F1 闭环**：12,582,913 B + 浏览器 Accept + 隐藏域 `_csrf` → 413 HTML、无 FORBIDDEN JSON、恰好一条 `FILE_UPLOAD/DENIED/OVERSIZE`、无对象落盘；同请求 header token 的行为与隐藏域一致
+- **无死区**：guard 阈值必须 = 容器 max-file-size（12 MB）；核对 CR-003 已写更正
 交付物（缺一不可）：
 1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
 2) 技术结论：建议通过 / 建议打回 / 证据不足

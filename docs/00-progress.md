@@ -12,10 +12,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | **P4-cleanup-A（L1/L2/L5）**：浏览器超限 413 + 审计 + 换行符 |
-| 当前步骤 | 施工完成：CR-003、容器 12/13 MB + `UploadSizeGuardFilter`、页面 413 写 OVERSIZE、`AppErrorController` 还原 CRLF |
-| 状态 | **施工完成，待复核**：全量 **59/59 绿 / 0 error**；真实 HTTP **14 PASS / 0 FAIL**；审计表 `docs/reviews/P4-cleanup-A-审计表.md`（签字栏空） |
-| 阻塞 | 无；复核签字后开 P4-cleanup-B（test-only） |
-| 今日目标 | ✅ 浏览器 10 MB+1 → 413 HTML（真实容器已验）；✅ 全量 59 绿；✅ 413 的 OVERSIZE 审计行 |
+| 当前步骤 | **返工**：复核打回 F1（12 MB+1 浏览器隐藏域仍 403 JSON）；返工卡已更新（guard 阈值 >13 MB → **>12 MB**） |
+| 状态 | **复核打回（返工中）**：F1 未闭环；原施工 59/59 绿但缺 12 MB+1 用例；复核文档 `docs/reviews/P4-cleanup-A-复核.md`（未提交）；审计表 `docs/reviews/P4-cleanup-A-审计表.md` 仍空白 |
+| 阻塞 | F1：guard 阈值 >13 MB 与容器 12 MB 之间存在 12–13 MB 死区，解析失败→CSRF 403 JSON；返工后须真实容器重跑 |
+| 今日目标 | ✅ 打回记账；⏳ 返工修 F1（guard >12 MB + 12,582,913 B 用例），全量 **60/60 绿** |
 
 ---
 
@@ -39,7 +39,7 @@
 | P4-⑥ 管理端账户启停 | `P4-6 管理端` | **已完成（签字 ✅ 2026-11-26，授权代录）** | 新增 `AdminUserController`（`PUT`/`PATCH /api/admin/users/{id}/status`，仅 ADMIN）、`AdminUserService`（状态校验、自锁保护、`USER_STATUS_CHANGE` 审计、禁用即 `invalidateAll`）、`dto/UpdateUserStatusRequest`；`UserMapper`+XML 新增 `updateStatus`/`countActiveAdmins`；新增 `AdminUserStatusAcceptanceTest` 3 条；建 `docs/reviews/P4-6-审计表.md`（签字栏留空） | **3/3 绿；全量 39/0/0**；禁用后旧会话立即 401、重登 401；启用后可正常登录；审计行含 actor/资源/结果；普通用户 403；禁用自己/最后一个 ADMIN 400；无 DDL、无新依赖 |
 | P4-⑦ 页面层 | `P4-7 页面` | **已完成（签字 ✅ 2026-11-26，授权代录）** | `templates/` 6 页 + `static/css/app.css`（tokens）+ `PageController`（页面表单/详情/审计/用户/退出）；`AdminUserController` 新增 `GET /api/admin/users`、`AdminUserService.list`；`UserMapper`/`PermissionMapper` 只读分页/授权列表；`docs/ui-design.md`；`PageAcceptanceTest` 9 条（含 F-1 回归）；F-1 整改 `de94adb` | 全量 **49/49**；XSS 文件名转义、CSRF 隐藏域、未登录 302、普通用户 403（含 `?page=abc`）全绿；Edge 158 独立 64/64，P8 7 步 + NFR-04 六流程；Firefox 施工侧 40/40；Chrome 按用户 2026-11-26 决定暂缓；F-5/F-6 定时 |
 | P4-⑦-fix 上传提示与错误页 | `P4-7-fix 上传提示` | **已完成（2026-11-26 签字，授权代录）** | `templates/files.html`（R-10 原文提示 + 8 类 `accept`）、`static/css/app.css`（`.upload-hint`/`.error-page`）、`PageController`（`pageError` 保留 reason；容器 413 回 `/files` + 固定文案）、`AppErrorController`（HTML 错误页：冻结文案 + `/files`、`/login` 链接）、`GlobalExceptionHandler`（403/404/409/413 按 `Accept` 协商；401 HTML→302）、`JsonAuthenticationEntryPoint`（HTML 未登录→302）；新增 `UploadHintAndErrorNegotiationAcceptanceTest` 7 条；审计表 `docs/reviews/P4-7-fix-审计表.md`；复核文档 `docs/reviews/P4-7-fix-复核.md`；回执 `target/P4-7-fix-复核回执.txt` | 新增 **7/7 绿**；全量 **56 = 49 + 7 绿 / 0 error**；独立 HTTP **34 PASS / 0 FAIL / 1 NOTE**；`ContentTypeDetector`/`FileService`/`SecurityConfig` 0 diff；现有 49 条断言 0 改动。遗留 L1–L6 已全部入回执：L1 浏览器 `10 MB+1` 的 CSRF 先手需 CR，L2 页面 413 审计，L3 真实浏览器 UI，L4 409 HTML，L5 EOL 噪声，L6 Chrome 暂缓 |
-| P4-cleanup-A 超限 413 | `P4-cleanup-A` | **已完成（施工，待复核）** | CR-003；`application.yml` 容器 12MB/13MB（业务仍 10 MB）；新增 `security/UploadSizeGuardFilter`（>13 MB 早拒绝、HTML/JSON、OVERSIZE 审计）；`SecurityConfig` 仅 `addFilterBefore(guard, CsrfFilter.class)`；`PageController` 应用层 413 → 413 HTML、`uploadTooLarge` 补审计；`AppErrorController` 仅还原 CRLF；新增 `UploadSizeGuardAcceptanceTest` 3 条；审计表 `docs/reviews/P4-cleanup-A-审计表.md`（签字栏空） | 新增 **3/3 绿**；全量 **59/59 绿 / 0 error**（56 + 3）；真实 HTTP **14 PASS / 0 FAIL**：浏览器 10 MB+1 → 413 HTML 且无 CSRF JSON、14 MB → guard 413、API → 413 JSON、无 token → 403；审计行 `FILE_UPLOAD/FILE/DENIED/OVERSIZE` 含真实 actor；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff；`AppErrorController` ignore-eol diff 为空 |
+| P4-cleanup-A 超限 413 | `P4-cleanup-A` | **打回（返工，F1）** | 复核 12✅/1❌/1⚠️（`docs/reviews/P4-cleanup-A-复核.md`）；F1=12,582,913 B 浏览器隐藏域 `_csrf` 仍 403 JSON、库仅 CSRF 无 OVERSIZE，根因=guard 阈值 >13MB 与容器 12MB 死区；原实现 CR-003；`application.yml` 容器 12MB/13MB（业务仍 10 MB）；新增 `security/UploadSizeGuardFilter`（>13 MB 早拒绝、HTML/JSON、OVERSIZE 审计）；`SecurityConfig` 仅 `addFilterBefore(guard, CsrfFilter.class)`；`PageController` 应用层 413 → 413 HTML、`uploadTooLarge` 补审计；`AppErrorController` 仅还原 CRLF；新增 `UploadSizeGuardAcceptanceTest` 3 条；审计表 `docs/reviews/P4-cleanup-A-审计表.md`（签字栏空） | 新增 **3/3 绿**；全量 **59/59 绿 / 0 error**（56 + 3）；真实 HTTP **14 PASS / 0 FAIL**：浏览器 10 MB+1 → 413 HTML 且无 CSRF JSON、14 MB → guard 413、API → 413 JSON、无 token → 403；审计行 `FILE_UPLOAD/FILE/DENIED/OVERSIZE` 含真实 actor；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff；`AppErrorController` ignore-eol diff 为空 |
 | P4-cleanup-B 测试补强 | `P4-cleanup-B` | 未开始 | 17 条增强测试（B-01…C-09），产品代码 0 改动 | 全量 ≥76 绿；src/main diff 0 |
 | P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
@@ -166,8 +166,8 @@
 
 > P4-⑥/P4-⑦ 均已签字（2026-11-26，授权代录）；Chrome 按用户决定暂缓；F-5/F-6 为签字后定时点。
 
-1. P4-cleanup-A 施工已完成（59/59 绿、真实 HTTP 14 PASS），等复核窗口按 [审计表](reviews/P4-cleanup-A-审计表.md) 签字
-2. 复核签字后开 P4-cleanup-B（§4.3，test-only，17 条）
+1. P4-cleanup-A **返工**：按更新后的卡把 guard 阈值从 >13 MB 改为 **>12 MB**（= 容器 max-file-size），补 `12,582,913 B` 浏览器隐藏域用例，同步 CR-003 与审计表第 7 项；全量 **60/60 绿** + 真实容器重跑
+2. 返工后重开复核窗口（复核卡+复核包），签字后开 P4-cleanup-B（§4.3，test-only，17 条）
 3. A/B 都签字后进 P5；**F-5 11-28 18:00** 清理仍在 P5 首日做
 
 ---
@@ -252,3 +252,4 @@
 | 11-26 21:17 | **P4-⑦-fix 复核签字通过（授权代录）**：按用户原话「签字，但是所有的遗留项要写到回执里」代录；全量 **56/56**、新增 7/7、独立 HTTP **34 PASS / 0 FAIL / 1 NOTE**；`ContentTypeDetector`/`FileService`/`SecurityConfig` 0 diff；L1–L6 全部入回执；P4-⑦-fix 置已完成；回执 `target/P4-7-fix-复核回执.txt` |
 | 11-26 | **P5 前清遗留**：拆两张卡——cleanup-A（L1 浏览器超限 413 + L2 审计 + L5 换行符）与 cleanup-B（两份回执共 16 条增强测试 + L4）；L1 定方案1，设计要点为“容器上限 12/13 MB 让解析完成、业务仍限 10 MB、guard 只兜 >13 MB” |
 | 11-26 21:45 | **P4-cleanup-A 施工完成（待复核）**：CR-003；`application.yml` 容器 12MB/13MB（业务仍 10 MB）；新增 `UploadSizeGuardFilter`（>13 MB 在解析前 413，HTML/JSON，已登录，OVERSIZE 审计）+ `SecurityConfig` 单点 `addFilterBefore`；`PageController` 应用层 413 → 413 HTML、`uploadTooLarge` 补审计；`AppErrorController` 仅还原 CRLF；新增 3 条测试。全量 **59/59/0**；真实容器 HTTP **14 PASS / 0 FAIL**（10MB+1 → 413 HTML、14MB → guard 413、API → 413 JSON、无 token → 403）；库中 3 条 `FILE_UPLOAD/FILE/DENIED/OVERSIZE` 含真实 actor/source_ip；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff |
+| 11-27 16:11 | **P4-cleanup-A 复核打回（返工）**：F1 = 12,582,913 B 浏览器隐藏域 `_csrf` 仍 403 JSON、库仅 CSRF 无 OVERSIZE；复核文档 `docs/reviews/P4-cleanup-A-复核.md`（12✅/1❌/1⚠️）；打回回执 `target/P4-cleanup-A-复核回执.txt`（授权“返工吧”，不代签，审计表仍空白）；返工建议方案 A（guard 阈值 >12 MB），P4-cleanup-B 暂缓 |
