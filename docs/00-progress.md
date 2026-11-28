@@ -14,7 +14,7 @@
 | 当前阶段 | **P7 文档与打包**（P6 已签；卡见 kickoff §4.7） |
 | 当前步骤 | P7 尚未开工：报告素材（55 行 / 四例 / 指标）已就绪，待开 P7 施工会话——P7-0 A6 迁出 + L1 补测 → README → 报告 → PPT → 打包 |
 | 状态 | 全量 **90/90 绿 / 0 error / 0 skipped**（复核亲跑一致，22 类）；P6 于 **2026-11-28 签字（授权代录）**：复核方 Daybreak / 见证 Daybreak / 施工方“本人（姓名待补）”，见 `docs/reviews/P6-审计表.md` §十；`src/main` 相对基线 `81c6ae9` 仅 `AuthService.java` 一处 |
-| 阻塞 | 无。待定：zip 命名需学号/姓名；PPT 是否与报告同会话 |
+| 阻塞 | 无。zip 按用户决定字面命名 `学号_姓名.zip`；**PPT 不做**（用户 2026-11-28 决定），报告+README 即全部文档交付物 |
 | 今日目标 | ✅ P6 签字记账；⏳ 开 P7 施工会话；⏳ P8 答辩演示脚本（P7 签字后） |
 
 ---
@@ -44,7 +44,7 @@
 | P4-cleanup-C 部署态验证 | `P4-cleanup-C` | **已完成（签字 ✅ 2026-11-27，授权代录；中台复跑 C-1 PASS）** | 新增 `tools/verify-cleanup-c.sh`、`tools/deploy-c1.sh`、`tools/logback-c1.xml`、`tools/logback-c3.xml`、`tools/c2-browser.js`；审计表 `docs/reviews/P4-cleanup-C-审计表.md`；证据 `docs/reviews/evidence/P4-cleanup-C/**`；3 门：C-1 部署脚本+非法 key 日志、C-2 Edge 浏览器 DOM、C-3 宿主机轮转日志；产品代码 0 改动；截止 **2026-12-04 18:00** | 三关实测：C-1 5/5（exit 1、冻结 1 次、0 栈帧/路径/key）、C-2 Edge 158 → 403 冻结 DOM（无 JSON/storageKey/路径，附截图/源码/access log）、C-3 1MB×3 轮转 4 文件 19910 行 0 命中；全量 **82/82**；三份证据入审计表、可复现命令、无伪称（无 Docker/Chrome）；C 未签不得进 P5 |
 | P5 安全渗透 | `P5 渗透` | **已完成（签字 ✅ 2026-11-28，授权代录）** | `docs/evidence/S-01.md`…`S-13.md`（13 条）+ `raw/` 原始输出；`P5-nfr01-summary.md`/`P5-nfr02-summary.md`/`P5-nfr01-requests.csv`（2965 行）；`F-6-crypto-matrix.md`（8/8）；`F-5-cleanup.md`；`P5-audit-fault-injection.md`；`defects.md`（D-01 + 3 观察）；`tools/p5-lab.sh`、`tools/bench/loadgen.py`、`tools/verify-cleanup-c-fix.sh`；新增测试 7 条；`src/main/resources/logback-spring.xml`（仅 P5-0 C-fix）；`docs/reviews/P5-审计表.md` | 13/13 有“做法+结果+证据”；NFR-01 5xx=0、失败率 0%；NFR-02 三项达标；全量 89/89；缺陷登记（D-01）；C-fix 5/5；F-5 归零；范围 diff 仅 logback + 测试基线哈希；复核 22 项全 ✅、8 条证据复现、NFR-01 4.95 req/s 量级一致；D-01 转 C4 |
 | P6 度量与分析 | `P6 度量` | **已完成（签字 ✅ 2026-11-28，授权代录）** | `docs/evidence/P6-D01-fix.md`（D-01 红→绿）、`docs/evidence/P6-metrics.md`（口径 + 数字 + 复算命令）、`docs/evidence/P6-achievement-table.md`（34 R + 8 NFR + 13 S = 55 行逐条）、`docs/evidence/P6-defects-and-lessons.md`（8.6 四例）；`defects.md` 关闭 D-01；`src/main/java/com/sfs/service/AuthService.java`（唯一产品代码改动）、`AuditAuthFailClosedTest`（特征化→正向） | 全量 **90/90 绿 / 0 error / 0 skipped**；D-01 回归先红（2/2 500）后绿（200 + `audit write failed` 告警；错口令 401×5 → 429）；55 行需求逐条有结论（达成 43 / 部分 10 / 未达成 2，未达成均写原因）；每个数字有口径与来源；`src/main` 仅 1 文件；签字见 `docs/reviews/P6-审计表.md` §十 |
-| P7 文档与打包 | `P7 文档打包` | 待开（卡已发，见 kickoff §4.7） | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
+| P7 文档与打包 | `P7 文档打包` | 待开（卡已发，见 kickoff §4.7） | 报告（`docs/report/报告.md`）、`README.md`、`dist/学号_姓名.zip` + 清单；**PPT 不做** | 新机照 README 1 小时内能跑起来；全量 92 绿；报告数字与 P6 证据零漂移 |
 | P8 提交与答辩 | `P8 提交` | 未开始 | 打印版、电子版、演示脚本 | 断网可演示 |
 
 ---

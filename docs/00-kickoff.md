@@ -628,7 +628,7 @@ C-3 宿主机滚动日志：`logging.file.name=logs/sfs.log` + size 轮转（1MB
 
 ```markdown
 【步骤卡】P7 文档与打包
-目标：交付三件套（综合报告、PPT、README + 压缩包），并完成两项交付前收尾：
+目标：交付两件（综合报告、README + 压缩包；**不做 PPT**，用户 2026-11-28 决定），并完成两项交付前收尾：
 A6 把 `forkCount=0` 从 pom 迁到 profile、补 L1 两条 fail-open 注入用例。
 
 必读：
@@ -667,10 +667,8 @@ A6 把 `forkCount=0` 从 pom 迁到 profile、补 L1 两条 fail-open 注入用�
    - 8.6 用 `P6-defects-and-lessons.md` 四例；6.7 用 `P6-metrics.md` 数字
    - 第 9 节写边界：A7 单实例、B1 非 ASCII 下载头、NFR-03 未造数、Chrome 暂缓、L4 真机点击
    - 插图取 `docs/uml/out/*.png`；引用代码写相对路径 + 行号；**不写"全部达成"**
-4. **PPT**：10–14 页：问题 → 架构 → 安全机制（认证/加密/审计/越权） → 度量与数据 → 演示步骤 → 不足与边界；
-   数字与报告一致；插入 2–3 张 UML/界面截图
-5. **打包**：`dist/<学号>_<姓名>.zip`（信息未提供前用 `学号_姓名.zip` 占位并在清单注明），
-   含 `src/`、`pom.xml`、`db/`、`README.md`、`docs/report/`、PPT、`docs/uml/out/`；
+4. **打包**：`dist/学号_姓名.zip`（按用户 2026-11-28 决定**字面命名**；提交前若需换成真实学号姓名，
+   由用户自行改名，卡面不改口径），含 `src/`、`pom.xml`、`db/`、`README.md`、`docs/report/`、`docs/uml/out/`；
    **不含** `target/`、`.git/`、`logs/`、`storage/`、`.tools/`、`.m2repo/`、`dist/` 自身；
    生成 `dist/清单.txt`（文件数 + 逐文件 sha256 + 生成命令）
 
@@ -679,6 +677,7 @@ A6 把 `forkCount=0` 从 pom 迁到 profile、补 L1 两条 fail-open 注入用�
 - README 按步骤可在干净目录走到登录页，耗时记录 ≤ 60 分钟
 - 报告 8.5 = 55 行且与 `P6-achievement-table.md` 逐字一致；8.6 = 四例；6.7 与 `P6-metrics.md` 一致
 - zip 解压到另一目录后不改文件即可 `tools\run-dev.cmd` 起服务（实测一次）
+- **不产出 PPT**（用户决定）；PPT 不进交付物、复核对账时按“无 PPT”比对
 - 收尾：台账 §0/§1/§4/§5、ai-log、CHANGELOG（0.9.0 → 1.0.0-rc）、commit、输出复核包
 ```
 
