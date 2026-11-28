@@ -514,7 +514,7 @@ C-3 宿主机滚动日志：`logging.file.name=logs/sfs.log` + size 轮转（1MB
 验收（全绿才算完）：
 - 13 条 S 全有 evidence 文件，无“未测”
 - NFR-01：5xx = 0、失败率 ≤ 1%；NFR-02 达标（不达标必须在审计表写原因与数字）
-- 全量测试全绿（当前 49，允许新增）
+- 全量测试全绿（当前 89，允许新增）
 - 缺陷全部登记（0 条也要写“无”）
 
 停下找人：改业务代码、DDL、新依赖、任何“为了过测试”的改动
@@ -534,7 +534,7 @@ C-3 宿主机滚动日志：`logging.file.name=logs/sfs.log` + size 轮转（1MB
 被复核：<施工给出的 commit>
 审计表：docs/reviews/P5-审计表.md
 必跑命令（与施工卡验收段一致）：
-- .\tools\mvn.cmd -q test → 全量绿（当前 49，允许新增）/ 0 error
+- .\tools\mvn.cmd -q test → 全量绿（当前 89，允许新增）/ 0 error
 - 抽查 3 条 evidence：按文件里的命令亲自复现一次
 - 性能：复跑一次 20 并发（至少 60s 短跑）确认量级一致
 特别复核项：
