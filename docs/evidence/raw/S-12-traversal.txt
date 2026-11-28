@@ -1,0 +1,17 @@
+# S-12 filename path traversal (10 hostile names)
+name=../../escape.pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name=../../../etc/cron.d/escape.pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name=..\\..\\escape.pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name=C:\\Windows\\Temp\\escape.pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name=/etc/passwd -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name=\\\\\\\\server\\share\\escape.pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name=a/../../b.pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name=....//....//escape.pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name=escape.pdf%00.txt -> 400 {"code":"VALIDATION_ERROR","message":"不支持的文件类型"}
+name=escape.pdf. -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+
+objects before=23 after=23 delta=0
+# all object paths inside target/p5-storage:
+objects checked=23 outside_root=0
+# files named escape.pdf anywhere in the workspace outside storage:
+# tmp leftovers: 0

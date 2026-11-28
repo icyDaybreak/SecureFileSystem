@@ -1,0 +1,20 @@
+# S-07 encryption at rest
+file id=104 marker=S07_PLAINTEXT_MARKER_1795866205
+storage_key=c0315ab09f74c410194c892f72f3dc64c8d7d46fe6505588d22619ee86e507fb object_size=4124 plaintext_size=4096
+DB nonce (hex)=65f1aaddab6c74426d7005de
+object first 12 bytes == DB nonce: YES
+object size == plaintext + 28 (12 nonce + 16 GCM tag): YES
+
+# first 32 object bytes (hex) vs plaintext header %PDF-1.7
+00000000: 65f1 aadd ab6c 7442 6d70 05de 0e41 c05c  e....ltBmp...A.\
+00000010: 4301 3dad c6ab 9866 68a0 67ce bdc1 1890  C.=....fh.g.....
+plaintext first 16 (hex): 255044462d312e370a25205330375f50
+first 16 bytes differ from plaintext: YES
+
+plaintext marker occurrences in object: 0
+strings|grep marker occurrences: 0
+DB sha256 matches plaintext: YES
+
+# round trip download equals plaintext:
+HTTP 200
+download sha256=2f30991684963efad6e812054f26f50a22aeded3ee045c5660da6849c4916594 plaintext sha256=2f30991684963efad6e812054f26f50a22aeded3ee045c5660da6849c4916594

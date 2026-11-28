@@ -1,0 +1,11 @@
+2026-11-28T19:22:31.391+08:00 INFO  [main] o.s.b.w.embedded.tomcat.TomcatWebServer event_code= actor= resource=: result= reason= duration_ms= http_status= | Tomcat initialized with port 18099 (http)
+2026-11-28T19:22:31.423+08:00 INFO  [main] o.apache.coyote.http11.Http11NioProtocol event_code= actor= resource=: result= reason= duration_ms= http_status= | Initializing ProtocolHandler ["http-nio-18099"]
+2026-11-28T19:22:31.429+08:00 INFO  [main] o.apache.catalina.core.StandardService event_code= actor= resource=: result= reason= duration_ms= http_status= | Starting service [Tomcat]
+2026-11-28T19:22:31.429+08:00 INFO  [main] org.apache.catalina.core.StandardEngine event_code= actor= resource=: result= reason= duration_ms= http_status= | Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-11-28T19:22:31.518+08:00 INFO  [main] o.a.c.c.C.[Tomcat].[localhost].[/] event_code= actor= resource=: result= reason= duration_ms= http_status= | Initializing Spring embedded WebApplicationContext
+2026-11-28T19:22:31.520+08:00 INFO  [main] o.s.b.w.s.c.ServletWebServerApplicationContext event_code= actor= resource=: result= reason= duration_ms= http_status= | Root WebApplicationContext: initialization completed in 2305 ms
+2026-11-28T19:22:33.486+08:00 INFO  [main] o.apache.coyote.http11.Http11NioProtocol event_code= actor= resource=: result= reason= duration_ms= http_status= | Starting ProtocolHandler ["http-nio-18099"]
+2026-11-28T19:22:33.548+08:00 INFO  [main] o.s.b.w.embedded.tomcat.TomcatWebServer event_code= actor= resource=: result= reason= duration_ms= http_status= | Tomcat started on port 18099 (http) with context path '/'
+2026-11-28T19:22:34.980+08:00 INFO  [http-nio-18099-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/] event_code= actor= resource=: result= reason= duration_ms= http_status= | Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-11-28T19:22:34.980+08:00 INFO  [http-nio-18099-exec-1] o.s.web.servlet.DispatcherServlet event_code= actor= resource=: result= reason= duration_ms= http_status= | Initializing Servlet 'dispatcherServlet'
+2026-11-28T19:22:34.983+08:00 INFO  [http-nio-18099-exec-1] o.s.web.servlet.DispatcherServlet event_code= actor= resource=: result= reason= duration_ms= http_status= | Completed initialization in 3 ms

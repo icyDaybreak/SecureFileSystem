@@ -1,0 +1,24 @@
+# S-03 stored XSS: payload in file name, then list + detail pages
+# (a) the eval payload that contains a slash is rejected by the name validator
+upload filename='<script>alert(1)</script>.txt' -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+
+# (b) slash-free XSS payloads are accepted and must render escaped
+upload filename=\<script\>alert\(1\)\<.txt -> 201 {"id":81,"originalName":"<script>alert(1)<.txt","size":30,"mimeType":"text/plain","uploadedAt":"2026-11-28T19:32:25.233+08:00","owner":"alice"}
+upload filename=\<img\ src=x\ onerror=alert\(1\)\>.txt -> 201 {"id":82,"originalName":"<img src=x onerror=alert(1)>.txt","size":30,"mimeType":"text/plain","uploadedAt":"2026-11-28T19:32:25.501+08:00","owner":"alice"}
+upload filename=\<svg\ onload=alert\(1\)\>.txt -> 201 {"id":83,"originalName":"<svg onload=alert(1)>.txt","size":30,"mimeType":"text/plain","uploadedAt":"2026-11-28T19:32:25.704+08:00","owner":"alice"}
+
+GET /files -> 200 bytes=6887
+CSP: Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+raw <script>alert payload present: 0
+escaped &lt;script&gt; present: 1
+raw onerror payload present: 0
+escaped img payload present: 1
+raw svg payload present: 0
+escaped svg payload present: 1
+GET /files/81 -> 200
+detail raw payload: 0; escaped: 2
+
+# stored names as returned by the API
+None
+None
+None

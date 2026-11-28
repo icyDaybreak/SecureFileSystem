@@ -1,0 +1,25 @@
+# S-06 upload rejection matrix
+# objects before=20 tmp before=0
+
+jsp name=evil.jsp type=application/octet-stream -> 400 {"code":"VALIDATION_ERROR","message":"不支持的文件类型"}
+sh name=evil.sh type=text/x-shellscript -> 400 {"code":"VALIDATION_ERROR","message":"不支持的文件类型"}
+exe name=evil.exe type=application/octet-stream -> 400 {"code":"VALIDATION_ERROR","message":"不支持的文件类型"}
+double-ext name=a.pdf.exe type=application/pdf -> 400 {"code":"VALIDATION_ERROR","message":"不支持的文件类型"}
+forged-mime name=forged.pdf type=image/png -> 201 {"id":101,"originalName":"forged.pdf","size":2048,"mimeType":"application/pdf","uploadedAt":"2026-11-28T19:36:25.186+08:00","owner":"alice"}
+content-mismatch name=mismatch.pdf type=application/pdf -> 400 {"code":"VALIDATION_ERROR","message":"不支持的文件类型"}
+oversize-10485761 name=big.pdf type=application/pdf -> 413 {"code":"PAYLOAD_TOO_LARGE","message":"文件超过 10 MB 限制"}
+exact-10485760 name=exact10m.pdf type=application/pdf -> 201 {"id":102,"originalName":"exact10m.pdf","size":10485760,"mimeType":"application/pdf","uploadedAt":"2026-11-28T19:36:26.439+08:00","owner":"alice"}
+traversal-dotdot name=../../escape.pdf type=application/pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+traversal-backslash name=..\\..\\escape2.pdf type=application/pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+absolute-drive name=C:\\evil.pdf type=application/pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+absolute-unix name=/etc/passwd type=application/pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+slash name=a/b.pdf type=application/pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+name-300 name=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf type=application/pdf -> 400 {"code":"VALIDATION_ERROR","message":"文件名不合法"}
+leading-dot name=.hidden.pdf type=application/pdf -> 201 {"id":103,"originalName":".hidden.pdf","size":2048,"mimeType":"application/pdf","uploadedAt":"2026-11-28T19:36:28.307+08:00","owner":"alice"}
+
+# objects after=23 (delta 3); tmp after=0 (delta 0)
+# files written outside target/p5-storage:
+# newest object names (storage keys are UUIDs, never user names):
+e9
+ee
+ff

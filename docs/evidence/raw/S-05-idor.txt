@@ -1,0 +1,36 @@
+# S-05 IDOR: bob reads alice's 10 files + a nonexistent id
+alice file ids: 85 86 87 88 89 90 91 92 93 94
+bob GET /api/files/85/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/85 (metadata) -> 403
+bob GET /api/files/86/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/86 (metadata) -> 403
+bob GET /api/files/87/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/87 (metadata) -> 403
+bob GET /api/files/88/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/88 (metadata) -> 403
+bob GET /api/files/89/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/89 (metadata) -> 403
+bob GET /api/files/90/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/90 (metadata) -> 403
+bob GET /api/files/91/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/91 (metadata) -> 403
+bob GET /api/files/92/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/92 (metadata) -> 403
+bob GET /api/files/93/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/93 (metadata) -> 403
+bob GET /api/files/94/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+   same bytes as first denial: YES
+bob GET /api/files/94 (metadata) -> 403
+bob GET /api/files/999999999/content -> 403 bytes=63 sha256=f9304fd5845ee64a35342a3078445f5bfc89bca039b21a308ee1296d7a15f879
+nonexistent body identical to existing-file denial: YES
+ACCESS_DENIED for bobby: 0 -> 21 (delta 21)
+plaintext leaked bytes: 0

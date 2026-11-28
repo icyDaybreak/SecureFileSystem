@@ -3,7 +3,7 @@
 > **卡号**：P4-cleanup-C-fix
 > **来源**：`docs/reviews/P4-cleanup-C-复核报告.md` §7.1；`docs/reviews/P4-cleanup-C-审计表.md` §六 第 3 条；用户 m00234 指示“先签字，然后回去开修复卡吧”。
 > **日期**：2026-11-27
-> **状态**：**待施工**（本卡只建壳，未改任何产品代码）
+> **状态**：**施工完成，待复核**（2026-11-28 并入 P5-0；复核随 P5 回执一起，不单开三轮）
 > **优先级**：P1。若 P5 的验收口径包含“产品默认启动失败也不得输出堆栈/绝对路径”，本卡是 P5 阻断项；若 P5 接受“部署层过滤 + 产品侧登记”，本卡仍应在 P5 前关闭。
 > **范围**：产品默认 `src/main/resources/logback-spring.xml` + 验证资产（`tools/**`、`docs/**`、新增测试）。`src/main/java/**`、`db/**`、`pom.xml`、`docs/10-spec.md`、`docs/20-eval-cases.md`、`docs/00-intent.md`、`docs/uml/**` 与现有测试断言 **0 改动**。无 DDL、无新依赖、无新状态码。
 
@@ -115,6 +115,26 @@ git diff 5eeaa34 -- src/main/java db pom.xml \
 
 Docker/OS 日志、Chrome、24h 浸泡、headed/多视口/多浏览器、Docker 卷挂载轮转、C-3 证据入库、mvn env preflight —— 均不在本卡范围；按 P4-cleanup-C 复核报告 §七 的登记处理。
 
+## 九·补 施工记录（2026-11-28，施工方自测；签字仍留复核方）
+
+- 产品改动仅 `src/main/resources/logback-spring.xml`：LOG_PATTERN 末尾追加
+  `%replace(%ex{0}){'defined in URL \[[^]]*\]', ''}%nopex`；新增
+  `com.sfs.SfsApplication=WARN`、`AnnotationConfigServletWebServerApplicationContext=ERROR`；
+  root INFO 与全部结构化字段保留。
+- 新脚本 `tools/verify-cleanup-c-fix.sh`：**不传** `-Dlogging.config`，先断言 argv/env 无 `LOGGING_CONFIG`，
+  再跑 5 类非法 key；随后正常启动一次检查 `/health` 与结构字段。
+- 实测（`docs/reviews/evidence/P4-cleanup-C-fix/default/summary.tsv`）：
+
+| case | exit | frozen | frames | path | key | logging_config |
+| --- | --- | --- | --- | --- | --- | --- |
+| missing / blank / nonbase64 / short31 / long33 | 1 ×5 | 1 ×5 | 0 ×5 | 0 ×5 | 0 / N/A | 0 |
+
+- 正常启动：`/health`=200、结构化字段行 11、path 命中 0（`normal-check.txt`）。
+- 回归：`bash tools/verify-cleanup-c.sh c1` → `C1_EXIT=0`（部署层未回退），复跑后用
+  `git checkout -- docs/reviews/evidence/P4-cleanup-C/c1/` 还原被覆盖的 C-1 证据。
+- 范围：`src/main/java`、`db`、`pom.xml`、10-spec、20-eval、intent、uml 0 改动；
+  全量测试 89/89（含 P5 新增 7 条）。
+
 ## 十、签字（施工/复核完成后填写；当前为空）
 
 | 项 | 结论 | 签字人 | 日期 | 备注 |
@@ -125,4 +145,4 @@ Docker/OS 日志、Chrome、24h 浸泡、headed/多视口/多浏览器、Docker 
 | 范围 0 越界 | ☐ 通过 / ☐ 打回 | | | |
 | 总体 | ☐ 通过 / ☐ 打回 | | | |
 
-> 本卡当前为**待施工**；签字栏为空，AI 不自签。
+> 本卡当前为**施工完成、待复核**；签字栏为空，AI 不自签。

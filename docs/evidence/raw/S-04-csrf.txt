@@ -1,0 +1,13 @@
+# S-04 CSRF: cross-site form without / with wrong token
+file id = 84 (alice)
+
+POST /files/84/delete (no _csrf) -> 403 body_bytes=45
+POST /files/84/delete (wrong _csrf) -> 403 body_bytes=45
+DELETE /api/files/84 (no X-CSRF-TOKEN) -> 403 {"code":"FORBIDDEN","message":"拒绝访问"}
+POST /api/files/84/permissions (no token) -> 403 {"code":"FORBIDDEN","message":"拒绝访问"}
+
+file still present after CSRF attempts: GET /api/files/84 -> 200
+grants on file: 0
+
+# session cookie attributes
+Set-Cookie: JSESSIONID=***; Path=/; HttpOnly; SameSite=Lax

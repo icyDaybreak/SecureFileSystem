@@ -1,0 +1,22 @@
+# S-10 audit log access control and sensitive fields
+alice GET /api/admin/audit-logs -> 403 {"code":"FORBIDDEN","message":"拒绝访问"}
+alice GET /api/audit (alias) -> 403 {"code":"FORBIDDEN","message":"拒绝访问"}
+audit rows visible to alice in body: 0
+
+admin GET /api/admin/audit-logs -> 200
+rows: 5 total: 591
+fields: ['action', 'actor', 'createdAt', 'id', 'reasonCode', 'resourceId', 'resourceType', 'result', 'sourceIp', 'userAgent']
+sample: {"id": 594, "actor": "alice", "action": "ACCESS_DENIED", "resourceType": "AUDIT_LOG", "resourceId": null, "result": "DENIED", "sourceIp": "127.0.0.1", "userAgent": "curl/8.22.0", "reasonCode": "ROLE_DENIED", "createdAt": "2026-11-28T19:37:33.674+08:00"}
+
+# no mutation endpoint for audit logs
+DELETE /api/admin/audit-logs/1 (valid CSRF) -> 404 {"code":"NOT_FOUND","message":"资源不存在"}
+PUT /api/admin/audit-logs/1 (valid CSRF) -> 404 {"code":"NOT_FOUND","message":"资源不存在"}
+
+# sensitive values must not appear in audit rows
+rows scanned: 500
+occurrences of login password: 0
+occurrences of master key: 0
+occurrences of JSESSIONID token: 0
+audit field completeness (non-empty actor/action/result/ip/ua):
+  empty counts: actor=0 action=0 result=0 ip=0 ua=269
+AUDIT_QUERY rows written by admin reads: 6

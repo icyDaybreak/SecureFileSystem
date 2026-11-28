@@ -11,6 +11,7 @@
 ## [Unreleased]
 
 ### 已完成（待随下一版发布）
+- **P5 安全渗透与性能基线（2026-11-28）**：13 条 TC-S01…S13 全部落地 `docs/evidence/S-01.md`…`S-13.md`（攻击命令原文 → 实际响应 → 是否泄露 → 结论）+ `docs/evidence/raw/` 原始输出；**NFR-01** 20 并发 600 s（5 上传 + 5 下载 + 10 浏览）**2965 请求 / 0 失败 / 0 5xx**，p95 上传 210 ms、下载 199 ms、浏览 9 ms；**NFR-02** 列表 p95 6.2 ms（≤800）、登录 146 ms（≤1000）、10 MB 下载 220 ms（≤5 s）；**P5-0 C-fix** 产品默认 `logback-spring.xml` 启动失败脱敏：5 类非法 `SFS_MASTER_KEY` → exit 1、冻结消息 1 次、0 栈帧/0 盘符/0 `jar:nested`/key 0 命中，正常启动结构字段保留，C-1 不回归；**F-5** 二次清理 265 用户/710 文件/12 授权/4882 审计 → 0，对象 461 → 0（回收 ≈2 GB）；**F-6** 8/8 加密测试点映射；**审计失败注入**：非认证事件 fail-open 成立、`REQUIRES_NEW` 拒绝审计先于业务回滚提交，并发现缺陷 **D-01**（认证事件直连 `AuditWriter`，审计故障把合法登录打成 500，已登记不改码）；新增 7 条测试，全量 **89/89 绿 / 0 error / 0 skipped**；产品代码仅改 `logback-spring.xml`
 - **P4-cleanup-C 部署态验证（2026-11-27）**：新增 `tools/verify-cleanup-c.sh`、`tools/deploy-c1.sh`、`tools/logback-c1.xml`、`tools/logback-c3.xml`、`tools/c2-browser.js`；**C-1** 部署脚本 + 5 类非法 `SFS_MASTER_KEY` 启动独立 JVM：5/5 `exit 1`、冻结消息恰好 1 次、0 栈帧、0 路径、key 原文 0 命中（部署层日志配置；非容器）；**C-2** Microsoft Edge 158 headless + Playwright CDP，bob 打开 alice 文件 → 403 页 `innerText` 含“文件不存在或无权访问”，无 JSON/storageKey/对象路径，附截图/源码/access log；**C-3** 宿主机 `logs/sfs.log` 1 MB×3 轮转，2475 次请求后 4 文件 19910 行，`storageKey|marker|SFS_MASTER_KEY|口令` 0 命中；产品代码 0 改动，全量 82/82；未覆盖：Docker/容器日志、Chrome（如实登记，不写“已验证”）
 - **`tools/plantuml.jar` 移出版本库**（加入 `.gitignore`，约 5.4 MB），渲染命令与下载地址保留在 `docs/uml/README.md`
 - 新增 **第 6 张 UML 图**：分层架构/包依赖（图 4-3），兼第 4 章"架构图"

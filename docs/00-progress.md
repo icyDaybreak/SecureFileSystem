@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P5 安全渗透与性能基线**（C 已签；C-fix 并入 P5 首小时，不再单开三轮） |
-| 当前步骤 | P5 待开：S-01…S-13 攻击验证 + NFR-01/02 性能基线；第 0 小时先做 **P5-0**（C-fix 产品默认 logback 脱敏 + **F-5 测试库清理 11-28 18:00**） |
-| 状态 | A/B/C 均已签（授权代录）：全量 **82/82 绿 / 0 error**；C-1 5/5、C-2 Edge 158 403 DOM、C-3 1MB×3 轮转 0 命中；**中台独立复跑 C-1 PASS**、C-2 innerText/C-3 grep 复验一致；`src/main` 0 改动；Docker/Chrome/24h 未覆盖已登记 |
-| 阻塞 | 无 |
-| 今日目标 | ✅ C 签字记账；⏳ 开 P5：首小时 P5-0（C-fix + F-5），随后 S-01…S-13 与 NFR 实测 |
+| 当前阶段 | **P5 安全渗透与性能基线**（施工完成，待复核签字；C-fix 已并入 P5-0） |
+| 当前步骤 | 已完成 P5-0（C-fix + F-5 二次清理 + F-6 八点）、S-01…S-13 逐条证据、NFR-01/02 实测、审计失败注入；下一步 P6 |
+| 状态 | 全量 **89/89 绿 / 0 error / 0 skipped**（基线 82 + 新增 7）；13 条 S 全有 evidence；NFR-01 2965 请求 **0 失败 / 0 5xx**；NFR-02 p95：列表 6.2 ms、登录 146 ms、10 MB 下载 220 ms；C-fix 5/5 + 正常启动结构日志；C-1 不回归；缺陷 **D-01** 已登记（认证审计非 fail-open） |
+| 阻塞 | 无（D-01 需中台另开 fix 卡；P5 不改业务代码） |
+| 今日目标 | ✅ P5 施工完成并出复核包；⏳ 复核签字后进 P6；**共享库已清空，下一会话需先 bootstrap ADMIN** |
 
 ---
 
@@ -42,7 +42,7 @@
 | P4-cleanup-A 超限 413 | `P4-cleanup-A` | **已完成（签字 ✅ 2026-11-27，授权代录）** | 上一轮复核 12✅/1❌/1⚠️（`docs/reviews/P4-cleanup-A-复核.md`）；本轮复核 **14✅/0❌/0⚠️**（`docs/reviews/P4-cleanup-A-复核-返工.md`）；F1 返工：guard 阈值由 >13 MB 改为 **>12 MB（= 容器 max-file-size）**，chunked 无长度直接 413 + OVERSIZE；`application.yml` 容器 12MB/13MB（业务仍 10 MB）；`UploadSizeGuardFilter`（CL>12 MB 或 chunked 早拒绝、HTML/JSON、OVERSIZE 审计）；`SecurityConfig` 仅 `addFilterBefore(guard, CsrfFilter.class)`；`PageController` 应用层 413 → 413 HTML、`uploadTooLarge` 审计（本次仅注释）；`AppErrorController` 仅 CRLF；新增 `UploadSizeGuardAcceptanceTest` **4 条**（含 12,582,913 B F1 回归）；CR-003 已补 2026-11-27 更正；审计表已签（§二 14✅、§5.1 8 条测试点、§五授权代录） | 新增 **4/4 绿**；全量 **60/60 绿 / 0 error**（56 + 4）；真实 HTTP **24 PASS / 0 FAIL**：浏览器 10 MB+1 → 413 HTML 无 CSRF JSON、**12,582,913 B → 413 HTML 无 CSRF JSON**、14 MB → guard 413、chunked → 413、API → 413 JSON、已登录无 `_csrf` 的 10 MB+1 → 403；审计 6 条 OVERSIZE + 1 条 CSRF；`FileService`/`ContentTypeDetector`/`db`/`pom` 0 diff；`AppErrorController` ignore-eol diff 为空 |
 | P4-cleanup-B 测试补强 | `P4-cleanup-B` | **已完成（签字 ✅ 2026-11-27，授权代录）** | **19 条编号 / 20 个方法**增强测试（B-01…B-11、C-01…C-08；含 P4-cleanup-A 回执 L2 的 `uploadTooLarge` 直测、L8 匿名矩阵）；新增 `CleanupBTestSupport`/`CleanupBNegotiationAcceptanceTest`（10）/`CleanupCCryptoAcceptanceTest`（7）/`CleanupCRealHttpAcceptanceTest`（3）、111 行哈希基线、`tools/check-scope-p4-cleanup-b.sh`、`tools/check-cleanup-b-mutation.sh`；审计表 `docs/reviews/P4-cleanup-B-审计表.md`；产品代码 0 改动 | 新增 **22/22 绿**；全量 **82/82 绿 / 0 error / 0 skipped**（基线 60）；`src/main`、`db`、`pom.xml`、10-spec、20-eval、intent、uml 0 diff；现有测试断言 0 改动；`REWORK_ALLOW_TESTS=1` 范围守卫 `SCOPE-GUARD: PASS`；B-11 变异 13 MB 必须红 |
 | P4-cleanup-C 部署态验证 | `P4-cleanup-C` | **已完成（签字 ✅ 2026-11-27，授权代录；中台复跑 C-1 PASS）** | 新增 `tools/verify-cleanup-c.sh`、`tools/deploy-c1.sh`、`tools/logback-c1.xml`、`tools/logback-c3.xml`、`tools/c2-browser.js`；审计表 `docs/reviews/P4-cleanup-C-审计表.md`；证据 `docs/reviews/evidence/P4-cleanup-C/**`；3 门：C-1 部署脚本+非法 key 日志、C-2 Edge 浏览器 DOM、C-3 宿主机轮转日志；产品代码 0 改动；截止 **2026-12-04 18:00** | 三关实测：C-1 5/5（exit 1、冻结 1 次、0 栈帧/路径/key）、C-2 Edge 158 → 403 冻结 DOM（无 JSON/storageKey/路径，附截图/源码/access log）、C-3 1MB×3 轮转 4 文件 19910 行 0 命中；全量 **82/82**；三份证据入审计表、可复现命令、无伪称（无 Docker/Chrome）；C 未签不得进 P5 |
-| P5 安全渗透 | `P5 渗透` | 未开始 | S-01…S-10 攻击记录 + 性能数据 | 每条都有"做法 + 结果 + 证据" |
+| P5 安全渗透 | `P5 渗透` | **待验收**（施工完成 2026-11-28） | `docs/evidence/S-01.md`…`S-13.md`（13 条）+ `raw/` 原始输出；`P5-nfr01-summary.md`/`P5-nfr02-summary.md`/`P5-nfr01-requests.csv`（2965 行）；`F-6-crypto-matrix.md`（8/8）；`F-5-cleanup.md`；`P5-audit-fault-injection.md`；`defects.md`（D-01 + 3 观察）；`tools/p5-lab.sh`、`tools/bench/loadgen.py`、`tools/verify-cleanup-c-fix.sh`；新增测试 7 条；`src/main/resources/logback-spring.xml`（仅 P5-0 C-fix）；`docs/reviews/P5-审计表.md` | 13/13 有“做法+结果+证据”；NFR-01 5xx=0、失败率 0%；NFR-02 三项达标；全量 89/89；缺陷登记（D-01）；C-fix 5/5；F-5 归零；范围 diff 仅 logback + 测试基线哈希 |
 | P6 度量与分析 | `P6 度量` | 未开始 | 覆盖率、通过率、返工数、达成度表 | 2.5 节每一行都有结论 |
 | P7 文档与打包 | `P7 文档打包` | 未开始 | 报告、PPT、README、`学号_姓名.zip` | 新机照 README 1 小时内能跑起来 |
 | P8 提交与答辩 | `P8 提交` | 未开始 | 打印版、电子版、演示脚本 | 断网可演示 |
@@ -73,6 +73,7 @@
 | 17 | `P4-cleanup-B 测试补强` | 11-27 | 新增 `CleanupBTestSupport`、`CleanupBNegotiationAcceptanceTest`（B-01…B-11）、`CleanupCCryptoAcceptanceTest`（C-01…C-05/C-07/C-08）、`CleanupCRealHttpAcceptanceTest`（C-06）、`src/test/resources/P4-cleanup-B-scope-baseline.txt`（111 行 SHA-256）、`tools/check-scope-p4-cleanup-b.sh`；新建 `docs/reviews/P4-cleanup-B-审计表.md`；更新台账 §0/§1/§2/§3/§4/§5、ai-log、CHANGELOG（**未改 `src/main/**`、`db/**`、`pom.xml`、10-spec、20-eval、intent、uml、现有测试断言**） | **施工完成，待复核签字**：新增 **19/19 绿**；全量 **79/79 绿 / 0 error / 0 skipped**（60 + 19）；B-04/B-07/B-09 协商修复后全绿；B-10 直测 `uploadTooLarge` 恰好 1 条 OVERSIZE 且 guard 不双写；C-05 反射直测密钥矩阵；C-06 真实 RANDOM_PORT 10 MB 边界；`bash tools/check-scope-p4-cleanup-b.sh` → `SCOPE-GUARD: PASS`；`src/main`/`db`/`pom` 0 diff | 提交 `test: P4-cleanup-B 增强测试点全量落地`；证据：`target/surefire-reports/TEST-*.xml`（79/0/0/0）、`target/p4-cleanup-b-full-test.log`、`docs/reviews/P4-cleanup-B-审计表.md`（target 均 gitignore） |
 | 18 | `P4-cleanup-C 部署态验证` | 11-27 | 新增 `tools/verify-cleanup-c.sh`、`tools/deploy-c1.sh`、`tools/logback-c1.xml`、`tools/logback-c3.xml`、`tools/c2-browser.js`；新建 `docs/reviews/P4-cleanup-C-审计表.md`、`docs/reviews/evidence/P4-cleanup-C/**`；更新台账 §0/§1/§2/§3/§4/§5、ai-log、CHANGELOG（**未改 `src/main/**`、`db/**`、`pom.xml`、10-spec、20-eval、intent、uml、现有测试断言**） | **施工完成，待复核签字**：C-1 5/5（exit 1、冻结 1 次、0 栈帧/路径/key）；C-2 Edge 158 headless → 403 冻结 DOM（无 JSON/storageKey/路径，附截图/源码/access log）；C-3 `logs/sfs.log` 1MB×3、4 文件 19910 行、0 命中；全量 **82/82 绿 / 0 error**；`src/main` 0 diff | 提交 `test: P4-cleanup-C 部署态验证三关`；证据：`docs/reviews/P4-cleanup-C-审计表.md`、`docs/reviews/evidence/P4-cleanup-C/`、`target/p4-cleanup-c-full-test.log`（target gitignore） |
 
+| 19 | `P5 渗透` | 11-28 | 新增 `docs/evidence/**`（S-01…S-13、raw、NFR、F-5/F-6、缺陷、审计注入）、`src/test/**` 7 条（AuditFailOpenTest 4、AuditFailOpenAcceptanceTest 1、AuditAuthFailClosedTest 1、AuditCommitOrderAcceptanceTest 1）、`tools/p5-lab.sh`、`tools/bench/loadgen.py`、`tools/verify-cleanup-c-fix.sh`；改 `src/main/resources/logback-spring.xml`（**仅 P5-0 C-fix**）、`src/test/resources/P4-cleanup-B-scope-baseline.txt`（仅 logback 一行哈希）、台账/ai-log/CHANGELOG、`docs/reviews/P5-审计表.md`（空签字栏）；**未改其他业务代码、db、pom、10-spec、20-eval、intent、uml、现有断言** | **施工完成，待复核**：13/13 证据；NFR-01 2965 请求 0 失败/0 5xx（p95 上传 210/下载 199/浏览 9 ms）；NFR-02 列表 6.2/登录 146/10MB 220 ms；全量 **89/89 绿**；C-fix 5/5 + 正常启动；C-1 PASS；F-5 265/710/12/4882 → 0；缺陷 D-01 | 提交 `test: P5 渗透与性能基线`；证据：`docs/evidence/**`、`docs/reviews/evidence/P4-cleanup-C-fix/**`、`target/surefire-reports/TEST-*.xml` |
 ### 2.1 P3 架构评审记录（2026-11-24）
 
 **一句话结论**：分层骨架成立——`web → service → mapper` 单向，`crypto/storage` 不依赖 Web，依赖注入与包边界可作为 P4 的填充底座；但包命名、异常覆盖、临时安全链与数据源默认值须在 P4-① 前收口。
@@ -123,6 +124,8 @@
 
 > 来源：P4-④ 复核回执 `【增加可靠的测试点】`；P4-⑤ 起回执强制包含该段（≤8 条）。
 > P4-⑤ 已闭环 #7（脱敏回归）；#4“缺对象”的审计侧已覆盖（`INTEGRITY_FAILURE/OBJECT_MISSING`），500 固定体与其余 6 条留 P5。
+>
+> **P5 状态：8/8 全部闭环**（含 #7 的余项）。逐条“测试点 → 测试方法 → 证据”见 [docs/evidence/F-6-crypto-matrix.md](evidence/F-6-crypto-matrix.md)；复跑 `-Dtest=CleanupCCryptoAcceptanceTest,CleanupCRealHttpAcceptanceTest`。
 
 ---
 
@@ -130,14 +133,14 @@
 
 | 项 | 内容 | 计划时点 |
 |---|---|---|
-| B1 | `Content-Disposition` 用 RFC 2047 编码词，非 ASCII 回退 | P5 |
-| B2 | zip 只读本地头，未校验中央目录 | P5 评估 |
-| B3 | 相对 `sfs.storage.root` 下 multipart location 落到容器 temp | P5 |
+| B1 | `Content-Disposition` 用 RFC 2047 编码词，非 ASCII 回退 | **P5 未触发**：S-05/S-06 用的均为 ASCII 文件名，未产生非 ASCII 下载头；保留到 P6 报告边界（不称“已验证”） |
+| B2 | zip 只读本地头，未校验中央目录 | **P5 评估完成**：仅影响“zip 内条目数与解压上限”的早拒绝，不构成写入路径风险；维持低风险观察（`defects.md` §三） |
+| B3 | 相对 `sfs.storage.root` 下 multipart location 落到容器 temp | **P5 实测**：`--sfs.storage.root=target/p5-storage` 全程可用，tmp 残留 0（S-06/S-12）；容器 temp 落点未单测，保留观察 |
 | A1 | `USER_STATUS_CHANGE` 无调用点（缺“管理员启停账户”接口） | **已闭环（P4-⑥）**：`PUT/PATCH /api/admin/users/{id}/status`；成功/业务拒绝写 `USER_STATUS_CHANGE`，非 ADMIN 写 `ACCESS_DENIED/ROLE_DENIED`；禁用即失效全部会话 |
-| A2 | `AuditLogMapper.java` 超出 P4-⑤ 卡面清单 | 流程追认（P5 记账时补白名单） |
-| A3 | `REQUIRES_NEW` 下 20 并发连接池 / 成功审计先于业务提交 | P5 实测/注入 |
-| A4 | 40 次 CSRF、DIGEST_MISMATCH、并发未自动化 | P5 |
-| A5 | 测试数据 824 files / 922 users 未隔离 | P5 开工前清理 |
+| A2 | `AuditLogMapper.java` 超出 P4-⑤ 卡面清单 | **已闭环（P5 记账）**：`AuditLogMapper.java` 为只读 Mapper 接口（仅 SELECT/分页），已在 P4-cleanup-B 审计表 §五 与本节追认白名单 |
+| A3 | `REQUIRES_NEW` 下 20 并发连接池 / 成功审计先于业务提交 | **已闭环（P5）**：`AuditCommitOrderAcceptanceTest` 证明 409 回滚后 `INTEGRITY_FAILURE` 仍提交；NFR-01 20 并发 600 s 0 失败、无连接池耗尽；注入结论见 `docs/evidence/P5-audit-fault-injection.md` |
+| A4 | 40 次 CSRF、DIGEST_MISMATCH、并发未自动化 | **部分闭环（P5）**：并发已脚本化（`tools/bench/loadgen.py`）；DIGEST 分支由 `CleanupCCryptoAcceptanceTest#c03` 自动化；**40 次 CSRF 连打仍未自动化**，以 S-04 手工矩阵替代，保留到 P6 |
+| A5 | 测试数据 824 files / 922 users 未隔离 | **已闭环（P5）**：`720de88` 首清（3481/3205/228/11403 → 0），P5 收尾二次清理（265/710/12/4882 → 0，对象 461 → 0，回收 ≈2 GB），见 `docs/evidence/F-5-cleanup.md` |
 | A6 | `forkCount=0` 写死在 pom | **P7 前**迁到 tools/mvn 或 profile |
 | A7 | epoch / registry / throttle 均为进程内，仅单实例 | P7 报告写明边界 |
 | A8 | **页面层缺失**：`/login`、文件列表、审计页（Thymeleaf）尚未实现；演示与 XSS/CSRF 渗透都依赖页面 | **已闭环（P4-⑦ 签字 2026-11-26，授权代录）**：6 页 + `PageController` + CSRF + `GET /api/admin/users`；全量 49/49；Edge 独立 64/64、Firefox 施工侧 40/40；`th:utext` 0 |
@@ -165,17 +168,17 @@
 | 15 | P4-⑦ 页面层签字 | Thymeleaf 页面是 P8 演示与 P5 XSS/CSRF 渗透的入口；CSRF/转义/权限边界必须在页面上可验证 | **已签通过（2026-11-26，授权代录）**：[P4-7-审计表](reviews/P4-7-审计表.md)；全量 49/49（F-1 整改 `de94adb`）；Edge 64/64；Firefox 施工证据；Chrome 按用户决定暂缓；F-5/F-6 定时；回执 `target/P4-7-复核回执.txt` |
 | 16 | P4-cleanup-B 增强测试签字 | test-only，但新增 19 条编号测试的“测试点→测试名→结果”映射与未覆盖项必须人工确认，避免把降级验证当“已验证” | **已签通过（2026-11-27，授权代录）**：[审计表](reviews/P4-cleanup-B-审计表.md)、[复核文档](reviews/P4-cleanup-B-复核.md)；返工后新增 22/22、全量 82/82、`src/main` 0 diff；C-05 JUnit 真实进程用例+启动脚本、B-07 真实 HTTP 页面、C-07 审计事件+canary 已补；剩余 C-05 容器/OS 日志层、B-07 非浏览器 DOM、C-07 非宿主机日志三条验证边界，修复节点 2026-12-04 18:00 前；回执 `target/P4-cleanup-B-复核回执.txt` |
 | 17 | P4-cleanup-C 部署态三关签字（C-05 容器/OS 日志、B-07 浏览器 DOM、C-07 宿主机滚动日志） | 这三项决定报告里能不能写“已验证”；写错等于夸大声称 | **已签通过（2026-11-27，授权代录）**：[审计表](reviews/P4-cleanup-C-审计表.md)、[复核报告](reviews/P4-cleanup-C-复核报告.md)；C-1 5/5（独立 JVM，中台复跑 PASS）、C-2 Edge 158 403 DOM（截图 SHA-256 一致）、C-3 4 文件 19910 行 0 命中、全量 82/82；Docker/Chrome/24h 未覆盖已披露 |
-| 18 | P4-cleanup-C-fix 产品默认 logback 脱敏 | 产品默认启动失败仍打完整堆栈 + `jar:nested:/D:/...` 绝对路径；报告若写“日志已脱敏”就必须先关掉 | **未开始**（并入 P5 首小时 P5-0，不再单开复查轮次）：[审计表](reviews/P4-cleanup-C-fix-审计表.md) |
+| 18 | P4-cleanup-C-fix 产品默认 logback 脱敏 | 产品默认启动失败仍打完整堆栈 + `jar:nested:/D:/...` 绝对路径；报告若写“日志已脱敏”就必须先关掉 | **施工完成，待复核签字**（已并入 P5-0，不单开复查轮次）：5 类非法 key → exit 1 / 冻结消息 1 次 / 0 栈帧 / 0 盘符与 `jar:nested` / key 0 命中；正常启动结构字段 11 行；`bash tools/verify-cleanup-c.sh c1` 仍 PASS；证据 `docs/reviews/evidence/P4-cleanup-C-fix/default/summary.tsv`；[审计表](reviews/P4-cleanup-C-fix-审计表.md) |
 
 ---
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-> P4-⑥/P4-⑦ 均已签字（2026-11-26，授权代录）；Chrome 按用户决定暂缓；F-5/F-6 为签字后定时点。
+> P5 施工完成（2026-11-28），等复核签字；签完进 P6。
 
-1. **开 P5 施工会话**。第 0 小时做 **P5-0**：C-fix（`logback-spring.xml` 启动失败脱敏，5 类非法 key：exit 1、冻结消息 1 次、0 栈帧、0 盘符/`jar:nested`、key 不回显）+ **F-5 测试库清理**（824 files/922 users，11-28 18:00 硬点）
-2. P5 主体：S-01…S-13 逐条“做法+结果+证据”、NFR-01（20 会话）/NFR-02 实测、L6 审计失败注入放到首日
-3. 报告 8.6 素材已齐：A 打回→返工→通过、B 二次返工、C 施工自签→中台复跑、卡面 59→60 计数错误；**并新增一条**：C-fix 暴露“验证用的是部署层配置、产品默认没修”的替身缺陷
+1. **P5 复核签字**：按 `docs/reviews/P5-审计表.md` §一 路线逐项复核，重点核 D-01、NFR 原始 CSV、C-fix summary.tsv、范围 diff（应仅 logback + 测试基线哈希一行）
+2. **D-01 开 fix 卡**（中台）：`AuthService` 改走 `AuditService` 或包 try/catch，补“登录审计抛异常仍 200”回归；同步更新 10-spec 失败取舍与本节
+3. **P6 度量**：覆盖率、通过率、返工数、达成度；报告 8.6 素材补 D-01（P5 首次由失败注入发现“fail-open 只包了一半”）
 
 ---
 

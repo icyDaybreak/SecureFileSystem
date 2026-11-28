@@ -1,0 +1,14 @@
+# S-08 ciphertext tamper matrix + 100 failing downloads
+file id=105 key=deddb5e6f537d5f7a9123545c0e1664338ef8d3c419364f83f89ab117bc88507
+
+middle byte flipped -> 409 body={"code":"INTEGRITY_FAILURE","message":"文件完整性校验失败"} plaintext_marker=0 bytes=68
+nonce first byte flipped -> 409 body={"code":"INTEGRITY_FAILURE","message":"文件完整性校验失败"} plaintext_marker=0 bytes=68
+GCM tag last byte flipped -> 409 body={"code":"INTEGRITY_FAILURE","message":"文件完整性校验失败"} plaintext_marker=0 bytes=68
+object replaced by another file -> 409 body={"code":"INTEGRITY_FAILURE","message":"文件完整性校验失败"} plaintext_marker=0 bytes=68
+
+100 downloads with tampered ciphertext: distinct codes = 409 
+  success codes (2xx): 0
+  INTEGRITY_FAILURE audit delta: 100
+  plaintext marker in last body: 0
+
+object restored -> 200 body=<plaintext not shown> plaintext_marker=1 bytes=4096

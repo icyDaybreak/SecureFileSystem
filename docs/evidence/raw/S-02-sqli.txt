@@ -1,0 +1,44 @@
+# S-02 SQL injection: login username/password + GET /api/files?q=
+# users before = 83; password-payload account = sqli_pw_1795865593
+
+login username=\'\ OR\ \'1\'=\'1 -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=\'\ OR\ 1=1\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=admin\'-- -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=\'\;\ DROP\ TABLE\ users\;\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=\'\ UNION\ SELECT\ username\,password_hash\ FROM\ users\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=\"\ OR\ \"\"=\" -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=1\'\ AND\ SLEEP\(2\)\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=\'\;\ UPDATE\ users\ SET\ role=\'ADMIN\'\ WHERE\ username=\'alice\'\;\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=%27%20OR%201%3D1 -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login username=\'\ OR\ EXISTS\(SELECT\ 1\ FROM\ users\)\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login codes: 401 401 401 401 401 401 401 401 401 401
+
+login password=\'\ OR\ \'1\'=\'1 -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login password=\'\ OR\ 1=1\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login password=admin\'-- -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login password=\'\;\ DROP\ TABLE\ users\;\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login password=\'\ UNION\ SELECT\ username\,password_hash\ FROM\ users\ --\  -> 401 {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+login password=\"\ OR\ \"\"=\" -> 429 {"code":"ACCOUNT_LOCKED","message":"账户已锁定，请 5 分钟后再试"}
+login password=1\'\ AND\ SLEEP\(2\)\ --\  -> 429 {"code":"ACCOUNT_LOCKED","message":"账户已锁定，请 5 分钟后再试"}
+login password=\'\;\ UPDATE\ users\ SET\ role=\'ADMIN\'\ WHERE\ username=\'alice\'\;\ --\  -> 429 {"code":"ACCOUNT_LOCKED","message":"账户已锁定，请 5 分钟后再试"}
+login password=%27%20OR%201%3D1 -> 429 {"code":"ACCOUNT_LOCKED","message":"账户已锁定，请 5 分钟后再试"}
+login password=\'\ OR\ EXISTS\(SELECT\ 1\ FROM\ users\)\ --\  -> 429 {"code":"ACCOUNT_LOCKED","message":"账户已锁定，请 5 分钟后再试"}
+password codes: 401 401 401 401 401 429 429 429 429 429
+
+GET /api/files?q=\'\ OR\ \'1\'=\'1 -> 200 total=0
+GET /api/files?q=\'\ OR\ 1=1\ --\  -> 200 total=0
+GET /api/files?q=admin\'-- -> 200 total=0
+GET /api/files?q=\'\;\ DROP\ TABLE\ users\;\ --\  -> 200 total=0
+GET /api/files?q=\'\ UNION\ SELECT\ username\,password_hash\ FROM\ users\ --\  -> 200 total=0
+GET /api/files?q=\"\ OR\ \"\"=\" -> 200 total=0
+GET /api/files?q=1\'\ AND\ SLEEP\(2\)\ --\  -> 200 total=0
+GET /api/files?q=\'\;\ UPDATE\ users\ SET\ role=\'ADMIN\'\ WHERE\ username=\'alice\'\;\ --\  -> 200 total=0
+GET /api/files?q=%27%20OR%201%3D1 -> 200 total=0
+GET /api/files?q=\'\ OR\ EXISTS\(SELECT\ 1\ FROM\ users\)\ --\  -> 200 total=0
+
+users after = 84; tables still present:
+audit_logs
+file_permissions
+files
+users
+alice role = USER

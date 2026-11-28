@@ -10,8 +10,14 @@
 -->
 <configuration>
 
+    <!--
+      P5-0 C-fix: startup failures must not print stack frames or absolute paths.
+      %ex{0} keeps only the exception message chain (no frames); the replace drops
+      the "defined in URL [...]" note that carries the jar:nested path; %nopex
+      suppresses logback's default throwable rendering. Normal events are unchanged.
+    -->
     <property name="LOG_PATTERN"
-              value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{40} event_code=%X{event_code:-} actor=%X{actor_name:-} resource=%X{resource_type:-}:%X{resource_id:-} result=%X{result:-} reason=%X{reason_code:-} duration_ms=%X{duration_ms:-} http_status=%X{http_status:-} | %msg%n"/>
+              value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{40} event_code=%X{event_code:-} actor=%X{actor_name:-} resource=%X{resource_type:-}:%X{resource_id:-} result=%X{result:-} reason=%X{reason_code:-} duration_ms=%X{duration_ms:-} http_status=%X{http_status:-} | %msg%n%replace(%ex{0}){'defined in URL \[[^]]*\]', ''}%nopex"/>
     <property name="LOG_FILE" value="logs/app.log"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
@@ -38,6 +44,16 @@
     <!-- Framework logs stay at INFO; DEBUG request bodies are forbidden. -->
     <logger name="org.springframework.security" level="INFO"/>
     <logger name="org.springframework.web" level="INFO"/>
+
+    <!--
+      P5-0 C-fix: the boot banner line names the jar's absolute path, and the
+      context-cancelled WARN repeats the failure reason (second frozen message).
+      Both are startup noise, not business audit events, so they are quieted the
+      same way the C-1 deployment config does.
+    -->
+    <logger name="com.sfs.SfsApplication" level="WARN"/>
+    <logger name="org.springframework.boot.web.servlet.context.AnnotationConfigServletWebServerApplicationContext"
+            level="ERROR"/>
 
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>

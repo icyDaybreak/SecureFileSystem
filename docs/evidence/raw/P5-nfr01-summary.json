@@ -1,0 +1,27 @@
+{
+  "mode": "nfr01",
+  "duration_s": 600,
+  "warmup_s": 0,
+  "threads": 20,
+  "requests": 2965,
+  "ok": 2965,
+  "fail": 0,
+  "http_5xx": 0,
+  "transport_errors": 0,
+  "fail_rate": 0.0,
+  "p95_ms": {
+    "browse": 8.945226669311523,
+    "upload": 210.47282218933105,
+    "download": 198.84324073791504
+  },
+  "p50_ms": {
+    "browse": 5.6400299072265625,
+    "upload": 77.90088653564453,
+    "download": 77.83222198486328
+  },
+  "counts": {
+    "browse": 1722,
+    "upload": 400,
+    "download": 843
+  }
+}

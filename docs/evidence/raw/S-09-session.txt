@@ -1,0 +1,16 @@
+# S-09 session: replay after logout, stolen cookie, preset JSESSIONID
+POST /api/auth/logout -> 204
+replay old cookie GET /api/auth/me x10: 401 401 401 401 401 401 401 401 401 401
+replay old cookie GET /api/files -> 401 {"code":"UNAUTHENTICATED","message":"未登录或会话已失效"}
+
+copied bobby cookie jar -> GET /api/auth/me 200 {"username":"bobby","role":"USER"}
+copied bobby cookie jar -> alice file 85 403
+
+# preset JSESSIONID before login
+preset cookie id  = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+login session id  = A4DE28E11F833792BFA3F521A6742AC0
+session id rotated at login: YES
+preset-cookie jar still authenticated: 401
+
+# login Set-Cookie attributes
+Set-Cookie: JSESSIONID=***; Path=/; HttpOnly; SameSite=Lax

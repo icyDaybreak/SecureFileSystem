@@ -1,0 +1,17 @@
+# S-11 brute force: 1000 wrong-password attempts
+victim=brute_1795866032
+codes: 401=5 429=995 success=0 other=0 elapsed=161s
+first attempts (attempt:code): 1:401 2:401 3:401 4:401 5:401 6:429 7:429
+first 429 at attempt: 6
+successful logins with wrong password: 0
+
+# existing vs nonexistent user: identical failure body
+existing wrong-password -> 401 body: {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+nonexistent user        -> 401 body: {"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
+byte-identical bodies: YES
+
+# audit trail for the victim
+LOGIN_SUCCESS	SUCCESS	NULL	1
+LOGIN_FAILURE	FAILURE	BAD_CREDENTIALS	5
+LOGIN_LOCKED	DENIED	LOCKED	995
+remaining lock (seconds) from config: 300 (account.lock-duration per AuthService/LoginThrottle; verified by 429 persistence at end)
