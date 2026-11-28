@@ -549,7 +549,7 @@ C-3 宿主机滚动日志：`logging.file.name=logs/sfs.log` + size 轮转（1MB
 流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
 ```
 
-### 4.6 下一张：P6 度量与达成分析（P5 已签；首小时先修 D-01）
+### 4.6 已完成：P6 度量与达成分析（2026-11-28 签字，授权代录）
 
 > P5 于 2026-11-28 签字（授权代录，回执 `docs/reviews/P5-复核回执.md`）。**D-01 不再单开三轮修复卡**，作为 P6-0 在首小时修完，随 P6 回执一次性验收。
 
@@ -618,7 +618,98 @@ C-3 宿主机滚动日志：`logging.file.name=logs/sfs.log` + size 轮转（1MB
 
 ---
 
-### 4.7 归档
+### 4.7 下一张：P7 文档与打包（P6 已签；含 A6 迁出与 L1 补测）
+
+> P6 于 **2026-11-28 签字**（授权代录，`docs/reviews/P6-审计表.md` §十）。P7 不改产品逻辑：只做交付物 +
+> 两件"到别人机器上会被放大"的收尾（A6 `forkCount=0` 迁出 pom、P6 遗留 L1 两条 fail-open 注入用例）。
+> 报告数字一律来自 `docs/evidence/P6-*.md`，**不得重算口径、不得改动已达成的判定**。
+
+#### 施工卡（贴进 `P7 文档打包` 会话）
+
+```markdown
+【步骤卡】P7 文档与打包
+目标：交付三件套（综合报告、PPT、README + 压缩包），并完成两项交付前收尾：
+A6 把 `forkCount=0` 从 pom 迁到 profile、补 L1 两条 fail-open 注入用例。
+
+必读：
+1. 01-报告大纲.md（章节/字数）、02-整体工作流程.md §P7（交付清单）
+2. docs/evidence/P6-achievement-table.md（8.5 的 55 行）、P6-defects-and-lessons.md（8.6 四例）、
+   P6-metrics.md（6.7 指标与 §五/§六）
+3. docs/ui-design.md、docs/uml/out/*.png（插图）、docs/10-spec.md、docs/00-intent.md
+4. docs/00-progress.md §3（已知缺口）与 §4（结转项）
+5. pom.xml（surefire）、tools/mvn.cmd、tools/run-dev.cmd、tools/demo-tour.cmd
+
+允许改动：
+- pom.xml（**仅** surefire `forkCount` 迁入 `<profiles><profile><id>sandbox</id>`）
+- tools/mvn.cmd / tools/mvn（**仅**默认激活 `-Psandbox`）
+- src/test/**（**仅**新增 L1 两条）
+- docs/**（新增 `docs/report/`、`README.md`）
+- `dist/`（新增：打包脚本、清单、zip）
+禁止改动：src/main/**、db/**、10-spec/20-eval/intent/uml 的既有条目、现有测试断言、删任何测试、
+已签字的审计表与证据文档改数字
+
+执行：
+0. **P7-0 A6 迁出**（约 30 分钟）
+   - pom 默认（无 profile）恢复 Maven 常规 fork；沙箱行为由 `-Psandbox` 提供
+   - `tools/mvn.cmd`、`tools/mvn` 默认带 `-Psandbox`，保证本机与现在完全一致
+   - 验收：`tools\mvn.cmd -q test` → **90 绿**；`mvn -q test`（不带 profile，需先 `source target/test-env.sh`
+     或设置环境变量）→ 同样绿；两条命令都能跑通说明迁出真实
+1. **P7-0 L1 补测**（2 条，test-only）
+   - 注入抛 `IllegalStateException` 的 `AuditWriter`，分别走 **logout** 与 **改密**：
+     断言响应仍 200/302、会话按原语义失效、日志含 `audit write failed`、库内无半截行
+   - 验收：全量 **92 绿**（90+2）；两条先红后绿，红日志留 `target/`
+2. **README（NFR-07）**：从"干净机器"视角写：装 JDK 21/Maven → 建库执行 `db/00-init.sql` →
+   设 `SFS_MASTER_KEY`、`SPRING_DATASOURCE_PASSWORD`、`SFS_BOOTSTRAP_ADMIN_USERNAME/PASSWORD` →
+   `tools\run-dev.cmd` → 打开 8080 登录；附常见错误（缺 key 启动失败/端口占用/库表缺失）与
+   `tools\mvn.cmd -q test` 说明；**末尾写实测耗时**（NFR-07："新机 1 小时内跑起来"）
+3. **报告正文**：按 01 大纲逐章落 `docs/report/报告.md`
+   - 8.5 直接粘 `P6-achievement-table.md` 的 55 行（不重排、不改判定）
+   - 8.6 用 `P6-defects-and-lessons.md` 四例；6.7 用 `P6-metrics.md` 数字
+   - 第 9 节写边界：A7 单实例、B1 非 ASCII 下载头、NFR-03 未造数、Chrome 暂缓、L4 真机点击
+   - 插图取 `docs/uml/out/*.png`；引用代码写相对路径 + 行号；**不写"全部达成"**
+4. **PPT**：10–14 页：问题 → 架构 → 安全机制（认证/加密/审计/越权） → 度量与数据 → 演示步骤 → 不足与边界；
+   数字与报告一致；插入 2–3 张 UML/界面截图
+5. **打包**：`dist/<学号>_<姓名>.zip`（信息未提供前用 `学号_姓名.zip` 占位并在清单注明），
+   含 `src/`、`pom.xml`、`db/`、`README.md`、`docs/report/`、PPT、`docs/uml/out/`；
+   **不含** `target/`、`.git/`、`logs/`、`storage/`、`.tools/`、`.m2repo/`、`dist/` 自身；
+   生成 `dist/清单.txt`（文件数 + 逐文件 sha256 + 生成命令）
+
+验收：
+- 全量 **92/92 绿、0 error、0 skipped**；`git diff -- src/main db` 为 0
+- README 按步骤可在干净目录走到登录页，耗时记录 ≤ 60 分钟
+- 报告 8.5 = 55 行且与 `P6-achievement-table.md` 逐字一致；8.6 = 四例；6.7 与 `P6-metrics.md` 一致
+- zip 解压到另一目录后不改文件即可 `tools\run-dev.cmd` 起服务（实测一次）
+- 收尾：台账 §0/§1/§4/§5、ai-log、CHANGELOG（0.9.0 → 1.0.0-rc）、commit、输出复核包
+```
+
+#### 复核卡（同批下发）
+
+```text
+【复核卡】P7
+卡号：P7
+配套输入：下方原样贴施工的【复核包】
+被复核：<施工给出的 commit>
+审计表：docs/reviews/P7-审计表.md
+必跑命令：
+- .\tools\mvn.cmd -q test → 92 绿 / 0 error
+- 不带 -Psandbox 再跑一次 → 同样 92 绿（证明 A6 真迁出，不是只改了包装脚本）
+特别复核项：
+- **报告数字不漂**：抽查 5 处（8.5 行数 55、达成 43/55、NFR-01 请求数、测试 90→92、缺陷 1/1）与 evidence 文件比对
+- **README 可复现**：按 README 在干净目录走到登录页（至少到 8080 200），核对环境变量名与错误提示
+- **A6 真迁出**：`git diff pom.xml` 中 forkCount 只在 profile 内；默认构建不依赖 profile
+- **L1 是真注入**：注入抛异常的 AuditWriter，而非改断言/改产品代码
+- **zip 无污染物**：解压后无 target/.git/logs/storage/.tools，文件数与清单一致
+交付物（缺一不可）：
+1) 复核文档：逐项 ✅/❌/⚠️ + 证据 + 遗留，签字栏留空
+2) 技术结论：建议通过 / 建议打回 / 证据不足
+3) 【增加可靠的测试点】≤8 条
+禁止：代签、直接写"通过"、把"用户授权"当成已签、只出回执不出文档、改产品代码、改已签字证据里的数字
+流程：出文档 → 等人确认 → 才生成【复核回执】（授权：逐字引用人的原话）
+```
+
+---
+
+### 4.8 归档
 
 - 历史施工卡、复核卡（P4-1-fix、P4-② 等）全文在 git 历史：`git log -p docs/00-kickoff.md`
 - 对应审计表：`docs/reviews/` 下按卡号命名
