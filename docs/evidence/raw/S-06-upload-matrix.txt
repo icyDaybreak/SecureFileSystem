@@ -23,3 +23,35 @@ leading-dot name=.hidden.pdf type=application/pdf -> 201 {"id":103,"originalName
 e9
 ee
 ff
+
+# ---------------------------------------------------------------------------
+# C1 复核补录（2026-11-28 20:35，复核轮重跑）：15 次上传的审计留痕
+# 复核前 audit_logs 已按 F-5 归零，id 从 1 起；objects 从 1 起算，delta 仍为 +3。
+#
+# 请求前 max(id)=9；请求后查询窗口 9..24（15 行 = 15 次上传）：
+#   SELECT id,actor_id,actor_name,action,resource_type,resource_id,result,reason_code,source_ip,user_agent
+#   FROM audit_logs WHERE id>9 AND id<=24 ORDER BY id;
+10	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_TYPE	127.0.0.1	curl/8.22.0
+11	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_TYPE	127.0.0.1	curl/8.22.0
+12	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_TYPE	127.0.0.1	curl/8.22.0
+13	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_TYPE	127.0.0.1	curl/8.22.0
+14	2	alice	FILE_UPLOAD	FILE	2	SUCCESS	-	127.0.0.1	curl/8.22.0
+15	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_TYPE	127.0.0.1	curl/8.22.0
+16	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	OVERSIZE	127.0.0.1	curl/8.22.0
+17	2	alice	FILE_UPLOAD	FILE	3	SUCCESS	-	127.0.0.1	curl/8.22.0
+18	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_NAME	127.0.0.1	curl/8.22.0
+19	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_NAME	127.0.0.1	curl/8.22.0
+20	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_NAME	127.0.0.1	curl/8.22.0
+21	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_NAME	127.0.0.1	curl/8.22.0
+22	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_NAME	127.0.0.1	curl/8.22.0
+23	2	alice	FILE_UPLOAD	FILE	<NULL>	DENIED	BAD_NAME	127.0.0.1	curl/8.22.0
+24	2	alice	FILE_UPLOAD	FILE	4	SUCCESS	-	127.0.0.1	curl/8.22.0
+#
+# 对应关系（与上方 HTTP 行同序）：
+#   jsp / sh / exe / double-ext / content-mismatch -> BAD_TYPE  (5 行)
+#   oversize-10485761                              -> OVERSIZE  (1 行)
+#   6 个穿越/绝对/超长名                            -> BAD_NAME  (6 行)
+#   forged / exact10m / leading-dot                -> SUCCESS   (3 行)
+#
+# 说明：拒绝行 resource_id=NULL。校验先于 files 行创建（10-spec §3.6.2），此时无 file id 可记；
+# 且 §2.3 规定 resource_id 不得写原始文件名/路径/哈希/令牌，故被拒文件名不落审计。

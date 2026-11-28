@@ -11,3 +11,22 @@ grants on file: 0
 
 # session cookie attributes
 Set-Cookie: JSESSIONID=***; Path=/; HttpOnly; SameSite=Lax
+
+# ---------------------------------------------------------------------------
+# C1 复核补录（2026-11-28 20:34，复核轮重跑）：4 次 403 的审计留痕
+# 复核前 audit_logs 已按 F-5 归零，id 从 1 起；故此处 file id=1，与原轮 84 不同，
+# HTTP 行为与原轮逐条一致（45 B 体、文件仍在、grants 0）。
+#
+# 请求前 max(id)=3；请求后查询窗口 3..9：
+#   SELECT id,actor_id,actor_name,action,resource_type,resource_id,result,reason_code,source_ip,user_agent
+#   FROM audit_logs WHERE id>3 AND id<=9 ORDER BY id;
+4	2	alice	FILE_UPLOAD	FILE	1	SUCCESS	-	127.0.0.1	curl/8.22.0
+5	2	alice	ACCESS_DENIED	USER	2	DENIED	CSRF	127.0.0.1	curl/8.22.0
+6	2	alice	ACCESS_DENIED	USER	2	DENIED	CSRF	127.0.0.1	curl/8.22.0
+7	2	alice	ACCESS_DENIED	USER	2	DENIED	CSRF	127.0.0.1	curl/8.22.0
+8	2	alice	ACCESS_DENIED	USER	2	DENIED	CSRF	127.0.0.1	curl/8.22.0
+9	2	alice	LOGIN_SUCCESS	SESSION	<NULL>	SUCCESS	-	127.0.0.1	curl/8.22.0
+#
+# 结论：4 次 CSRF 403 各留 1 行 ACCESS_DENIED / USER / DENIED / reason=CSRF（id 5-8），
+# 与 4 条被拒请求一一对应；resource_id=2 是操作者 user id（10-spec §2.3），
+# 不含请求体、路径、文件名或 token。
