@@ -1,7 +1,12 @@
 package com.sfs.acceptance;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.sfs.audit.AuditWriter;
+import com.sfs.service.AuditService;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,18 +16,32 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * P5-4b characterization of defect D-01 (docs/evidence/defects.md).
+ * D-01 regression (docs/evidence/defects.md): authentication events must use the
+ * same fail-open write path as every other audit event.
  *
- * <p>{@code AuthService} writes login events straight to {@link AuditWriter}
- * instead of going through {@code AuditService}; an audit-store outage
- * therefore turns a valid login into HTTP 500. This test pins the *current*
- * behaviour so the follow-up fix card can flip it deliberately. It is not an
- * endorsement: the expected fail-open behaviour is 200 + a warning log.</p>
+ * <p>P5 pinned the defect here as a characterization test: {@code AuthService}
+ * called {@link AuditWriter} directly, so an audit-store outage turned a valid
+ * login into HTTP 500. P6-0 routes the login / failure / lock / password-change
+ * events through {@link AuditService}, and this class now asserts the intended
+ * behaviour instead of the defect:</p>
+ *
+ * <ul>
+ *   <li>valid credentials + throwing writer → 200 and one
+ *       {@code audit write failed} warning;</li>
+ *   <li>wrong password + throwing writer → 401, locked account → 429 (the
+ *       business outcome never becomes 500).</li>
+ * </ul>
+ *
+ * <p>The class name is kept so the P5 evidence pointers still resolve.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -34,7 +53,7 @@ class AuditAuthFailClosedTest extends AcceptanceTestSupport {
         @Primary
         AuditWriter failingAuditWriter() {
             return event -> {
-                throw new IllegalStateException("P5 fault injection: audit store unavailable");
+                throw new IllegalStateException("D-01 regression injection: audit store unavailable");
             };
         }
     }
@@ -43,14 +62,65 @@ class AuditAuthFailClosedTest extends AcceptanceTestSupport {
     private MockMvc mvc;
 
     @Test
-    void validLoginReturns500WhenAuditWriterThrows() throws Exception {
+    void validLoginStillSucceedsWhenAuditWriterThrows() throws Exception {
         String username = uniqueUsername("authfail");
         String password = generatedPassword();
         register(username, password);
 
+        ListAppender<ILoggingEvent> warnings = attach(AuditService.class);
+        try {
+            mvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsBytes(Map.of(
+                                    "username", username,
+                                    "password", password))).with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.username").value(username));
+        } finally {
+            detach(AuditService.class, warnings);
+        }
+
+        assertTrue(warnings.list.stream()
+                        .map(ILoggingEvent::getFormattedMessage)
+                        .anyMatch(message -> message.startsWith("audit write failed action=LOGIN_SUCCESS")),
+                "an audit-store outage must be a warning log, never a 500 for a valid login");
+    }
+
+    @Test
+    void wrongPasswordAndLockedAccountKeepTheirStatusWhenAuditWriterThrows() throws Exception {
+        String username = uniqueUsername("authfail2");
+        String password = generatedPassword();
+        register(username, password);
+
+        // Five bad attempts reach the 5-failure threshold: every one is 401.
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            mvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsBytes(Map.of(
+                                    "username", username,
+                                    "password", password + attempt))).with(csrf()))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        // The correct password on a locked account is 429, also without a 500.
         mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}").with(csrf()))
-                .andExpect(status().isInternalServerError());
+                        .content(objectMapper.writeValueAsBytes(Map.of(
+                                "username", username,
+                                "password", password))).with(csrf()))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    private static ListAppender<ILoggingEvent> attach(Class<?> loggerType) {
+        Logger logger = (Logger) LoggerFactory.getLogger(loggerType);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        return appender;
+    }
+
+    private static void detach(Class<?> loggerType, ListAppender<ILoggingEvent> appender) {
+        ((Logger) LoggerFactory.getLogger(loggerType)).detachAppender(appender);
+        appender.stop();
     }
 }

@@ -23,9 +23,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * list must still succeed because consumer services go through
  * {@code AuditService}, which swallows writer failures.</p>
  *
- * <p>Auth events are different: {@code AuthService} calls {@link AuditWriter}
- * directly, so a writer failure aborts login. That is characterized separately
- * in {@code AuditAuthFailClosedTest} and registered as defect D-01.</p>
+ * <p>Auth events take the same path since P6-0 (D-01): {@code AuthService} used
+ * to call {@link AuditWriter} directly, which left the credential path
+ * fail-closed while every other event was fail-open. It now records through
+ * {@code AuditService} too, and the positive regression lives in
+ * {@code AuditAuthFailClosedTest}.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc

@@ -1,8 +1,6 @@
 package com.sfs.service;
 
 import com.sfs.audit.AuditActions;
-import com.sfs.audit.AuditEvent;
-import com.sfs.audit.AuditWriter;
 import com.sfs.dto.ApiException;
 import com.sfs.dto.AuthResult;
 import com.sfs.dto.LoginRequest;
@@ -53,7 +51,15 @@ public class AuthService {
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
-    private final AuditWriter auditWriter;
+    /**
+     * Authentication events go through {@code AuditService} so that the
+     * fail-open wrapper (log and continue when the audit store rejects a row)
+     * also covers login, lockout, logout and password-change events. D-01 was
+     * filed because this class used to call {@code AuditWriter} directly, which
+     * left the credential path fail-closed while every other event was
+     * fail-open.
+     */
+    private final AuditService auditService;
     private final LoginThrottle loginThrottle;
     private final SessionEpochRegistry sessionEpochRegistry;
 
@@ -66,12 +72,12 @@ public class AuthService {
 
     public AuthService(UserMapper userMapper,
                        PasswordEncoder passwordEncoder,
-                       AuditWriter auditWriter,
+                       AuditService auditService,
                        LoginThrottle loginThrottle,
                        SessionEpochRegistry sessionEpochRegistry) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
-        this.auditWriter = auditWriter;
+        this.auditService = auditService;
         this.loginThrottle = loginThrottle;
         this.sessionEpochRegistry = sessionEpochRegistry;
         for (int i = 0; i < loginLocks.length; i++) {
@@ -233,7 +239,7 @@ public class AuthService {
 
     /** Records the logout event before the controller invalidates the session. */
     public void logout(AuthenticatedUser currentUser, String sourceIp, String userAgent) {
-        auditWriter.write(new AuditEvent(
+        auditService.record(
                 currentUser.id(),
                 auditActorName(currentUser.username()),
                 AuditActions.LOGOUT,
@@ -242,7 +248,7 @@ public class AuthService {
                 AuditActions.SUCCESS,
                 safeSourceIp(sourceIp),
                 safeUserAgent(userAgent),
-                null));
+                null);
     }
 
     public SessionUserView currentUserView(AuthenticatedUser user) {
@@ -297,28 +303,28 @@ public class AuthService {
     }
 
     private void auditSuccess(Long actorId, String actorName, String sourceIp, String userAgent) {
-        auditWriter.write(new AuditEvent(actorId, auditActorName(actorName), AuditActions.LOGIN_SUCCESS,
+        auditService.record(actorId, auditActorName(actorName), AuditActions.LOGIN_SUCCESS,
                 AuditActions.SESSION, null, AuditActions.SUCCESS,
-                safeSourceIp(sourceIp), safeUserAgent(userAgent), null));
+                safeSourceIp(sourceIp), safeUserAgent(userAgent), null);
     }
 
     private void auditFailure(Long actorId, String actorName, String sourceIp, String userAgent,
                               String reasonCode) {
-        auditWriter.write(new AuditEvent(actorId, actorName, AuditActions.LOGIN_FAILURE,
+        auditService.record(actorId, actorName, AuditActions.LOGIN_FAILURE,
                 AuditActions.SESSION, null, AuditActions.FAILURE,
-                safeSourceIp(sourceIp), safeUserAgent(userAgent), reasonCode));
+                safeSourceIp(sourceIp), safeUserAgent(userAgent), reasonCode);
     }
 
     private void auditLocked(Long actorId, String actorName, String sourceIp, String userAgent) {
-        auditWriter.write(new AuditEvent(actorId, actorName, AuditActions.LOGIN_LOCKED,
+        auditService.record(actorId, actorName, AuditActions.LOGIN_LOCKED,
                 AuditActions.SESSION, null, AuditActions.DENIED,
-                safeSourceIp(sourceIp), safeUserAgent(userAgent), AuditActions.LOCKED));
+                safeSourceIp(sourceIp), safeUserAgent(userAgent), AuditActions.LOCKED);
     }
 
     /** Password change event; the resource is the account, never the password value. */
     private void auditPasswordChange(AuthenticatedUser actor, String result, String reasonCode,
                                      String sourceIp, String userAgent) {
-        auditWriter.write(new AuditEvent(
+        auditService.record(
                 actor.id(),
                 auditActorName(actor.username()),
                 AuditActions.PASSWORD_CHANGE,
@@ -327,7 +333,7 @@ public class AuthService {
                 result,
                 safeSourceIp(sourceIp),
                 safeUserAgent(userAgent),
-                reasonCode));
+                reasonCode);
     }
 
     /** Lowercase, CR/LF stripped, truncated to the column width, never empty. */

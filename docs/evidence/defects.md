@@ -1,12 +1,12 @@
 # P5 缺陷与观察项登记
 
-- 日期：2026-11-28（19:58 更新：登记 D-01）
+- 日期：2026-11-28（19:58 登记 D-01；21:30 更新：**D-01 已修并回归，P6-0 闭环**）
 - 范围：P5 渗透（S-01…S-13）、NFR-01/02、审计失败注入
 - 处置原则：P5 只登记、不改业务代码（缺陷修复由中台另开 fix 卡）
 
 ## 一、缺陷
 
-### D-01（中·可用性）认证事件的审计失败不是 fail-open，会把合法登录打成 500
+### D-01（中·可用性）认证事件的审计失败不是 fail-open，会把合法登录打成 500 —— **已修（P6-0）**
 
 - 复现：`AuditAuthFailClosedTest`（P5 失败注入）。
   `AuditWriter` 抛 `IllegalStateException` 时，正确口令的 `POST /api/auth/login`
@@ -19,6 +19,24 @@
 - 不构成：认证绕过（失败方向是拒绝，不是放行）、信息泄露（500 为冻结 JSON）。
 - 建议（fix 卡，P5 不改业务代码）：让 `AuthService` 改走 `AuditService`（或在 `AuthService` 内包一层同样的
   `try/catch RuntimeException`），补一条“登录审计抛异常仍 200”的回归；同步更新本文档与 00-progress §2.4。
+
+#### D-01 闭环记录（P6-0，2026-11-28）
+
+- 修法：**Option A——消灭第二条写入路径**。`AuthService` 的 5 处审计写入（`logout`、`auditSuccess`、
+  `auditFailure`、`auditLocked`、`auditPasswordChange`）全部改走 `AuditService.record(...)`（9 参重载），
+  删除对 `AuditWriter`/`AuditEvent` 的直接依赖；认证判定逻辑（`authenticate` / `changePassword` 的
+  判定、失败计数、锁定、会话失效）**一行未改**。
+- 回归：`AuditAuthFailClosedTest` 由“特征化 500”翻转为正向（类名保留，方法名
+  `validLoginReturns500WhenAuditWriterThrows` → `validLoginStillSucceedsWhenAuditWriterThrows`）：
+  1. 正确口令 + 注入抛异常的 writer → **200** 且日志出现 `audit write failed action=LOGIN_SUCCESS` 告警；
+  2. 错口令 5 次 → **401** × 5、第 6 次正确口令 → **429**（锁定状态不被审计故障改写）。
+- 红→绿：修复前 2/2 红（`expected:<200> but was:<500>`、`expected:<401> but was:<500>`）；
+  修复后定向 8/8、全量 **90/90**（0 failure / 0 error / 0 skipped）。
+- 改动面：`src/main` **仅** `AuthService.java` 一处；连带调整 `UsernameTruncationUnitTest` 的构造装配、
+  `AuditFailOpenAcceptanceTest` 的类注释、`src/test/resources/P4-cleanup-B-scope-baseline.txt` 里
+  `AuthService.java` 的 SHA-256（B-08 范围守卫要求）。
+- 证据：`docs/evidence/P6-D01-fix.md`（红/绿日志逐字摘录、告警计数、复算命令）；
+  教训见 `docs/evidence/P6-defects-and-lessons.md` 例 1。
 
 ### 其他
 

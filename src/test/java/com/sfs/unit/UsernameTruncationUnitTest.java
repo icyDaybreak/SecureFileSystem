@@ -5,9 +5,11 @@ import com.sfs.dto.ApiException;
 import com.sfs.dto.LoginRequest;
 import com.sfs.dto.RegisterRequest;
 import com.sfs.entity.User;
+import com.sfs.mapper.AuditLogMapper;
 import com.sfs.mapper.UserMapper;
 import com.sfs.security.LoginThrottle;
 import com.sfs.security.SessionEpochRegistry;
+import com.sfs.service.AuditService;
 import com.sfs.service.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,7 +42,9 @@ class UsernameTruncationUnitTest {
         UserMapper userMapper = mock(UserMapper.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         AuditWriter auditWriter = mock(AuditWriter.class);
-        AuthService authService = new AuthService(userMapper, passwordEncoder, auditWriter,
+        AuditLogMapper auditLogMapper = mock(AuditLogMapper.class);
+        AuthService authService = new AuthService(userMapper, passwordEncoder,
+                new AuditService(auditWriter, auditLogMapper),
                 new LoginThrottle(), new SessionEpochRegistry());
 
         // Register the 32-character account (the persisted username is stored

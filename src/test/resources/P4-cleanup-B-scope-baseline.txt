@@ -80,7 +80,7 @@ f28705a1c5ce6c1cf785d3b5f41da946a67df46b4e912ceb2caf772ef59b8da2  src/main/java/
 1d6455aa5960e141c75195f9632dc7278eb03472c5d47a59fd3cedd74e368eab  src/main/java/com/sfs/security/package-info.java
 30985d76dfe2110517e289cf848b245c7578f4af1cc09dd4ef8172486057a5a5  src/main/java/com/sfs/service/AdminUserService.java
 4df17ccb17b3840856f8e9449356c7680d28ad74cb2b948f8979a0136798db15  src/main/java/com/sfs/service/AuditService.java
-ee4045f6dc79422eb57f40bd9582c0340c03218bf2429690b73d17d2f4237948  src/main/java/com/sfs/service/AuthService.java
+1ee9452e272a89241b01ff5b1827109dea636701068d7a45ed7c3df3b703085b  src/main/java/com/sfs/service/AuthService.java
 06c35a21efc4db89d23ac103c9fbc98b774dde8c7fdff1af1c23c7cccf908baf  src/main/java/com/sfs/service/BootstrapAdminInitializer.java
 758edc684198238275548c414cf8fb9858a3f408a7fbebb8e29c91a941eb571a  src/main/java/com/sfs/service/DeletedFileRegistry.java
 aaad0a4a8a286d3563f88d59b6cbb44c5878a223aa8e8d67fef5cfc4e4ba122f  src/main/java/com/sfs/service/FileService.java
