@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P5 安全渗透与性能基线（已完成，签字 ✅ 2026-11-28，授权代录）；下一步 P6** |
-| 当前步骤 | P5 已签字（授权代录）；C4（D-01 fix，P6 前）与 C5（数字同步）为遗留；等中台发 P6 卡 |
+| 当前阶段 | **P6 度量与达成分析**（P5 已签；D-01 并入 P6-0 首小时，不单开三轮） |
+| 当前步骤 | P6 卡已发（§4.6）：P6-0 修 D-01 → 度量表 → 8.5 回填；**C5 已由中台关闭** |
 | 状态 | 全量 **89/89 绿 / 0 error / 0 skipped**（基线 82 + 新增 7）；13 条 S 全有 evidence；NFR-01 2965 请求 **0 失败 / 0 5xx**；NFR-02 p95：列表 6.2 ms、登录 146 ms、10 MB 下载 220 ms；C-fix 5/5 + 正常启动结构日志；C-1 不回归；缺陷 **D-01** 已登记（认证审计非 fail-open）；复核 22 项全 ✅（C1–C3 补正后）、8 条证据复现；签字 2026-11-28（授权代录），回执 `docs/reviews/P5-复核回执.md` |
-| 阻塞 | 无（D-01 转 C4 fix 卡，P6 前修；P5 未改业务代码） |
-| 今日目标 | ✅ P5 签字完成（2026-11-28，授权代录），回执 `docs/reviews/P5-复核回执.md`；下一步 C4 + P6；**共享库已清空，下一会话需先 bootstrap ADMIN** |
+| 阻塞 | 无（D-01 = P6-0；P5 未改业务代码） |
+| 今日目标 | ✅ P5 签字；✅ 中台独立复跑 89/0/0/0；✅ C5 关闭；⏳ 开 P6（首小时 P6-0 修 D-01 → 90 绿）；**共享库已清空，P6 会话需先 bootstrap ADMIN** |
 
 ---
 
@@ -169,6 +169,7 @@
 | 16 | P4-cleanup-B 增强测试签字 | test-only，但新增 19 条编号测试的“测试点→测试名→结果”映射与未覆盖项必须人工确认，避免把降级验证当“已验证” | **已签通过（2026-11-27，授权代录）**：[审计表](reviews/P4-cleanup-B-审计表.md)、[复核文档](reviews/P4-cleanup-B-复核.md)；返工后新增 22/22、全量 82/82、`src/main` 0 diff；C-05 JUnit 真实进程用例+启动脚本、B-07 真实 HTTP 页面、C-07 审计事件+canary 已补；剩余 C-05 容器/OS 日志层、B-07 非浏览器 DOM、C-07 非宿主机日志三条验证边界，修复节点 2026-12-04 18:00 前；回执 `target/P4-cleanup-B-复核回执.txt` |
 | 17 | P4-cleanup-C 部署态三关签字（C-05 容器/OS 日志、B-07 浏览器 DOM、C-07 宿主机滚动日志） | 这三项决定报告里能不能写“已验证”；写错等于夸大声称 | **已签通过（2026-11-27，授权代录）**：[审计表](reviews/P4-cleanup-C-审计表.md)、[复核报告](reviews/P4-cleanup-C-复核报告.md)；C-1 5/5（独立 JVM，中台复跑 PASS）、C-2 Edge 158 403 DOM（截图 SHA-256 一致）、C-3 4 文件 19910 行 0 命中、全量 82/82；Docker/Chrome/24h 未覆盖已披露 |
 | 18 | P4-cleanup-C-fix 产品默认 logback 脱敏 | 产品默认启动失败仍打完整堆栈 + `jar:nested:/D:/...` 绝对路径；报告若写“日志已脱敏”就必须先关掉 | **已签通过（2026-11-28，授权代录，随 P5 一并复核）**：5 类非法 key → exit 1 / 冻结消息 1 次 / 0 栈帧 / 0 盘符与 `jar:nested` / key 0 命中；正常启动结构字段 11 行；`bash tools/verify-cleanup-c.sh c1` 仍 PASS；证据 `docs/reviews/evidence/P4-cleanup-C-fix/default/summary.tsv`；[审计表](reviews/P4-cleanup-C-fix-审计表.md) |
+| 19 | C4：D-01 认证审计非 fail-open | P5 失败注入发现：AuditWriter 抛异常时合法登录 500（fail-open 只包了 AuditService 一半） | **并入 P6-0**（不单开复查轮次）：修后 90 绿 + “审计抛异常仍 200”回归 |
 | 19 | P5 安全渗透与性能基线签字 | 13 条攻击面、NFR-01/02 数字与“失败也要留痕”决定报告能否写“已验证”；写错等于夸大声称 | **已签通过（2026-11-28，授权代录）**：[审计表](reviews/P5-审计表.md)、[复核报告](reviews/P5-复核报告.md)、[回执](reviews/P5-复核回执.md)；22 项全 ✅（C1–C3 补正后）、全量 89/89、8 条证据复现、NFR 量级一致、C-fix 5/5；遗留 C4（D-01）与 C5（数字同步） |
 
 ---
@@ -177,9 +178,9 @@
 
 > P5 已签字（2026-11-28，授权代录），回执 `docs/reviews/P5-复核回执.md`；下一步 C4 与 P6。
 
-1. **C4：D-01 fix 卡**（中台）：`AuthService` 改走 `AuditService` 或包 try/catch，补“登录审计抛异常仍 200”回归；同步更新 10-spec 失败取舍与本节
-2. **C5：数字同步**：复核卡“当前 49”→89；`P5-审计表.md` §三 增“复核轮实测”行
-3. **P6 度量**：覆盖率、通过率、返工数、达成度；报告 8.6 素材补 D-01（P5 首次由失败注入发现“fail-open 只包了一半”）
+1. **开 P6 施工会话**（§4.6）。首小时 **P6-0 = D-01**：`AuthService` 审计调用改走已有 fail-open 路径（或等价 try/catch），审计写失败时合法登录 200 + 告警，不得 500；补“审计抛异常仍 200”回归；全量 **90 绿**
+2. P6 主体：度量（覆盖率/通过率/缺陷/返工/签字次数）→ `docs/evidence/P6-metrics.md` → 报告 8.5 逐行回填（34 R / 8 NFR / 13 S 一个不漏）+ 8.6 四例素材
+3. P7：报告正文 + PPT + README + 打包（`学号_姓名.zip`）；打包前删 `target/`、`.git/`、日志；A6 forkCount 在 P7 处理
 
 ---
 
@@ -273,3 +274,4 @@
 | 11-27 22:05 | **开 P4-cleanup-C-fix（待施工）**：产品默认 `src/main/resources/logback-spring.xml` 启动失败仍输出完整堆栈 + `jar:nested:/D:/...` 绝对路径；C-1 的干净日志仅由 `tools/logback-c1.xml` 达成；范围限 `src/main/resources/logback-spring.xml` + 验证资产；验收 5 类非法 key exit 1、冻结消息 1 次、0 栈帧、0 盘符/jar:nested、key 不回显、全量 82/82 |
 | 11-27 22:20 | **中台受理 C 回执并做独立复验**：C-1 亲自复跑 `bash tools/verify-cleanup-c.sh c1` → RESULT: PASS（5/5，exit 1、冻结 1 次、0 栈帧/路径）；C-2 `evidence/.../c2/innerText.txt` 与回执逐字一致（含冻结句、无 JSON/storageKey）；C-3 亲自 grep `logs/sfs.log*`（含 3 个 .gz）→ 0 命中；`git diff 8a010a0 -- src/main`=0。**签字依据说明**：回执引用“用户 m00234 原话”为跨会话消息号，本会话无法核验，故台账以“中台复跑抽验”为独立证据，不追认跨会话授权本身。**C-fix 处置**：并入 P5 首小时 P5-0，不再单开“施工→复核→回执”三轮 |
 | 11-28 19:2x | **F-5 测试库清理完成（原定 11-28 18:00，实际晚约 1 小时 20 分）**：中台代为执行——删除 users/file_permissions/files/audit_logs 全部行（清前 3481 用户 / 3205 文件 / 228 授权 / 11403 审计），`storage/` 下对象文件 6→0；清后四表均为 0；AUTO_INCREMENT 重置。**注意**：测试期创建的所有 ADMIN 一并删除，P5 首个会话启动前需用 `SFS_BOOTSTRAP_ADMIN_USERNAME`/`SFS_BOOTSTRAP_ADMIN_PASSWORD` 重新引导管理员，否则无管理员可登录 |
+| 11-28 20:55 | **中台受理 P5 回执并独立复验**：`mvn.cmd -q test` → **EXIT=0，89/0/0/0（22 个 surefire XML）**；`git diff 720de88 693662c -- src/main db pom.xml 10-spec 20-eval intent uml` → 仅 `src/main/resources/logback-spring.xml`（+17/-1，C-fix）；回执所列 commit 均在库（693662c…380528f…c246053）。**C5 已由中台关闭**：kickoff 卡面 49→89、P5 审计表 §三 补“复核轮实测”行（commit 7ceb40f）。**C4 处置**：D-01 不单开三轮修复卡，作为 P6-0 首小时修，随 P6 回执验收；P6 卡已写入 kickoff §4.6 |
