@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
-# 工程内 Maven 包装：固定 JAVA_HOME / 本地仓库，避免依赖系统环境
+# Project-local Maven wrapper (P7): activates the sandbox profile by default.
+# Falls back to system java/mvn when .tools is absent (clean machine / zip).
+set -e
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export JAVA_HOME="$ROOT/.tools/jdk-21"
-export MAVEN_OPTS="-Dmaven.repo.local=$ROOT/.m2repo -Xmx1g -Dfile.encoding=UTF-8"
-exec "$ROOT/.tools/apache-maven-3.9.16/bin/mvn" "$@"
+if [ -x "$ROOT/.tools/jdk-21/bin/java" ]; then
+  export JAVA_HOME="$ROOT/.tools/jdk-21"
+fi
+if [ -x "$ROOT/.tools/apache-maven-3.9.16/bin/mvn" ]; then
+  export MAVEN_OPTS="-Dmaven.repo.local=$ROOT/.m2repo -Xmx1g -Dfile.encoding=UTF-8"
+  exec "$ROOT/.tools/apache-maven-3.9.16/bin/mvn" -Psandbox "$@"
+fi
+exec mvn -Psandbox "$@"

@@ -21,12 +21,6 @@
     <java.version>21</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <!--
-      Sandbox constraint (see HANDOFF.md 5.1): a child JVM cannot be spawned
-      (CreatePipe error=5). Run Surefire in the Maven JVM so `mvn test` works.
-      This is build execution config, not an extra dependency.
-    -->
-    <forkCount>0</forkCount>
   </properties>
 
   <dependencies>
@@ -90,4 +84,20 @@
       </plugin>
     </plugins>
   </build>
+
+  <!--
+    P7 (A6): the sandbox constraint is no longer the product default.
+    A child JVM cannot be spawned in the sandbox (CreatePipe error=5, see
+    HANDOFF.md 5.1), so *only* the sandbox profile runs Surefire in the Maven
+    JVM (forkCount=0). `tools/mvn` and `tools/mvn.cmd` activate this profile by
+    default; a plain `mvn test` uses Maven's normal forking.
+  -->
+  <profiles>
+    <profile>
+      <id>sandbox</id>
+      <properties>
+        <forkCount>0</forkCount>
+      </properties>
+    </profile>
+  </profiles>
 </project>

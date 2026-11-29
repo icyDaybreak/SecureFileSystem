@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P7 文档与打包**（P6 已签；卡见 kickoff §4.7） |
-| 当前步骤 | P7 尚未开工：报告素材（55 行 / 四例 / 指标）已就绪，待开 P7 施工会话——P7-0 A6 迁出 + L1 补测 → README → 报告 → PPT → 打包 |
-| 状态 | 全量 **90/90 绿 / 0 error / 0 skipped**（复核亲跑一致，22 类）；P6 于 **2026-11-28 签字（授权代录）**：复核方 Daybreak / 见证 Daybreak / 施工方“本人（姓名待补）”，见 `docs/reviews/P6-审计表.md` §十；`src/main` 相对基线 `81c6ae9` 仅 `AuthService.java` 一处 |
-| 阻塞 | 无。zip 按用户决定字面命名 `学号_姓名.zip`；**PPT 不做**（用户 2026-11-28 决定），报告+README 即全部文档交付物 |
-| 今日目标 | ✅ P6 签字记账；⏳ 开 P7 施工会话；⏳ P8 答辩演示脚本（P7 签字后） |
+| 当前阶段 | **P7 文档与打包（施工完成，待复核）**（卡见 kickoff §4.7） |
+| 当前步骤 | P7 交付物已落盘：`docs/report/报告.md`（1280 行，8.5 与 P6 表 55 行逐字一致）、`README.md`、`dist/学号_姓名.zip`（153 文件，含 `tools/`）+ `dist/清单.txt`（逐文件 sha256）；A6 `forkCount` 已迁入 `sandbox` profile，L1 两条 fail-open 注入用例已补 |
+| 状态 | 全量 **92/92 绿 / 0 error / 0 skipped**（23 个 surefire XML 聚合）；`tools/mvn.cmd -q test`（默认 `-Psandbox`）与不带 profile 的普通 Maven 均 exit 0；L1 先红（变异探针 2/2 500）后绿；`src/main`、`db` 相对 P6 基线 0 diff（`git status --porcelain src/main db` 为空） |
+| 阻塞 | 无。zip 按用户决定字面命名 `学号_姓名.zip`；**PPT 不做**（用户 2026-11-28 决定），报告+README 即全部文档交付物；P7 签字前不开 P8 |
+| 今日目标 | ✅ P7 施工（A6/L1/README/报告/zip）；⏳ P7 复核（`docs/reviews/P7-审计表.md`）；⏳ P8 答辩演示脚本（P7 签字后） |
 
 ---
 
@@ -44,7 +44,7 @@
 | P4-cleanup-C 部署态验证 | `P4-cleanup-C` | **已完成（签字 ✅ 2026-11-27，授权代录；中台复跑 C-1 PASS）** | 新增 `tools/verify-cleanup-c.sh`、`tools/deploy-c1.sh`、`tools/logback-c1.xml`、`tools/logback-c3.xml`、`tools/c2-browser.js`；审计表 `docs/reviews/P4-cleanup-C-审计表.md`；证据 `docs/reviews/evidence/P4-cleanup-C/**`；3 门：C-1 部署脚本+非法 key 日志、C-2 Edge 浏览器 DOM、C-3 宿主机轮转日志；产品代码 0 改动；截止 **2026-12-04 18:00** | 三关实测：C-1 5/5（exit 1、冻结 1 次、0 栈帧/路径/key）、C-2 Edge 158 → 403 冻结 DOM（无 JSON/storageKey/路径，附截图/源码/access log）、C-3 1MB×3 轮转 4 文件 19910 行 0 命中；全量 **82/82**；三份证据入审计表、可复现命令、无伪称（无 Docker/Chrome）；C 未签不得进 P5 |
 | P5 安全渗透 | `P5 渗透` | **已完成（签字 ✅ 2026-11-28，授权代录）** | `docs/evidence/S-01.md`…`S-13.md`（13 条）+ `raw/` 原始输出；`P5-nfr01-summary.md`/`P5-nfr02-summary.md`/`P5-nfr01-requests.csv`（2965 行）；`F-6-crypto-matrix.md`（8/8）；`F-5-cleanup.md`；`P5-audit-fault-injection.md`；`defects.md`（D-01 + 3 观察）；`tools/p5-lab.sh`、`tools/bench/loadgen.py`、`tools/verify-cleanup-c-fix.sh`；新增测试 7 条；`src/main/resources/logback-spring.xml`（仅 P5-0 C-fix）；`docs/reviews/P5-审计表.md` | 13/13 有“做法+结果+证据”；NFR-01 5xx=0、失败率 0%；NFR-02 三项达标；全量 89/89；缺陷登记（D-01）；C-fix 5/5；F-5 归零；范围 diff 仅 logback + 测试基线哈希；复核 22 项全 ✅、8 条证据复现、NFR-01 4.95 req/s 量级一致；D-01 转 C4 |
 | P6 度量与分析 | `P6 度量` | **已完成（签字 ✅ 2026-11-28，授权代录）** | `docs/evidence/P6-D01-fix.md`（D-01 红→绿）、`docs/evidence/P6-metrics.md`（口径 + 数字 + 复算命令）、`docs/evidence/P6-achievement-table.md`（34 R + 8 NFR + 13 S = 55 行逐条）、`docs/evidence/P6-defects-and-lessons.md`（8.6 四例）；`defects.md` 关闭 D-01；`src/main/java/com/sfs/service/AuthService.java`（唯一产品代码改动）、`AuditAuthFailClosedTest`（特征化→正向） | 全量 **90/90 绿 / 0 error / 0 skipped**；D-01 回归先红（2/2 500）后绿（200 + `audit write failed` 告警；错口令 401×5 → 429）；55 行需求逐条有结论（达成 43 / 部分 10 / 未达成 2，未达成均写原因）；每个数字有口径与来源；`src/main` 仅 1 文件；签字见 `docs/reviews/P6-审计表.md` §十 |
-| P7 文档与打包 | `P7 文档打包` | 待开（卡已发，见 kickoff §4.7） | 报告（`docs/report/报告.md`）、`README.md`、`dist/学号_姓名.zip` + 清单；**PPT 不做** | 新机照 README 1 小时内能跑起来；全量 92 绿；报告数字与 P6 证据零漂移 |
+| P7 文档与打包 | `P7 文档打包` | **施工完成，待复核签字** | `docs/report/报告.md`（1280 行，第 1–10 章 + 附录 A–D）、`README.md`、`dist/学号_姓名.zip`（153 文件 / 6,886,054 B）+ `dist/清单.txt`（153 行 sha256）；`pom.xml` 的 `forkCount` 迁入 `sandbox` profile；`tools/mvn.cmd`/`tools/mvn`/`tools/run-dev.ps1` 加 `.tools` 缺失回退；`AuditFailOpenLogoutPasswordTest`（2 条）；**PPT 不做** | 全量 **92/92 绿 / 0 error / 0 skipped**；`tools/mvn.cmd -q test` 与普通 Maven 均 exit 0；报告 8.5=55 行逐字一致、8.6 四例、6.7 数字与 P6 一致；zip 解压到另一目录后 `tools\run-dev.cmd` 起服务，`/health` 20 s、登录页 22 s（0.4 分钟，不含前置安装）；README 可复现且 ≤60 分钟 |
 | P8 提交与答辩 | `P8 提交` | 未开始 | 打印版、电子版、演示脚本 | 断网可演示 |
 
 ---
@@ -76,6 +76,8 @@
 | 19 | `P5 渗透` | 11-28 | 新增 `docs/evidence/**`（S-01…S-13、raw、NFR、F-5/F-6、缺陷、审计注入）、`src/test/**` 7 条（AuditFailOpenTest 4、AuditFailOpenAcceptanceTest 1、AuditAuthFailClosedTest 1、AuditCommitOrderAcceptanceTest 1）、`tools/p5-lab.sh`、`tools/bench/loadgen.py`、`tools/verify-cleanup-c-fix.sh`；改 `src/main/resources/logback-spring.xml`（**仅 P5-0 C-fix**）、`src/test/resources/P4-cleanup-B-scope-baseline.txt`（仅 logback 一行哈希）、台账/ai-log/CHANGELOG、`docs/reviews/P5-审计表.md`（空签字栏）；**未改其他业务代码、db、pom、10-spec、20-eval、intent、uml、现有断言** | **施工完成，待复核**：13/13 证据；NFR-01 2965 请求 0 失败/0 5xx（p95 上传 210/下载 199/浏览 9 ms）；NFR-02 列表 6.2/登录 146/10MB 220 ms；全量 **89/89 绿**；C-fix 5/5 + 正常启动；C-1 PASS；F-5 265/710/12/4882 → 0；缺陷 D-01 | 提交 `test: P5 渗透与性能基线`；证据：`docs/evidence/**`、`docs/reviews/evidence/P4-cleanup-C-fix/**`、`target/surefire-reports/TEST-*.xml` |
 | 20 | `P6 度量` | 11-28 | 新增 `docs/evidence/P6-D01-fix.md`、`P6-metrics.md`、`P6-achievement-table.md`、`P6-defects-and-lessons.md`、`docs/reviews/P6-复核包.md`；改 `src/main/java/com/sfs/service/AuthService.java`（**唯一产品代码改动**：5 处审计走 `AuditService`）、`src/test/java/com/sfs/acceptance/AuditAuthFailClosedTest.java`（特征化→正向 + 1 条新回归）、`AuditFailOpenAcceptanceTest.java`（仅类注释）、`src/test/java/com/sfs/unit/UsernameTruncationUnitTest.java`（仅构造装配）、`src/test/resources/P4-cleanup-B-scope-baseline.txt`（仅 AuthService 一行哈希）、`docs/evidence/defects.md`（关闭 D-01）、台账/ai-log/CHANGELOG；**未改 db、pom、10-spec、20-eval、intent、uml、其他业务代码、现有断言语义** | **施工完成，待签字**：D-01 红→绿（修复前 2/2 500；修复后 200 + `audit write failed` 告警、错口令 401×5→429）；全量 **90/90 绿 / 0 error / 0 skipped**；55 行需求达成 43 / 部分 10 / 未达成 2（未达成均写原因）；指标 9 项均有口径与来源 | 提交 `5bcbed5`（`fix: D-01 认证审计改走 AuditService + P6 度量与达成表`）；证据：`docs/evidence/P6-*.md`、`target/surefire-reports/TEST-*.xml`、`target/p6-d01-red.log` |
 | 21 | `P6 签字记账` | 11-28 | 新增 `docs/reviews/P6-审计表.md`（225 行，含 §十 签字栏）；更新台账 §0/§1/§2.4/§3/§4/§5、`docs/00-kickoff.md`（§4.6 标已签 + 新增 §4.7 P7 卡 / 原 §4.7 归档改 §4.8）、ai-log、CHANGELOG（**未改 src/pom/db/10-spec/20-eval/intent/uml/现有断言**） | **签字事实已代录（非代签）**：复核方 Daybreak、见证 Daybreak、施工方“本人（姓名待补）”；复核独立亲跑 90/0/0/0 与 D-01 五处改走 `AuditService` 一致 | 提交见 `git log --oneline -1`；证据：`docs/reviews/P6-审计表.md`、`target/surefire-reports/TEST-*.xml` |
+| 22 | `P7 文档打包` | 11-29 | 新增 `docs/report/报告.md`（1280 行）、`README.md`、`dist/pack.py`/`dist/学号_姓名.zip`/`dist/清单.txt`、`src/test/java/com/sfs/acceptance/AuditFailOpenLogoutPasswordTest.java`（2 条）；改 `pom.xml`（`forkCount`→`sandbox` profile）、`tools/mvn.cmd`/`tools/mvn`（默认 `-Psandbox` + `.tools` 缺失回退）、`tools/run-dev.ps1`（java 回退）、`src/test/resources/P4-cleanup-B-scope-baseline.txt`（pom 一行哈希）、台账/ai-log/CHANGELOG；**未改 `src/main/**`、`db/**`、10-spec、20-eval、intent、uml 与现有断言语义** | **施工完成，待复核**：92/92 绿 / 0 error / 0 skipped；普通 Maven 全量 exit 0，A6 迁出真实；L1 先红（变异 2/2 500）后绿；报告 8.5 与 P6 表逐字一致；zip 153 文件、清单 153 行 sha256 0 mismatch，解压后 `tools\run-dev.cmd` 起服务、登录页 22 s | 待提交；证据：`target/p7-full-92.log`、`target/p7-l1-red-mutant.log`、`target/p7-l1-first.log`、`target/p7-plain-full-92.log`、`target/surefire-reports/TEST-*.xml`、`dist/清单.txt` |
+
 ### 2.1 P3 架构评审记录（2026-11-24）
 
 **一句话结论**：分层骨架成立——`web → service → mapper` 单向，`crypto/storage` 不依赖 Web，依赖注入与包边界可作为 P4 的填充底座；但包命名、异常覆盖、临时安全链与数据源默认值须在 P4-① 前收口。
@@ -160,7 +162,7 @@
 | 5 | 新增/升级依赖 | 供应链风险 | **P3 已批准 4 个**：security / thymeleaf（版本交 parent）、mybatis-spring-boot-starter **3.0.5**（11-24 现查 Maven Central：latest 4.1.0 属 Boot 4 线，3.x 最新为 3.0.5）、mysql-connector-j（runtime，版本交 parent）。实际解析：mybatis 3.5.19 / mybatis-spring 3.0.5 / mysql-connector-j 9.7.0，各单版本 |
 | 6 | 改测试以迁就实现 | 等于自己发合格证 | 未到 |
 | 7 | 执行 `db/V1__create_core_tables.sql`（建 4 张业务表） | 结构变更，须人工执行或明确授权 | **已执行**（11-23 22:58，`SHOW TABLES` 见 4 表） |
-| 8 | `forkCount=0` 写进 pom（沙箱不能 fork 子进程） | 影响交付工程在老师机器上的测试行为 | 已接受；**P7 前迁到 tools/mvn 或 profile** |
+| 8 | `forkCount=0` 写进 pom（沙箱不能 fork 子进程） | 影响交付工程在老师机器上的测试行为 | **已闭环（P7-0，2026-11-29）**：pom 默认恢复 Maven 常规 fork；沙箱行为移入 `<profiles><profile><id>sandbox</id>`；`tools/mvn.cmd`/`tools/mvn` 默认 `-Psandbox`。实测带 profile 92 绿，不带 profile 普通 Maven 也 92 绿 |
 | 9 | P4-1-fix 认证竞态与截断修复 | 改认证核心判定（登录/改密/会话） | **已签字通过**（2026-11-25）：[审计表](reviews/P4-1-fix-审计表.md) §二逐项通过、§五已签；复核实测 29 = 9 绿 / 20 红 / 0 error，并发 150/150 旧会话 401、改密后 0 个新会话，32 字符 200 / 33+ 字符 401 |
 | 10 | P4-② 文件管理签字 | 上传/下载/删除与存储路径是核心安全行为 | **已签通过（2026-11-25）**：[审计表](reviews/P4-2-审计表.md)；A1 定 **A**（保留默认拒绝，未知路由 403/302）；P4-③ 第一项以 CR 修订 10-spec §3.2、TC-R11、P3 验收并加测试 |
 | 11 | P4-③ 访问控制签字 | 授权/撤销/过期/管理员边界是核心安全判定 | **已签通过（2026-11-25，授权代录）**：[审计表](reviews/P4-3-审计表.md)；修复 `06d140e`；Acl 7/7、全量 34 = 27 绿 / 7 红 / 0 error |
@@ -178,11 +180,11 @@
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-> P6 已于 **2026-11-28 签字**（授权代录），D-01 的 C4 随之关闭；P7 卡见 `docs/00-kickoff.md` §4.7。
+> P7 施工已完成（2026-11-29），交付物与证据见 §0/§1/§2 第 22 行；P7 签字前不开 P8。
 
-1. **开 P7 施工会话**：贴 §4.7 施工卡 + 复核卡；先 P7-0（A6 `forkCount` 迁 profile、L1 两条 fail-open 注入），再 README → 报告 → PPT → 打包
-2. **P7 复核**：独立会话出 `docs/reviews/P7-审计表.md` → 你确认 → 回执 → 我记账；P7 签字前不开 P8
-3. **P8 准备**（P7 签字后）：答辩演示脚本（`tools/demo-tour.cmd` 7 步）+ 现场环境核对 + 交付物最终检查
+1. **P7 复核**：独立会话出 `docs/reviews/P7-审计表.md` → 你确认 → 回执 → 我记账；复核重点：92/92、`src/main`/`db` 0 diff、报告 8.5 逐字一致、zip 解压可启动
+2. **P8 准备**（P7 签字后）：答辩演示脚本（`tools/demo-tour.cmd` 7 步）+ 现场环境核对 + 交付物最终检查（打印版/电子版）
+3. **遗留披露**：NFR-03 未造数、NFR-04 Chrome 暂缓、NFR-05 30 分钟观察脚本缺、NFR-06 无 JaCoCo、L4 真机点击；均已写入报告第 9/10 章与 8.5 表，不在 P7 补做
 
 ---
 
@@ -280,3 +282,6 @@
 | 11-28 21:05 | **P6-0 完成：D-01 已修**。`AuthService` 5 处审计（登出/成功/失败/锁定/改密）改走 `AuditService.record(...)`，删除对 `AuditWriter` 的直接依赖；认证判定逻辑 0 改动。回归 `AuditAuthFailClosedTest` 由“特征化 500”翻转为正向：正确口令 + 注入异常 → **200** + `audit write failed action=LOGIN_SUCCESS` 告警；错口令 ×5 → **401**、第 6 次 → **429**。红→绿：修复前 2/2 红（`expected:<200> but was:<500>`、`expected:<401> but was:<500>`），修复后定向 8/8、全量 **90/0/0/0**。连带只动测试装配与 B-08 基线哈希（`AuthService.java` 一行） |
 | 11-28 21:12 | **P6 度量落盘**：`docs/evidence/P6-metrics.md`（9 项指标：覆盖率 55/55 有证据、完全达成 43/55=78.2%、通过率 90/90、缺陷 1/1 已修、返工 5 次、阶段签字 13 次、高敏决策 20 行；每项带口径+来源+复算命令）；`P6-achievement-table.md`（34 R + 8 NFR + 13 S = 55 行逐条：达成 43 / 部分达成 10 / 未达成 2）；`P6-defects-and-lessons.md`（8.6 四例：D-01 fail-open 只包一半、C-fix 部署层配置、B MockMvc 假绿、A 卡面 59→60） |
 | 11-28 21:20 | **P6 收尾**：`defects.md` 关闭 D-01（附闭环记录）；台账 §0/§1/§2/§2.4/§3/§4/§5 同步；`docs/30-ai-log.md` 补 P6 条；`CHANGELOG.md`；复核包 `docs/reviews/P6-复核包.md`；提交 `fix: D-01 认证审计改走 AuditService + P6 度量与达成表` |
+| 11-29 14:5x | **P7-0 A6 迁出 + L1 补测**：`pom.xml` 删除 properties 的 `forkCount=0`，新增 `sandbox` profile（仅 profile 内 `forkCount=0`）；`tools/mvn.cmd`/`tools/mvn` 默认 `-Psandbox`，并在 `.tools/` 缺失时回退系统 `java`/`mvn`；`tools/run-dev.ps1` 加 java 回退。新增 `AuditFailOpenLogoutPasswordTest` 2 条（logout 302、改密 204、会话失效、日志含 `audit write failed`、`audit_logs` 0 行）。L1 首跑绿；为证明红绿，临时把 `AuditService` 的 catch 改为 rethrow，2/2 红（`expected:<200> but was:<500>`），随即还原，`src/main` 0 diff。全量 **92/92 绿 / 0 error / 0 skipped**；不带 profile 的普通 Maven 全量也 exit 0。b08 基线 pom 哈希更新为 `4949c270…`（未改断言） |
+| 11-29 15:0x | **P7 报告与 README**：`docs/report/报告.md` 1280 行（第 1–10 章 + 附录 A–D，8.5 粘贴 55 行并经脚本比对 identical；8.6 四例；6.7 用 P6 数字）；`README.md` 按干净机器步骤写（JDK/Maven/MySQL → `db/00-init.sql` → V1 → 4 个环境变量 → `run-dev.cmd` → 8080 登录），第 9 节实测 0.4 分钟（22 秒到登录页，不含前置安装）；报告 10.1 同步填数 |
+| 11-29 15:1x | **P7 打包与解压实测**：`dist/pack.py` 生成 `dist/学号_姓名.zip` 153 文件 / 6,886,054 B + `dist/清单.txt` 153 行 sha256（0 mismatch，中文名 UTF-8 flag）。首次打包漏 `tools/` 与 `src/main/java/com/sfs/storage/`（排除规则误伤），解压失败；修正后重打，解压到临时目录，PATH 指向系统 JDK/Maven，`tools\run-dev.cmd` 构建并启动成功：`/health` 200 约 20 s、登录页 200 约 22 s，bootstrap admin 登录后 `/api/auth/me` 200。已知偏差：`tools/check-scope-p4-cleanup-b.sh` 的 forbidden 数组仍含 `pom.xml`，P7 后运行会报合法变更，报告/台账已说明 |

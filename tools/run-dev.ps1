@@ -74,7 +74,11 @@ $mvn = Join-Path $root 'tools\mvn.cmd'
 
 
 
-$jar = Join-Path $root 'target\secure-file-system-0.1.0-SNAPSHOT.jar'
+$jar = Join-Path $root 'target\secure-file-system-0.1.0-SNAPSHOT.jar'
+
+# Clean machine / zip: use the bundled JDK when present, otherwise PATH java.
+$java = Join-Path $root '.tools\jdk-21\bin\java.exe'
+if (-not (Test-Path $java)) { $java = 'java' }
 
 # SFS_MASTER_KEY is mandatory (10-spec 4.4 / 8.2); never print or store it.
 # Read it from the current process, then from the user-level environment (setx).
@@ -180,7 +184,7 @@ Write-Host "Starting app on port $Port (Ctrl+C to stop) ..."
 
 
 
-& (Join-Path $root ".tools\jdk-21\bin\java.exe") "-Djava.io.tmpdir=$tmp" "-Dfile.encoding=UTF-8" -jar $jar "--server.port=$Port"
+& $java "-Djava.io.tmpdir=$tmp" "-Dfile.encoding=UTF-8" -jar $jar "--server.port=$Port"
 
 
 

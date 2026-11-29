@@ -8,9 +8,11 @@
 
 ---
 
-## [Unreleased]
+## [1.0.0-rc] - 2026-11-29
 
-### 已完成（待随下一版发布）
+### 已完成（P7 交付候选）
+
+- **P7 文档与打包（2026-11-29）**：综合报告 `docs/report/报告.md`（1280 行，10 章 + 附录 A–D；8.5 逐字粘贴 P6 的 55 行达成表，8.6 四例，6.7 用 P6 指标）；根目录 `README.md` 按干净机器步骤写（JDK 21 / Maven 3.9+ / MySQL → `db/00-init.sql` → `V1__create_core_tables.sql` → 4 个环境变量 → `tools\run-dev.cmd` → 8080 登录），实测 0.4 分钟到登录页（22 秒，不含前置安装；NFR-07 在 8.5 仍按 P6 口径记未达成，仅补交付后实测）；`dist/学号_姓名.zip` 153 文件 / 6,885,487 B + `dist/清单.txt` 153 行 sha256（0 mismatch），解压到另一目录后 `tools\run-dev.cmd` 可启动；A6：`forkCount=0` 从 pom properties 迁入 `sandbox` profile，`tools/mvn.cmd`/`tools/mvn` 默认 `-Psandbox` 并在 `.tools` 缺失时回退系统 java/mvn，普通 Maven 不带 profile 全量也 exit 0；L1：新增 `AuditFailOpenLogoutPasswordTest` 2 条（logout/改密注入审计异常仍 302/204、会话失效、日志含 `audit write failed`、0 半截行），变异探针先红 2/2 后绿；全量 **92/92 绿 / 0 error / 0 skipped**；`src/main`、`db` 相对 P6 基线 0 diff；**PPT 不做**（用户 2026-11-28 决定）
 - **P6 度量与 D-01 修复（2026-11-28）**：**D-01 已修**——`AuthService` 的登录/失败/锁定/改密/登出 5 处审计由直连 `AuditWriter` 改为走 `AuditService` 的 fail-open 路径，审计库故障时合法登录**不再 500**（200 + `audit write failed action=…` 告警），错口令仍 401×5、第 6 次 429；认证判定逻辑 0 改动，`src/main` 仅此一处；回归 `AuditAuthFailClosedTest` 由“特征化 500”翻转为正向断言，新增 1 条锁定态回归，全量 **90/90 绿 / 0 error / 0 skipped**；**P6 度量**：34 R + 8 NFR + 13 S = 55 行逐条判定（达成 **43** / 部分达成 **10** / 未达成 **2**，未达成均写原因），需求覆盖率 55/55=100%、用例通过率 90/90=100%、缺陷修复 1/1、安全逃逸 0、AI 返工 5 次、阶段人工签字 13 次；产出 `docs/evidence/P6-metrics.md`（每数字带口径/来源/复算命令）、`P6-achievement-table.md`（报告 8.5 可直接粘贴）、`P6-defects-and-lessons.md`（报告 8.6 四例）、`docs/reviews/P6-复核包.md`
 - **P5 安全渗透与性能基线（2026-11-28）**：13 条 TC-S01…S13 全部落地 `docs/evidence/S-01.md`…`S-13.md`（攻击命令原文 → 实际响应 → 是否泄露 → 结论）+ `docs/evidence/raw/` 原始输出；**NFR-01** 20 并发 600 s（5 上传 + 5 下载 + 10 浏览）**2965 请求 / 0 失败 / 0 5xx**，p95 上传 210 ms、下载 199 ms、浏览 9 ms；**NFR-02** 列表 p95 6.2 ms（≤800）、登录 146 ms（≤1000）、10 MB 下载 220 ms（≤5 s）；**P5-0 C-fix** 产品默认 `logback-spring.xml` 启动失败脱敏：5 类非法 `SFS_MASTER_KEY` → exit 1、冻结消息 1 次、0 栈帧/0 盘符/0 `jar:nested`/key 0 命中，正常启动结构字段保留，C-1 不回归；**F-5** 二次清理 265 用户/710 文件/12 授权/4882 审计 → 0，对象 461 → 0（回收 ≈2 GB）；**F-6** 8/8 加密测试点映射；**审计失败注入**：非认证事件 fail-open 成立、`REQUIRES_NEW` 拒绝审计先于业务回滚提交，并发现缺陷 **D-01**（认证事件直连 `AuditWriter`，审计故障把合法登录打成 500，已登记不改码）；新增 7 条测试，全量 **89/89 绿 / 0 error / 0 skipped**；产品代码仅改 `logback-spring.xml`
 - **P4-cleanup-C 部署态验证（2026-11-27）**：新增 `tools/verify-cleanup-c.sh`、`tools/deploy-c1.sh`、`tools/logback-c1.xml`、`tools/logback-c3.xml`、`tools/c2-browser.js`；**C-1** 部署脚本 + 5 类非法 `SFS_MASTER_KEY` 启动独立 JVM：5/5 `exit 1`、冻结消息恰好 1 次、0 栈帧、0 路径、key 原文 0 命中（部署层日志配置；非容器）；**C-2** Microsoft Edge 158 headless + Playwright CDP，bob 打开 alice 文件 → 403 页 `innerText` 含“文件不存在或无权访问”，无 JSON/storageKey/对象路径，附截图/源码/access log；**C-3** 宿主机 `logs/sfs.log` 1 MB×3 轮转，2475 次请求后 4 文件 19910 行，`storageKey|marker|SFS_MASTER_KEY|口令` 0 命中；产品代码 0 改动，全量 82/82；未覆盖：Docker/容器日志、Chrome（如实登记，不写“已验证”）
@@ -186,4 +188,5 @@
 | 0.2.0 | P2–P3 | 规格、评测集、可启动骨架 |
 | 0.3.0 | P4 | 五模块主体完成 |
 | 0.9.0 | P5–P6 | 渗透验证、度量完成（候选发布；P6 于 2026-11-28 签字，D-01 闭环） |
-| 1.0.0 | P7–P8 | 首次交付（报告 + 工程 + PPT） |
+| 1.0.0-rc | P7 | 文档与打包：综合报告、README、可运行 zip（**无 PPT**，用户 2026-11-28 决定） |
+| 1.0.0 | P8 | 最终提交/答辩（按复核与答辩反馈收口） |
