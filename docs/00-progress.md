@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P7 文档与打包（施工完成，第 2 轮 AI 复核通过，待人工复核签字）**（卡见 kickoff §4.7） |
-| 当前步骤 | P7 交付物已落盘：`docs/report/报告.md`（1280 行，8.5 与 P6 表 55 行逐字一致）、`README.md`、`dist/学号_姓名.zip`（153 文件，含 `tools/`）+ `dist/清单.txt`（逐文件 sha256）；A6 `forkCount` 已迁入 `sandbox` profile，L1 两条 fail-open 注入用例已补；第 2 轮 AI 复核包见 `docs/reviews/P7-复核包-第2轮.md` |
-| 状态 | 全量 **92/92 绿 / 0 error / 0 skipped**（23 个 surefire XML 聚合）；`tools/mvn.cmd -q test`（默认 `-Psandbox`）与不带 profile 的普通 Maven 均 exit 0；L1 先红（变异探针 2/2 500）后绿；`src/main`、`db` 相对 P6 基线 0 diff（`git status --porcelain src/main db` 为空） |
-| 阻塞 | 无。zip 按用户决定字面命名 `学号_姓名.zip`；**PPT 不做**（用户 2026-11-28 决定），报告+README 即全部文档交付物；P7 签字前不开 P8 |
-| 今日目标 | ✅ P7 施工（A6/L1/README/报告/zip）；✅ 第 2 轮 AI 复核（`docs/reviews/P7-复核包-第2轮.md`）；⏳ 人工复核签字（`P7-审计表.md`）；⏳ P8 答辩演示脚本（P7 签字后） |
+| 当前阶段 | **P8 提交与答辩准备**（P7 已签：复核方 Daybreak 2026-11-29 原话「我签」；施工方/见证栏空） |
+| 当前步骤 | P7 已入库：交付 `617bae1`（报告 1280 行 / README 273 行 / zip 153 文件 / A6 / L1）、复核材料 `f6130ec`+`ae01486`；签字见 `docs/reviews/P7-审计表.md` §八、回执 `P7-复核回执.md`。**提交前人工三项未做**：报告封面学号/姓名/班级/指导教师、施工方与见证签字栏、zip 改真名 |
+| 状态 | 全量 **92/92 绿 / 0 error / 0 skipped**（23 类；中台亲跑 EXIT=0）；`forkCount` 只在 `pom.xml:99` 的 `sandbox` profile 内；`git diff 617bae1 -- src/main db 10-spec 20-eval intent uml` = 0；8.5 的 55 行与 `P6-achievement-table.md` 逐字一致（脚本比对 0 diff）；zip 153 entries / 5,834,093 B、清单 sha256 0 mismatch |
+| 阻塞 | 无。人工三项（封面信息、施工方/见证签字、zip 真名）未完成前只能算“技术可交付”，不算“可提交”；PPT 不做（2026-11-28 决定） |
+| 今日目标 | ✅ P7 签字记账；⏳ 人工三项（你填）；⏳ P8 答辩演练：讲稿 + `tools/demo-tour.cmd` 7 步 + 现场环境核对 |
 
 ---
 
@@ -44,8 +44,8 @@
 | P4-cleanup-C 部署态验证 | `P4-cleanup-C` | **已完成（签字 ✅ 2026-11-27，授权代录；中台复跑 C-1 PASS）** | 新增 `tools/verify-cleanup-c.sh`、`tools/deploy-c1.sh`、`tools/logback-c1.xml`、`tools/logback-c3.xml`、`tools/c2-browser.js`；审计表 `docs/reviews/P4-cleanup-C-审计表.md`；证据 `docs/reviews/evidence/P4-cleanup-C/**`；3 门：C-1 部署脚本+非法 key 日志、C-2 Edge 浏览器 DOM、C-3 宿主机轮转日志；产品代码 0 改动；截止 **2026-12-04 18:00** | 三关实测：C-1 5/5（exit 1、冻结 1 次、0 栈帧/路径/key）、C-2 Edge 158 → 403 冻结 DOM（无 JSON/storageKey/路径，附截图/源码/access log）、C-3 1MB×3 轮转 4 文件 19910 行 0 命中；全量 **82/82**；三份证据入审计表、可复现命令、无伪称（无 Docker/Chrome）；C 未签不得进 P5 |
 | P5 安全渗透 | `P5 渗透` | **已完成（签字 ✅ 2026-11-28，授权代录）** | `docs/evidence/S-01.md`…`S-13.md`（13 条）+ `raw/` 原始输出；`P5-nfr01-summary.md`/`P5-nfr02-summary.md`/`P5-nfr01-requests.csv`（2965 行）；`F-6-crypto-matrix.md`（8/8）；`F-5-cleanup.md`；`P5-audit-fault-injection.md`；`defects.md`（D-01 + 3 观察）；`tools/p5-lab.sh`、`tools/bench/loadgen.py`、`tools/verify-cleanup-c-fix.sh`；新增测试 7 条；`src/main/resources/logback-spring.xml`（仅 P5-0 C-fix）；`docs/reviews/P5-审计表.md` | 13/13 有“做法+结果+证据”；NFR-01 5xx=0、失败率 0%；NFR-02 三项达标；全量 89/89；缺陷登记（D-01）；C-fix 5/5；F-5 归零；范围 diff 仅 logback + 测试基线哈希；复核 22 项全 ✅、8 条证据复现、NFR-01 4.95 req/s 量级一致；D-01 转 C4 |
 | P6 度量与分析 | `P6 度量` | **已完成（签字 ✅ 2026-11-28，授权代录）** | `docs/evidence/P6-D01-fix.md`（D-01 红→绿）、`docs/evidence/P6-metrics.md`（口径 + 数字 + 复算命令）、`docs/evidence/P6-achievement-table.md`（34 R + 8 NFR + 13 S = 55 行逐条）、`docs/evidence/P6-defects-and-lessons.md`（8.6 四例）；`defects.md` 关闭 D-01；`src/main/java/com/sfs/service/AuthService.java`（唯一产品代码改动）、`AuditAuthFailClosedTest`（特征化→正向） | 全量 **90/90 绿 / 0 error / 0 skipped**；D-01 回归先红（2/2 500）后绿（200 + `audit write failed` 告警；错口令 401×5 → 429）；55 行需求逐条有结论（达成 43 / 部分 10 / 未达成 2，未达成均写原因）；每个数字有口径与来源；`src/main` 仅 1 文件；签字见 `docs/reviews/P6-审计表.md` §十 |
-| P7 文档与打包 | `P7 文档打包` | **施工完成，待复核签字** | `docs/report/报告.md`（1280 行，第 1–10 章 + 附录 A–D）、`README.md`、`dist/学号_姓名.zip`（153 文件 / 6,886,054 B）+ `dist/清单.txt`（153 行 sha256）；`pom.xml` 的 `forkCount` 迁入 `sandbox` profile；`tools/mvn.cmd`/`tools/mvn`/`tools/run-dev.ps1` 加 `.tools` 缺失回退；`AuditFailOpenLogoutPasswordTest`（2 条）；**PPT 不做** | 全量 **92/92 绿 / 0 error / 0 skipped**；`tools/mvn.cmd -q test` 与普通 Maven 均 exit 0；报告 8.5=55 行逐字一致、8.6 四例、6.7 数字与 P6 一致；zip 解压到另一目录后 `tools\run-dev.cmd` 起服务，`/health` 20 s、登录页 22 s（0.4 分钟，不含前置安装）；README 可复现且 ≤60 分钟 |
-| P8 提交与答辩 | `P8 提交` | 未开始 | 打印版、电子版、演示脚本 | 断网可演示 |
+| P7 文档与打包 | `P7 文档打包` | **已完成（签字 ✅ 2026-11-29，复核方 Daybreak；施工方/见证栏空）** | `docs/report/报告.md`（1280 行，第 1–10 章 + 附录 A–D）、`README.md`、`dist/学号_姓名.zip`（153 文件 / 6,886,054 B）+ `dist/清单.txt`（153 行 sha256）；`pom.xml` 的 `forkCount` 迁入 `sandbox` profile；`tools/mvn.cmd`/`tools/mvn`/`tools/run-dev.ps1` 加 `.tools` 缺失回退；`AuditFailOpenLogoutPasswordTest`（2 条）；**PPT 不做** | 全量 **92/92 绿 / 0 error / 0 skipped**；`tools/mvn.cmd -q test` 与普通 Maven 均 exit 0；报告 8.5=55 行逐字一致、8.6 四例、6.7 数字与 P6 一致；zip 解压到另一目录后 `tools\run-dev.cmd` 起服务，`/health` 20 s、登录页 22 s（0.4 分钟，不含前置安装）；README 可复现且 ≤60 分钟 |
+| P8 提交与答辩 | `P8 提交` | 待开（P7 已签，卡未发） | 讲稿、演示脚本（`demo-tour` 7 步）、现场核对清单、打印版/电子版 | 断网可演示；人工三项完成 |
 
 ---
 
@@ -77,6 +77,7 @@
 | 20 | `P6 度量` | 11-28 | 新增 `docs/evidence/P6-D01-fix.md`、`P6-metrics.md`、`P6-achievement-table.md`、`P6-defects-and-lessons.md`、`docs/reviews/P6-复核包.md`；改 `src/main/java/com/sfs/service/AuthService.java`（**唯一产品代码改动**：5 处审计走 `AuditService`）、`src/test/java/com/sfs/acceptance/AuditAuthFailClosedTest.java`（特征化→正向 + 1 条新回归）、`AuditFailOpenAcceptanceTest.java`（仅类注释）、`src/test/java/com/sfs/unit/UsernameTruncationUnitTest.java`（仅构造装配）、`src/test/resources/P4-cleanup-B-scope-baseline.txt`（仅 AuthService 一行哈希）、`docs/evidence/defects.md`（关闭 D-01）、台账/ai-log/CHANGELOG；**未改 db、pom、10-spec、20-eval、intent、uml、其他业务代码、现有断言语义** | **施工完成，待签字**：D-01 红→绿（修复前 2/2 500；修复后 200 + `audit write failed` 告警、错口令 401×5→429）；全量 **90/90 绿 / 0 error / 0 skipped**；55 行需求达成 43 / 部分 10 / 未达成 2（未达成均写原因）；指标 9 项均有口径与来源 | 提交 `5bcbed5`（`fix: D-01 认证审计改走 AuditService + P6 度量与达成表`）；证据：`docs/evidence/P6-*.md`、`target/surefire-reports/TEST-*.xml`、`target/p6-d01-red.log` |
 | 21 | `P6 签字记账` | 11-28 | 新增 `docs/reviews/P6-审计表.md`（225 行，含 §十 签字栏）；更新台账 §0/§1/§2.4/§3/§4/§5、`docs/00-kickoff.md`（§4.6 标已签 + 新增 §4.7 P7 卡 / 原 §4.7 归档改 §4.8）、ai-log、CHANGELOG（**未改 src/pom/db/10-spec/20-eval/intent/uml/现有断言**） | **签字事实已代录（非代签）**：复核方 Daybreak、见证 Daybreak、施工方“本人（姓名待补）”；复核独立亲跑 90/0/0/0 与 D-01 五处改走 `AuditService` 一致 | 提交见 `git log --oneline -1`；证据：`docs/reviews/P6-审计表.md`、`target/surefire-reports/TEST-*.xml` |
 | 22 | `P7 文档打包` | 11-29 | 新增 `docs/report/报告.md`（1280 行）、`README.md`、`dist/pack.py`/`dist/学号_姓名.zip`/`dist/清单.txt`、`src/test/java/com/sfs/acceptance/AuditFailOpenLogoutPasswordTest.java`（2 条）；改 `pom.xml`（`forkCount`→`sandbox` profile）、`tools/mvn.cmd`/`tools/mvn`（默认 `-Psandbox` + `.tools` 缺失回退）、`tools/run-dev.ps1`（java 回退）、`src/test/resources/P4-cleanup-B-scope-baseline.txt`（pom 一行哈希）、台账/ai-log/CHANGELOG；**未改 `src/main/**`、`db/**`、10-spec、20-eval、intent、uml 与现有断言语义** | **施工完成，待复核**：92/92 绿 / 0 error / 0 skipped；普通 Maven 全量 exit 0，A6 迁出真实；L1 先红（变异 2/2 500）后绿；报告 8.5 与 P6 表逐字一致；zip 153 文件、清单 153 行 sha256 0 mismatch，解压后 `tools\run-dev.cmd` 起服务、登录页 22 s | 待提交；证据：`target/p7-full-92.log`、`target/p7-l1-red-mutant.log`、`target/p7-l1-first.log`、`target/p7-plain-full-92.log`、`target/surefire-reports/TEST-*.xml`、`dist/清单.txt` |
+| 23 | `P7 签字记账` | 11-29 | 新增 `docs/reviews/P7-审计表.md`（复核方已签）、`docs/reviews/P7-复核回执.md`；入库复核包整改（删除“施工（AI 代录）…建议通过”行）、README/报告勘误（`ae01486`）；更新台账 §0/§1/§2.4/§4/§5、ai-log、CHANGELOG | **签字已记录（复核方 Daybreak，原话「我签」；非代签）**：施工方/见证栏空，已列人工项；中台亲跑 92/0/0/0（23 类）、`git diff 617bae1 -- src/main db …`=0、8.5 55 行 identical、`forkCount` 仅在 profile | `ae01486`；证据：`docs/reviews/P7-*`、`target/surefire-reports/TEST-*.xml`、`target/p7-*.log` |
 
 ### 2.1 P3 架构评审记录（2026-11-24）
 
@@ -174,17 +175,18 @@
 | 17 | P4-cleanup-C 部署态三关签字（C-05 容器/OS 日志、B-07 浏览器 DOM、C-07 宿主机滚动日志） | 这三项决定报告里能不能写“已验证”；写错等于夸大声称 | **已签通过（2026-11-27，授权代录）**：[审计表](reviews/P4-cleanup-C-审计表.md)、[复核报告](reviews/P4-cleanup-C-复核报告.md)；C-1 5/5（独立 JVM，中台复跑 PASS）、C-2 Edge 158 403 DOM（截图 SHA-256 一致）、C-3 4 文件 19910 行 0 命中、全量 82/82；Docker/Chrome/24h 未覆盖已披露 |
 | 18 | P4-cleanup-C-fix 产品默认 logback 脱敏 | 产品默认启动失败仍打完整堆栈 + `jar:nested:/D:/...` 绝对路径；报告若写“日志已脱敏”就必须先关掉 | **已签通过（2026-11-28，授权代录，随 P5 一并复核）**：5 类非法 key → exit 1 / 冻结消息 1 次 / 0 栈帧 / 0 盘符与 `jar:nested` / key 0 命中；正常启动结构字段 11 行；`bash tools/verify-cleanup-c.sh c1` 仍 PASS；证据 `docs/reviews/evidence/P4-cleanup-C-fix/default/summary.tsv`；[审计表](reviews/P4-cleanup-C-fix-审计表.md) |
 | 19 | C4：D-01 认证审计非 fail-open | P5 失败注入发现：AuditWriter 抛异常时合法登录 500（fail-open 只包了 AuditService 一半） | **已闭环并签字（P6-0，2026-11-28，授权代录）**：`AuthService` 5 处审计改走 `AuditService` 的 fail-open 路径，认证判定 0 改动；回归 `AuditAuthFailClosedTest` 由特征化 500 翻转为“200 + `audit write failed` 告警”“错口令 401×5 → 第 6 次 429”；全量 **90/90**；证据 `docs/evidence/P6-D01-fix.md` |
+| 20 | P7 遗留 5 条（复核回执 §四） | L1 红变异证明力弱（失败落在 arrange）；`check-scope-p4-cleanup-b.sh` forbidden 仍含 `pom.xml`；封面/zip 名待人工；NFR-07 非真空白机；P6 结转（浏览器矩阵/NFR-03/NFR-05/NFR-06） | 影响“证据强度”与提交完整性，不影响 92/92、A6、L1 绿、zip 完整性 | 1/3/4 归人工与提交前检查；2 在 P8 首小时修脚本；L1 变异补强与 P6 结转不阻塞交付，报告第 9/10 章已披露 | 回执 §四/§五；`docs/reviews/P7-审计表.md` |
 | 19 | P5 安全渗透与性能基线签字 | 13 条攻击面、NFR-01/02 数字与“失败也要留痕”决定报告能否写“已验证”；写错等于夸大声称 | **已签通过（2026-11-28，授权代录）**：[审计表](reviews/P5-审计表.md)、[复核报告](reviews/P5-复核报告.md)、[回执](reviews/P5-复核回执.md)；22 项全 ✅（C1–C3 补正后）、全量 89/89、8 条证据复现、NFR 量级一致、C-fix 5/5；遗留 C4（D-01）与 C5（数字同步） |
 
 ---
 
 ## 4. 下一步（最多 3 条，按顺序）
 
-> P7 施工已完成（2026-11-29），交付物与证据见 §0/§1/§2 第 22 行；P7 签字前不开 P8。
+> P7 已于 **2026-11-29 签字**（复核方 Daybreak，原话「我签」；`docs/reviews/P7-审计表.md` §八）。P8 只做演示与提交，不再改产品代码与已签证据。
 
-1. **P7 复核**：第 2 轮 AI 复核包已出（`docs/reviews/P7-复核包-第2轮.md`，92/92、0 diff、8.5 逐字一致、zip 解压可启动）→ 人工出 `docs/reviews/P7-审计表.md` → 你确认 → 回执 → 我记账
-2. **P8 准备**（P7 签字后）：答辩演示脚本（`tools/demo-tour.cmd` 7 步）+ 现场环境核对 + 交付物最终检查（打印版/电子版）
-3. **遗留披露**：NFR-03 未造数、NFR-04 Chrome 暂缓、NFR-05 30 分钟观察脚本缺、NFR-06 无 JaCoCo、L4 真机点击；均已写入报告第 9/10 章与 8.5 表，不在 P7 补做
+1. **人工三项（你来做，我记录）**：报告封面学号/姓名/班级/指导教师；`P7-审计表.md` 施工方与见证栏；zip 改真名（现在的 `dist/学号_姓名.zip` 是字面名）
+2. **P8 首小时**：修 `tools/check-scope-p4-cleanup-b.sh`（forbidden 去掉 `pom.xml`，或改为只校验 forkCount 在 profile 内）→ 写讲稿（10 分钟：问题/架构/安全/度量/演示/边界）→ `demo-tour` 7 步演练 2 遍 → 现场核对（8080、DB、`SFS_MASTER_KEY`、Edge headless 截图）
+3. **提交**：人工三项完成后 `git tag v1.0.0` + `dist/清单.txt` 复核 + 打印版/电子版各一份；NFR-03/04/05/06 与 L4 按已披露口径答辩时主动说明，不补做
 
 ---
 
