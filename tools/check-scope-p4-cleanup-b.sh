@@ -14,15 +14,21 @@ report() {
     fail=1
 }
 
+# pom.xml is forbidden by default. P7 legitimately moved surefire forkCount into
+# a "sandbox" profile (A6); that change is accepted only with an explicit opt-in
+# plus a structural check that forkCount exists exactly once and lives inside
+# <profiles>, so dependency/version edits still fail.
 forbidden=(
     src/main
     db
-    pom.xml
     docs/10-spec.md
     docs/20-eval-cases.md
     docs/00-intent.md
     docs/uml
 )
+if [ "${SCOPE_ALLOW_POM_PROFILE:-0}" != "1" ]; then
+    forbidden+=(pom.xml)
+fi
 
 if ! tracked=$(git status --porcelain -- "${forbidden[@]}"); then
     echo "FAIL: git status failed"
@@ -69,6 +75,46 @@ if ! git rev-parse --verify "${BASE}^{commit}" >/dev/null 2>&1; then
     echo "FAIL: base revision not found: $BASE"
     exit 2
 fi
+
+if [ "${SCOPE_ALLOW_POM_PROFILE:-0}" = "1" ]; then
+    if ! pom=$(git show HEAD:pom.xml 2>/dev/null); then
+        echo "FAIL: cannot read HEAD:pom.xml"
+        exit 2
+    fi
+    n=$(printf '%s\n' "$pom" | grep -c '<forkCount>' || true)
+    fc_line=$(printf '%s\n' "$pom" | grep -n '<forkCount>' | head -1 | cut -d: -f1)
+    p_open=$(printf '%s\n' "$pom" | grep -n '<profiles>' | head -1 | cut -d: -f1)
+    p_close=$(printf '%s\n' "$pom" | grep -n '</profiles>' | head -1 | cut -d: -f1)
+    if [ "$n" -ne 1 ] || [ -z "$fc_line" ] || [ -z "$p_open" ] || [ -z "$p_close" ] \
+        || [ "$fc_line" -lt "$p_open" ] || [ "$fc_line" -gt "$p_close" ]; then
+        report "pom.xml forkCount must be exactly once inside <profiles>" \
+            "count=$n forkCount_line=$fc_line profiles=$p_open..$p_close"
+    fi
+    if ! pom_sem=$(python -c '
+import re, sys
+
+def sem(text):
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    drop = {
+        "<forkCount>0</forkCount>", "<profiles>", "</profiles>",
+        "<profile>", "</profile>", "<id>sandbox</id>",
+        "<properties>", "</properties>",
+    }
+    return "\n".join(line.strip() for line in text.splitlines()
+                     if line.strip() and line.strip() not in drop)
+
+base = sem(sys.stdin.read())
+head = sem(open("pom.xml", encoding="utf-8").read())
+print("identical" if base == head else "different")
+' <<< "$(git show "${BASE}:pom.xml" 2>/dev/null)"); then
+        echo "FAIL: pom.xml semantic comparison failed"
+        exit 2
+    fi
+    if [ "$pom_sem" != "identical" ]; then
+        report "pom.xml changed beyond relocating forkCount into <profiles>"
+    fi
+fi
+
 if ! commit_changes=$(git diff --name-status "$BASE" HEAD -- "${forbidden[@]}"); then
     echo "FAIL: git diff $BASE HEAD failed"
     exit 2
