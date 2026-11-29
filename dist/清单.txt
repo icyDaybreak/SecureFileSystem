@@ -1,16 +1,16 @@
 安全文件管理系统 · 交付包清单
-生成时间：2026-11-29 15:20:25
+生成时间：2026-11-29 17:34:06
 生成命令：python dist/pack.py
 压缩包：dist/学号_姓名.zip
-文件数：153
-解压后总字节：6886054
+文件数：155
+解压后总字节：6899687
 
 sha256                                                           size  相对路径
-7a0598349a59e8439de27e035aab617162bed17a59aade3307ad977793d102c3     10613  README.md
+fbff64f45a588b12e2a9bb5e57a0b51f619d923a8aec7944ccb54c9ea23d33d3     11294  README.md
 b2fcec6ffee69095ee3a55ff60ab39e8f5e7ff809904596672bfd33ad207a0a8      1729  db/00-init.sql
-62a2c6ad3855aabd1469e32f28358876b2ed8222d94845b22d07b817742a61a0      1848  db/README.md
+f02ccfbece8d06ba5d3d7bb06a773f6a4f26298d1d7fe49b58917d3d37de66f9      1805  db/README.md
 dd3e84c443c1bd931f7d9f2add27585d1db6f7781c3013828d883ece9386b583      7111  db/V1__create_core_tables.sql
-b8dfc24dc57f8186ab8249d17a71cc897f34a23ff399c8299a6ccfcee3784272    108178  docs/report/报告.md
+46a292669657b13eeae5c1e6be2f232c28ef554f6472f18fdb588fa25e8ad5b1    108659  docs/report/报告.md
 e0a390975b116e0dd0ae47f81e97b7675334ab8903da8cd7c940b664250065dd     51554  docs/uml/out/包图.png
 4b21f7419012d4908c412f3fbb60ec4344aab3f94687abdeb19bd1ea588806ff    212083  docs/uml/out/文件下载与越权校验时序图.png
 d752d3a09266b14bc430097f44d622eeb9082e518b579d92ee4203069fc31ad4     55456  docs/uml/out/用例图.png
@@ -142,11 +142,12 @@ c4b0fda329794fd2d0f15c2cc8fb30b72d7ce6a2392f8dfd82f63640e10320ab       166  tool
 5d42badedb99a46e46074dab6f209e16a9b3379722167d83ced6ed7d274667ca      2427  tools/check-cleanup-b-key-startup.sh
 60c29db6ff864f40acad7b02f40c9f1c6dc6e3826e40999743a395de017d4482      1674  tools/check-cleanup-b-mutation.sh
 b278db82c0ab62e387abb73b16a8d57b7374906752d6ce6488712a7a8ad78e15       506  tools/check-handoff.ps1
-1934bc55b007a1dc242f5739fe41a3b04014c2e69feced45d8562a3a786167ed      2823  tools/check-scope-p4-cleanup-b.sh
+79eee0b840755bbfd8f8126008b1eb9a93abb54ae13d3888ce53a4795b9127d1      4961  tools/check-scope-p4-cleanup-b.sh
 75865b996ced00bf1fe2df7eebb6269713d0fc73a0b9feeb726be48028b98015      5640  tools/check_handoff.py
 fb2fc35d6b70ca0c277d97710030843d4ed5c1cca58bee2f91004028f7d0297e       125  tools/demo-tour.cmd
 40391b36bdb2f52093e64e483068989a8229bfcca44e46c3b50a30481b86fcbf      7909  tools/demo_tour.py
 109225021774a3f18c124b2ae9ae3c139e4de33dcdd376656a17a0da486a1cd8      1502  tools/deploy-c1.sh
+3b78a0231c294cf620be584d0ad9167dd73f6055f1408f134aa18d5592e79403      6707  tools/docstyle.py
 534cfd6cba55939c3e9fa95ef1abd9590f413e8972c465b0cc068d4257bfb5cd      2716  tools/install-tools.ps1
 88fbdc4388b1606937db45cdd713a67d4bc331808907e3d59bf95f1ee849cb8d      2320  tools/logback-c1.xml
 b5a1cfb49c3e73c78ac407729051de088b2393ac63e9bde3ccbaf21ac910667d      1943  tools/logback-c3.xml
@@ -154,6 +155,7 @@ a491e6748c48901d5369e1c0d2a276c685704c7d788ea81392e9ee1790cfc70f      7175  tool
 37e9da04e56d1e835d8e1e6223d465ff2157382776e124c68d7a1f30e37dada6       564  tools/mvn
 9cb3ee41d5be1b057a690845ea27a18d6252e02e9ea641dc4522b69bc974e205       636  tools/mvn.cmd
 a2f922ae433f6063ae7fddd862679ec8e5561484d169ae492c1a7739e7bb1b1b     40243  tools/p5-lab.sh
+c1597e20ad852405ba80427fee1fd4cf0d3023ea7c221228b47c1c500b2915cb      3669  tools/p7-l1-strong-mutation.sh
 85eaaad99d64f0733c9ce46edcf176f2e9e14264556d8bf73fc3847059c00995   5453870  tools/plantuml.jar
 b458395af8ea612d051421716a94f7a1a977a53fc25effe6d5d3fef9b37b90c3       164  tools/run-dev.cmd
 a71acea3946271753730d6ac87c41418cba876738d809c4041c7cd494945c738      2970  tools/run-dev.ps1
