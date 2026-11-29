@@ -34,3 +34,10 @@ Thumbs.db
 
 # 运行期日志（C-3 宿主机日志验证产物，不入库）
 logs/
+
+# Python bytecode (tools/*.py)
+__pycache__/
+*.pyc
+
+# 最终报告只在本机/答辩材料里提交，不入 git（用户 2026-11-29 决定）
+docs/report/

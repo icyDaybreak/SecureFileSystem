@@ -1,0 +1,16 @@
+# Normalize line endings on checkout so CI, Word export and git diffs agree.
+* text=auto eol=lf
+
+# Markdown is the deliverable format here; keep it LF everywhere.
+*.md text eol=lf
+
+# Binary assets must never be converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.jar binary
+*.zip binary
+*.gz binary
+*.docx binary
+*.pdf binary
