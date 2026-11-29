@@ -78,7 +78,7 @@
 
 ### 2.1 ER 关系
 
-```
+```sql
 users 1 ──── * files            (files.owner_id)
 users 1 ──── * file_permissions (file_permissions.grantee_id / granted_by)
 files 1 ──── * file_permissions (file_permissions.file_id, ON DELETE CASCADE)
@@ -719,7 +719,7 @@ CREATE TABLE audit_logs (
 
 ### 4.2 落盘格式（逐字节）
 
-```
+```text
 offset 0            12                           12+N                12+N+16
        +-------------+----------------------------+-------------------+
        | nonce (12B) | ciphertext (N bytes)       | GCM tag (16B)     |
@@ -752,7 +752,7 @@ offset 0            12                           12+N                12+N+16
 
 ### 4.5 上传流水线（安全顺序）
 
-```
+```text
 multipart 输入
   → 认证 + CSRF
   → 文件名/扩展名/内容识别（拒绝则 400，临时文件清理）
@@ -773,7 +773,7 @@ multipart 输入
 
 ### 4.6 下载流水线（先校验、后输出）
 
-```
+```text
 GET /api/files/{id}/content
   → 认证
   → 文件级授权（403 统一）
@@ -1128,7 +1128,7 @@ spring:
 
 ### 8.1 包结构
 
-```
+```text
 com.sfs
 ├── SfsApplication.java          # P2 唯一主类（≤10 行）
 ├── config/                      # SecurityConfig, WebConfig, JacksonConfig
@@ -1280,7 +1280,7 @@ com.sfs
 
 ## 附录 D：精确错误正文常量
 
-```
+```text
 401 UNAUTHENTICATED      {"code":"UNAUTHENTICATED","message":"未登录或会话已失效"}
 401 AUTHENTICATION_FAILED{"code":"AUTHENTICATION_FAILED","message":"用户名或口令错误"}
 403 FORBIDDEN (file)     {"code":"FORBIDDEN","message":"文件不存在或无权访问"}

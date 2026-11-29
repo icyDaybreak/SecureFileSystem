@@ -4,9 +4,22 @@
 
 - 技术栈：JDK 21、Spring Boot 3.5.16、Spring Security 6.5、MyBatis 3.0.5、MySQL 9.x、Thymeleaf
 - 测试：92 条自动化用例（JUnit 5 + MockMvc + 真实端口）
-- 交付物：本 README、`docs/report/报告.md`、`dist/学号_姓名.zip`
+- 交付物：本 README、`dist/学号_姓名.zip`；最终报告 `docs/report/报告.md` 不入库，随提交材料单独提供
 
 > 本文按“干净机器”视角编写：从装 JDK/Maven 开始，到浏览器登录、上传下载、跑通测试为止。
+
+## 0. 仓库导航
+
+| 路径 | 内容 |
+|---|---|
+| `docs/00-intent.md` | 需求与成功标准（G1–G3、R、NFR、S 与追溯矩阵） |
+| `docs/10-spec.md` | 详细设计：DDL、接口、错误码、加密格式 |
+| `docs/20-eval-cases.md` | 验收用例（TC-R / TC-S） |
+| `docs/00-progress.md` | 进度台账（状态唯一源） |
+| `docs/reviews/README.md` | 各阶段复核/审计文档索引 |
+| `docs/00-doc-style.md` | 文档格式约定与自检命令 |
+| `docs/uml/` | PlantUML 图与渲染说明 |
+| `tools/` | 构建、演示、复核脚本（`docstyle.py` 检查文档格式） |
 
 ---
 

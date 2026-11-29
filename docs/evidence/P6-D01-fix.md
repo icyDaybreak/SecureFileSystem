@@ -9,14 +9,14 @@
 
 命令（`target/test-env.sh` 注入四项环境变量）：
 
-```
+```text
 set -a; . target/test-env.sh; set +a
 MSYS_NO_PATHCONV=1 cmd.exe /c "tools\mvn.cmd -q -Dtest=AuditAuthFailClosedTest -DfailIfNoTests=false test"
 ```
 
 输出（`target/p6-d01-red.log:172-198`，逐字摘录）：
 
-```
+```json
 [ERROR] Tests run: 2, Failures: 2, Errors: 0, Skipped: 0, Time elapsed: 8.335 s <<< FAILURE! -- in com.sfs.acceptance.AuditAuthFailClosedTest
 [ERROR] com.sfs.acceptance.AuditAuthFailClosedTest.wrongPasswordAndLockedAccountKeepTheirStatusWhenAuditWriterThrows -- Time elapsed: 1.192 s <<< FAILURE!
 java.lang.AssertionError: Status expected:<401> but was:<500>
@@ -39,7 +39,7 @@ java.lang.AssertionError: Status expected:<200> but was:<500>
 
 改动清单（`git diff --stat`）：
 
-```
+```text
  src/main/java/com/sfs/service/AuthService.java     |  36 ++--
  .../sfs/acceptance/AuditAuthFailClosedTest.java    | 182 ++++++++++++++-------
  .../acceptance/AuditFailOpenAcceptanceTest.java    |   8 +-
@@ -60,7 +60,7 @@ java.lang.AssertionError: Status expected:<200> but was:<500>
 
 命令同上，输出（`target/p6-d01-green.log`）：
 
-```
+```text
 name="com.sfs.acceptance.AuditAuthFailClosedTest" … tests="2" errors="0" skipped="0" failures="0"
 name="com.sfs.unit.UsernameTruncationUnitTest"    … tests="1" errors="0" skipped="0" failures="0"
 name="com.sfs.acceptance.AuditFailOpenAcceptanceTest" … tests="1" errors="0" skipped="0" failures="0"
@@ -69,7 +69,7 @@ name="com.sfs.unit.AuditFailOpenTest"             … tests="4" errors="0" skipp
 
 同一日志中的 fail-open 告警计数（证明审计故障确实被吞掉、请求未被阻断）：
 
-```
+```text
       1 audit write failed action=FILE_DOWNLOAD result=SUCCESS class=IllegalStateException
       1 audit write failed action=FILE_UPLOAD result=FAILURE class=DataAccessResourceFailureException
       5 audit write failed action=LOGIN_FAILURE result=FAILURE class=IllegalStateException
@@ -95,13 +95,13 @@ P5 特征化断言 `status().isInternalServerError()` 已删除，替换为 `isO
 
 ## 5. 全量回归
 
-```
+```text
 Tests run: 90, Failures: 0, Errors: 0, Skipped: 0   （22 个测试类，target/surefire-reports/TEST-*.xml 汇总）
 ```
 
 复算命令：
 
-```
+```text
 python - <<'EOF'
 import glob,re
 t=sum(int(re.search(r'tests="(\d+)"',open(p).read(4000)).group(1)) for p in glob.glob('target/surefire-reports/TEST-*.xml'))

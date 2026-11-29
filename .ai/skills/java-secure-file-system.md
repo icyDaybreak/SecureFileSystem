@@ -309,7 +309,7 @@ public ErrorBody handleFileDenied() {
 
 ### 4.1 源码目录
 
-```
+```text
 src/main/java/com/sfs/
 ├── SfsApplication.java          # 唯一主类；P2 保持 ≤10 行
 ├── config/                      # SecurityConfig, WebConfig, JacksonConfig
@@ -324,7 +324,7 @@ src/main/java/com/sfs/
 └── audit/                       # AuditWriter, Masking
 ```
 
-```
+```text
 src/main/resources/
 ├── application.yml              # 配置（不含任何密钥/口令字面量）
 ├── templates/                   # Thymeleaf 页面（P4）

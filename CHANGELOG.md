@@ -73,6 +73,7 @@
 - **P4-cleanup-B 测试结果（返工后）**：新增 **22/22 绿**；全量 **82/82 绿 / 0 error / 0 skipped**（60 + 22）；`REWORK_ALLOW_TESTS=1` 范围守卫 `SCOPE-GUARD: PASS`（`src/main=0 db=0 pom.xml=0`，仅允许 3 个本卡测试类返工）；新增 111 行 SHA-256 范围基线 `src/test/resources/P4-cleanup-B-scope-baseline.txt`、`tools/check-scope-p4-cleanup-b.sh`、`tools/check-cleanup-b-mutation.sh`、`tools/check-cleanup-b-key-startup.sh`（C-05 真实 jar 启动 5/5 PASS）；审计表 `docs/reviews/P4-cleanup-B-审计表.md`（§四 19 行映射、§五 6 条验证边界：C-05 容器/OS 日志层、B-07 非浏览器 DOM、C-07 非宿主机日志等）
 
 ### 变更
+
 - P4-⑥ 新增 `controller/AdminUserController`、`service/AdminUserService`、`dto/UpdateUserStatusRequest`；改 `mapper/UserMapper` + `resources/mapper/UserMapper.xml`（`updateStatus`、`countActiveAdmins`）；新增 `AdminUserStatusAcceptanceTest`。卡面要求 `PUT`，10-spec 既有路径为 `PATCH`，两者映射到同一 handler，**未改 10-spec**
 - P4-⑥ 的“最后一个 ADMIN”保护在进程内锁下重读计数（与 P4 其他注册表一致，仅单实例）；禁用成功先落库再失效会话，审计失败不改变业务结果（fail-open）
 - P4-⑦ 新增 `controller/PageController`、`resources/templates/**`、`resources/static/css/app.css`、`docs/ui-design.md`；`AdminUserController` 仅新增 `GET /api/admin/users`、`AdminUserService` 仅新增 `list`；只读新增 `UserMapper.findPage/countAll`、`PermissionMapper.findActiveByFile`、`PermissionService.listActive`（复用既有 owner/ADMIN 判定，未改判定语义）；`application.yml` 改 `thymeleaf.check-template-location: true`；新增 `PageAcceptanceTest` 8 条。**无 DDL、无新依赖、无第三方静态资源、无现有测试断言改动**
@@ -100,11 +101,13 @@
 - P2 阶段的依赖与测试执行配置：仅 web / test / security-test；为适配沙箱无法 fork 子进程，Surefire 采用 `forkCount=0`，测试侧使用 Mockito subclass mock maker（均为构建/测试执行配置，不是业务依赖；`forkCount=0` 在 P7 前迁出）
 
 ### 已知限制（P4-①）
+
 - 初始管理员供给（10-spec §8.3）未实现，`adminSession` 相关用例保持红，计划 P4-③ 补
 - `LOGIN_DENIED` 不在 10-spec §5.1 action 白名单与 `audit_logs.action` ENUM 中；锁定尝试写 `LOGIN_LOCKED` + `result=DENIED`，不新造枚举
 - 测试会向 `users`/`audit_logs` 写入随机用户名与登录事件（本地开发库），未自动清理
 
 ### 已知限制（P4-1-fix）
+
 - 代际（epoch）存在 JVM 内存，**单实例假设**；多实例部署时各实例不共享，旧口令会话可能在另一实例逃过改密失效
 - 改密“UPDATE 哈希 → bump epoch”之间有微秒级窗口；新口令登录若恰好落入会被 fail-closed 拒 1 次（重试即可）
 - epoch 条目只在改密时创建、不淘汰；内存随“改过密的用户数”增长，不随登录尝试增长
@@ -112,6 +115,7 @@
 - 手工并发/截断脚本按卡放在 `target/`（gitignore），不入库；清理 `target/` 后需重新生成
 
 ### 已知限制（P4-②）
+
 - **对象仍为明文**；`sha256`/`nonce` 已按 DDL 写入但下载不做 tag/SHA 校验。P4-④ 改为 `nonce(12) || ciphertext || tag(16)` 并加完整性校验
 - 列表/详情/下载/删除目前只允许所有者；VIEW/DOWNLOAD 授权、ADMIN 例外与 §3.3 的 403 统一在 P4-③
 - 缺失 id 暂统一返回 404（先满足“所有者删除后下载 404”）；P4-③ 需用墓碑/审计判定让“非所有者随机 id”回到 403，并与“存在但无权”响应逐字节一致
@@ -120,6 +124,7 @@
 - MockMvc 的 `FileAcceptanceTest` 不经过容器 multipart 解析，不能验证真实 413 正文；该路径由真实 HTTP 探针覆盖（`target/review-fix-app.log`，gitignore）。P6 的 TC-R09 应保留真实 HTTP/`RANDOM_PORT` 断言
 
 ### 已知限制（P4-③）
+
 - “所有者访问自己已删除文件 → 404”用进程内有界 TTL 墓碑（`DeletedFileRegistry`）实现，无 DDL；多实例/重启后降级为 403
 - R-07 的每请求状态校验落在 `SessionAuthManager.requireCurrentUser`（所有业务接口），未改 `SecurityConfig`（本卡允许清单不含 `config`）；不经过 controller 的安全链拒绝路径不额外查库
 - `PATCH /api/admin/users/{id}/status` 等管理端入口不在本卡；R-07 用测试直接改 `users.status` 验证“禁用后下一请求 401”
@@ -127,6 +132,7 @@
 - 重复授予 upsert、ADMIN 可管理、VIEW 不能下载由代码审查 + Acl 用例覆盖；未新增专门用例
 
 ### 已知限制（P4-④）
+
 - 上传仍为“先读入内存（≤10 MB）再加密”，未改成流式 `CipherOutputStream`；已把 multipart `file-size-threshold` 设为 10 MB，使被接受的 10 MB 内上传不落明文 temp。超限请求可能被容器临时 spool 后 413
 - 下载在内存解密/校验（≤10 MB），符合 10-spec §4.6；不创建明文临时文件
 - `INTEGRITY_FAILURE` 审计事件 **已由 P4-⑤ 补齐**（`TAMPERED`/`DIGEST_MISMATCH`/`OBJECT_MISSING`；`NONCE_MISMATCH` 由存储层同一 409 路径覆盖，当前归入 `TAMPERED`）；Audit 4 条已转绿
@@ -136,6 +142,7 @@
 - Java `SecretKeySpec` 无法保证内存清零；报告不声称“密钥内存绝对不可提取”
 
 ### 已知限制（P4-⑤）
+
 - `USER_STATUS_CHANGE` 仍无调用点：管理端 `PATCH /api/admin/users/{id}/status` 不在 P4-③/P4-⑤ 范围；14 个 action 中 13 个有真实触发，不伪造审计行
 - 拒绝审计用 `REQUIRES_NEW` 保证回滚后仍留痕，但在 NFR-01 的 20 并发写路径下可能等待 Hikari 连接（3 s）后 fail-open，丢失该条审计；P5 并发实测时重点观察
 - 成功审计行在业务事务提交前（独立事务）落库；若极晚提交失败，可能出现一行 SUCCESS 而接口 500（窗口很窄，P5 可注入验证）
@@ -144,6 +151,7 @@
 - 手工探针与审计表证据在 `target/`（gitignore）；`mvn clean` 后需重新生成
 
 ### 计划中（P4 起）
+
 - P4 五模块：认证（已完成）→ 文件（已签字）→ 权限（已签字）→ 加密（已签字）→ 审计（施工完成，待复核）
 
 ---
@@ -153,6 +161,7 @@
 首个开发基线。只有工程骨架与文档，尚无业务代码。
 
 ### 新增
+
 - **工程骨架**：`pom.xml`（Spring Boot 3.5.16，Java 21），Maven 目录结构
 - **数据库脚本**：`db/00-init.sql`（建库 `secure_file_db` + 账号 `sfs_app`，随机口令；**不含业务表**，业务表见 `db/V1__create_core_tables.sql`，P2 产出）
 - **工程内工具链**：`.tools/jdk-21`（Temurin 21.0.13.1 LTS）、`.tools/apache-maven-3.9.16`，
@@ -167,13 +176,16 @@
 - **变更管理模板**：`docs/templates/变更管理与发布检查单.md`
 
 ### 变更
+
 - 工具链方案由"安装到系统"改为"装在工程内 `.tools/`"，不修改系统环境变量
 
 ### 修复
+
 - PlantUML 在 JDK 21+ 导出 PNG 报 `IllegalAccessError`：改用 `--add-exports` 参数
 - PlantUML 找不到 Graphviz：改用 `!pragma graphviz_dot jdot`（内置 Java 版布局引擎）
 
 ### 已知限制
+
 - 系统 `JAVA_HOME` 为空，需通过 `tools/mvn` 调用，直接敲 `mvn` 会用到系统 JDK 24
 - MySQL96 服务为手动启动类型，重启电脑后需 `Start-Service MySQL96`
 - 业务表尚未创建（`V1__` 在 P3/P4 落地）

@@ -28,7 +28,7 @@
 
 原理：本项目使用的 PlantUML（`tools/plantuml.jar`）内置了 **Java 版 Graphviz（jdot）**，每个 `.puml` 文件开头的
 
-```
+```text
 !pragma graphviz_dot jdot
 ```
 
