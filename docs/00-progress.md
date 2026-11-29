@@ -11,11 +11,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | **P7 文档与打包（施工完成，待复核）**（卡见 kickoff §4.7） |
-| 当前步骤 | P7 交付物已落盘：`docs/report/报告.md`（1280 行，8.5 与 P6 表 55 行逐字一致）、`README.md`、`dist/学号_姓名.zip`（153 文件，含 `tools/`）+ `dist/清单.txt`（逐文件 sha256）；A6 `forkCount` 已迁入 `sandbox` profile，L1 两条 fail-open 注入用例已补 |
+| 当前阶段 | **P7 文档与打包（施工完成，第 2 轮 AI 复核通过，待人工复核签字）**（卡见 kickoff §4.7） |
+| 当前步骤 | P7 交付物已落盘：`docs/report/报告.md`（1280 行，8.5 与 P6 表 55 行逐字一致）、`README.md`、`dist/学号_姓名.zip`（153 文件，含 `tools/`）+ `dist/清单.txt`（逐文件 sha256）；A6 `forkCount` 已迁入 `sandbox` profile，L1 两条 fail-open 注入用例已补；第 2 轮 AI 复核包见 `docs/reviews/P7-复核包-第2轮.md` |
 | 状态 | 全量 **92/92 绿 / 0 error / 0 skipped**（23 个 surefire XML 聚合）；`tools/mvn.cmd -q test`（默认 `-Psandbox`）与不带 profile 的普通 Maven 均 exit 0；L1 先红（变异探针 2/2 500）后绿；`src/main`、`db` 相对 P6 基线 0 diff（`git status --porcelain src/main db` 为空） |
 | 阻塞 | 无。zip 按用户决定字面命名 `学号_姓名.zip`；**PPT 不做**（用户 2026-11-28 决定），报告+README 即全部文档交付物；P7 签字前不开 P8 |
-| 今日目标 | ✅ P7 施工（A6/L1/README/报告/zip）；⏳ P7 复核（`docs/reviews/P7-审计表.md`）；⏳ P8 答辩演示脚本（P7 签字后） |
+| 今日目标 | ✅ P7 施工（A6/L1/README/报告/zip）；✅ 第 2 轮 AI 复核（`docs/reviews/P7-复核包-第2轮.md`）；⏳ 人工复核签字（`P7-审计表.md`）；⏳ P8 答辩演示脚本（P7 签字后） |
 
 ---
 
@@ -182,7 +182,7 @@
 
 > P7 施工已完成（2026-11-29），交付物与证据见 §0/§1/§2 第 22 行；P7 签字前不开 P8。
 
-1. **P7 复核**：独立会话出 `docs/reviews/P7-审计表.md` → 你确认 → 回执 → 我记账；复核重点：92/92、`src/main`/`db` 0 diff、报告 8.5 逐字一致、zip 解压可启动
+1. **P7 复核**：第 2 轮 AI 复核包已出（`docs/reviews/P7-复核包-第2轮.md`，92/92、0 diff、8.5 逐字一致、zip 解压可启动）→ 人工出 `docs/reviews/P7-审计表.md` → 你确认 → 回执 → 我记账
 2. **P8 准备**（P7 签字后）：答辩演示脚本（`tools/demo-tour.cmd` 7 步）+ 现场环境核对 + 交付物最终检查（打印版/电子版）
 3. **遗留披露**：NFR-03 未造数、NFR-04 Chrome 暂缓、NFR-05 30 分钟观察脚本缺、NFR-06 无 JaCoCo、L4 真机点击；均已写入报告第 9/10 章与 8.5 表，不在 P7 补做
 
