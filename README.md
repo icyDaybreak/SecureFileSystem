@@ -17,7 +17,7 @@
 | 操作系统 | Windows 10/11（64 位） | Linux/macOS 可用 bash 版 `tools/mvn`，但本文以 Windows 为例 |
 | JDK | **21**（Temurin 21.0.13.1 验证通过） | 必须是 21；更高版本未验证 |
 | Maven | 3.9+（3.9.16 验证通过） | 只用于构建，运行时不需要 |
-| MySQL | 9.x（8.0.16+ 亦可） | 需要支持 `CHECK` 约束 |
+| MySQL | 9.x（8.0.18+ 亦可） | 需要支持 `CHECK` 约束；`BY RANDOM PASSWORD` 需 8.0.18+ |
 | 端口 | 8080 空闲 | 可用 `--server.port` 改 |
 
 工程内自带 `.tools/jdk-21` 与 `.tools/apache-maven-3.9.16` 时，`tools\mvn.cmd`、`tools\run-dev.cmd` 会优先使用它们；**交付 zip 不含 `.tools/`**，此时脚本自动回退到系统 `java` / `mvn`。因此干净机器只需把 JDK 21 与 Maven 3.9+ 装好并加入 `PATH`。
@@ -144,8 +144,7 @@ tools\run-dev.cmd
 首次运行会先执行 `tools\mvn.cmd -q -DskipTests package`，然后启动 `target/secure-file-system-0.1.0-SNAPSHOT.jar`。看到类似日志即成功：
 
 ```text
-Started SfsApplication in ... seconds
-Tomcat started on port 8080
+Tomcat started on port 8080 (http) with context path '/'
 ```
 
 浏览器打开：
